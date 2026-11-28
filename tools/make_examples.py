@@ -32,6 +32,7 @@ HADES_V10 = "HaDeS_MOSS_v1.0_Turbo.safetensors"  # Base with Turbo 8-steps v1.0 
 HF_TURBO = "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main"
 TE_W4A8 = "qwen3.5_9b_w4a8_gptq.safetensors"  # the smaller text encoder (7.3 GB)
 HMS_BASE = "MOSS-Image_Base_HMS_v1.safetensors"  # Base in HMS v1 (3.96 GB), DeVilDoNia/MOSS-Image-HMS
+DEPTH = "depth_anything_v2_vitl_hf.safetensors"  # model.safetensors of depth-anything/Depth-Anything-V2-Large-hf (1.34 GB)
 # file -> (models folder, download URL)
 MODEL_FILES = {SFT: ("diffusion_models", f"{HF}/diffusion_models/{SFT}"), BASE: ("diffusion_models", f"{HF}/diffusion_models/{BASE}"),
                TE: ("text_encoders", f"{HF}/text_encoders/{TE}"), VAE: ("vae", f"{HF}/vae/{VAE}"),
@@ -41,7 +42,8 @@ MODEL_FILES = {SFT: ("diffusion_models", f"{HF}/diffusion_models/{SFT}"), BASE: 
                BULLE: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/Bulle-d-Encre/resolve/main/{BULLE}"),
                HADES_V10: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/HaDeS-MOSS-v1.0-Turbo/resolve/main/{HADES_V10}"),
                TE_W4A8: ("text_encoders", f"{HF}/text_encoders/{TE_W4A8}"),
-               HMS_BASE: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/MOSS-Image-HMS/resolve/main/{HMS_BASE}")}
+               HMS_BASE: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/MOSS-Image-HMS/resolve/main/{HMS_BASE}"),
+               DEPTH: ("depth_anything", "https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf/resolve/main/model.safetensors")}
 LORA = "moss_lora.safetensors"
 CONTROL_ADAPTER = "moss-color-depth-control.safetensors"  # darask0/MOSS-Image-color-depth-control (Hugging Face), trained on Base
 
@@ -876,7 +878,7 @@ EXAMPLES["HaDeS MOSS Suite - Fixed Pose"] = {
     # the map is made here: MOSS Depth Map runs Depth Anything V2 with the attention scaled once (comfyui_controlnet_aux's own node
     # gives a blur with no outline on our install, tools/RESULTS.md); near is white
     "photo": ("LoadImage", {"image": "pose_photo.png"}),
-    "depth": ("HaDeSMossDepthMap", {"image": ("photo", 0), "ckpt_name": "depth_anything_v2_vitl.pth", "resolution": 1024}),
+    "depth": ("HaDeSMossDepthMap", {"image": ("photo", 0), "ckpt_name": DEPTH, "resolution": 1024}),
     "map": ("PreviewImage", {"images": ("depth", 0)}),
     "enh": prompt("Oil painting of a medieval knight in weathered steel armor mending a chainmail cloak on a stone castle parapet at "
                   "sunset, warm torches, sea in the background.", negative="worst quality, low quality"),
@@ -914,7 +916,8 @@ EXAMPLES["HaDeS MOSS Suite - Fixed Pose"] = {
                               "The map carries more than the pose: build, head and hands come from the photo (the knight got the\n"
                               "  fisherman's beard; the potter, asked in her thirties, looks older in all four seeds).\n\n"
                               "Making the map: load your photo (pose_photo.png here) and MOSS Depth Map makes it, Depth Anything V2\n"
-                              "  with the attention scaled once (needs depth_anything_v2_vitl.pth in models/depth_anything; downloads nothing).\n"
+                              "  with the attention scaled once (needs depth_anything_v2_vitl_hf.safetensors in models/depth_anything:\n"
+                              "  model.safetensors of depth-anything/Depth-Anything-V2-Large-hf, 1.34 GB; the node downloads nothing).\n"
                               "  comfyui_controlnet_aux 1.1.6's own node gave a blur with no outline on our install; the control then\n"
                               "  follows only the rough layout. MOSS Depth Map's map matches the clean map measured (1 / 255 at most). Look at the\n"
                               "  map first: it must show the silhouette.\n"

@@ -6,42 +6,32 @@ import torch
 import torch.nn.functional as F
 
 import comfy.model_management
+import comfy.utils
 import folder_paths
 
 from .moss_common import format_info
 
-# encoder size, heads, layers, the four layers the head reads (1-based, as transformers numbers its stages), DPT neck channels, fusion
+DEFAULT = "depth_anything_v2_vitl_hf.safetensors"
+# DINOv2 width -> heads, layers, the four layers the head reads (1-based stages), DPT neck channels, fusion channels, name
 ARCH = {
-    "depth_anything_v2_vitl.pth": ("Depth-Anything-V2-Large", 1024, 16, 24, [5, 12, 18, 24], [256, 512, 1024, 1024], 256),
-    "depth_anything_v2_vitb.pth": ("Depth-Anything-V2-Base", 768, 12, 12, [3, 6, 9, 12], [96, 192, 384, 768], 128),
-    "depth_anything_v2_vits.pth": ("Depth-Anything-V2-Small", 384, 6, 12, [3, 6, 9, 12], [48, 96, 192, 384], 64),
+    1024: (16, 24, [5, 12, 18, 24], [256, 512, 1024, 1024], 256, "Large"),
+    768: (12, 12, [3, 6, 9, 12], [96, 192, 384, 768], 128, "Base"),
+    384: (6, 12, [3, 6, 9, 12], [48, 96, 192, 384], 64, "Small"),
 }
-CKPTS = list(ARCH)
 INPUT_SIZE, MULTIPLE = 518, 14
 MEAN, STD = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
-WEIGHTS_HINT = ("MOSS Depth Map reads the Depth Anything V2 weights (depth_anything_v2_vitl.pth, 1.3 GB, from the Hugging Face repo "
-                "depth-anything/Depth-Anything-V2-Large) from models/depth_anything, or from the folder comfyui_controlnet_aux keeps them in "
-                "if that pack downloaded them. Nothing is downloaded here.")
-_MODELS = {}  # ckpt -> (file identity, model); one model per checkpoint, kept on the CPU between runs
+WEIGHTS_HINT = ("MOSS Depth Map reads Depth Anything V2 in safetensors from models/depth_anything: download model.safetensors "
+                "(1.34 GB) from the Hugging Face repo depth-anything/Depth-Anything-V2-Large-hf and save it there as "
+                f"{DEFAULT} (Base-hf and Small-hf work too). Nothing is downloaded by the node.")
+_MODELS = {}  # file name -> (file identity, model); one model per file, kept on the CPU between runs
 
 if "depth_anything" not in folder_paths.folder_names_and_paths:
     folder_paths.add_model_folder_path("depth_anything", os.path.join(folder_paths.models_dir, "depth_anything"))
 
 
-def weights_path(ckpt):
-    """The weights file: models/depth_anything (or a folder added for it in extra_model_paths), else where comfyui_controlnet_aux
-    downloads it (its ckpts folder, or AUX_ANNOTATOR_CKPTS_PATH). Read as a file only: no code of that pack is imported. None if absent."""
-    path = folder_paths.get_full_path("depth_anything", ckpt)
-    if path:
-        return path
-    repo = ARCH[ckpt][0]
-    roots = [os.environ.get("AUX_ANNOTATOR_CKPTS_PATH", "")]
-    roots += [os.path.join(base, "comfyui_controlnet_aux", "ckpts") for base in folder_paths.get_folder_paths("custom_nodes")]
-    for root in roots:
-        p = os.path.join(root, "depth-anything", repo, ckpt) if root else ""
-        if p and os.path.isfile(p):
-            return p
-    return None
+def ckpt_list():
+    names = [n for n in folder_paths.get_filename_list("depth_anything") if n.lower().endswith(".safetensors")]
+    return names or [DEFAULT]
 
 
 def file_identity(path):
@@ -53,80 +43,30 @@ V5_ATTENTION = ((".attention.attention.query.", ".attention.q_proj."), (".attent
                 (".attention.attention.value.", ".attention.v_proj."), (".attention.output.dense.", ".attention.o_proj."))
 
 
-def convert_state_dict(sd, layers, target_keys=None):
-    """The original Depth Anything V2 checkpoint's keys as transformers' DepthAnythingForDepthEstimation names them (fused q / k / v
-    split; the DPT fusion stages in transformers' order, deepest first). transformers 5 renamed DINOv2's attention (q_proj ... o_proj):
-    with the installed model's `target_keys` the names follow whichever it uses."""
-    out = _convert(sd)
-    if target_keys is not None and "backbone.encoder.layer.0.attention.q_proj.weight" in target_keys:
-        renamed = {}
-        for k, v in out.items():
-            for old, new in V5_ATTENTION:
-                k = k.replace(old, new)
-            renamed[k] = v
-        out = renamed
-    return out
-
-
-def _convert(sd):
+def match_names(sd, target_keys):
+    """The Hugging Face files name DINOv2's attention as transformers 4 does; transformers 5 renamed it (q_proj ... o_proj). The
+    names follow whichever the installed model uses."""
+    if "backbone.encoder.layer.0.attention.q_proj.weight" not in target_keys:
+        return sd
     out = {}
-    fusion = {1: 3, 2: 2, 3: 1, 4: 0}
     for k, v in sd.items():
-        n = None
-        if k.startswith("pretrained."):
-            r = k[len("pretrained."):]
-            if r in ("cls_token", "mask_token"):
-                n = f"backbone.embeddings.{r}"
-            elif r == "pos_embed":
-                n = "backbone.embeddings.position_embeddings"
-            elif r.startswith("patch_embed.proj."):
-                n = "backbone.embeddings.patch_embeddings.projection." + r.split(".")[-1]
-            elif r.startswith("norm."):
-                n = "backbone.layernorm." + r.split(".")[-1]
-            elif r.startswith("blocks."):
-                _, i, rest = r.split(".", 2)
-                base = f"backbone.encoder.layer.{i}."
-                if rest.startswith("attn.qkv."):
-                    kind = rest.split(".")[-1]
-                    for j, name in enumerate(("query", "key", "value")):
-                        out[f"{base}attention.attention.{name}.{kind}"] = v.chunk(3, dim=0)[j].clone()
-                    continue
-                n = base + {"attn.proj.weight": "attention.output.dense.weight", "attn.proj.bias": "attention.output.dense.bias",
-                            "ls1.gamma": "layer_scale1.lambda1", "ls2.gamma": "layer_scale2.lambda1"}.get(rest, rest)
-        elif k.startswith("depth_head."):
-            r = k[len("depth_head."):]
-            p = r.split(".")
-            if p[0] == "projects":
-                n = f"neck.reassemble_stage.layers.{p[1]}.projection.{p[2]}"
-            elif p[0] == "resize_layers":
-                n = f"neck.reassemble_stage.layers.{p[1]}.resize.{p[2]}"
-            elif p[0] == "scratch" and p[1].startswith("layer") and p[1].endswith("_rn"):
-                n = f"neck.convs.{int(p[1][5]) - 1}.{p[2]}"
-            elif p[0] == "scratch" and p[1].startswith("refinenet"):
-                base = f"neck.fusion_stage.layers.{fusion[int(p[1][-1])]}."
-                if p[2] == "out_conv":
-                    n = base + f"projection.{p[3]}"
-                else:
-                    unit = {"resConfUnit1": "residual_layer1", "resConfUnit2": "residual_layer2"}[p[2]]
-                    n = base + f"{unit}.convolution{p[3][-1]}.{p[4]}"
-            elif r.startswith("scratch.output_conv1."):
-                n = "head.conv1." + p[-1]
-            elif r.startswith("scratch.output_conv2.0."):
-                n = "head.conv2." + p[-1]
-            elif r.startswith("scratch.output_conv2.2."):
-                n = "head.conv3." + p[-1]
-        if n is None:
-            raise RuntimeError(f"MOSS Depth Map: unexpected weight {k!r}; this is not a Depth Anything V2 checkpoint the node knows.")
-        out[n] = v
+        for old, new in V5_ATTENTION:
+            k = k.replace(old, new)
+        out[k] = v
     return out
 
 
-def build_model(ckpt, path):
-    """transformers' Depth Anything (a dependency of ComfyUI itself) with the original checkpoint's weights; its DINOv2 attention scales
-    once (the clean map of tools/RESULTS.md). Every weight must match: a missing or extra one is an error, not a silent default."""
+def build_model(sd, name):
+    """transformers' Depth Anything (a dependency of ComfyUI itself) with a Depth-Anything-V2-*-hf safetensors file; its DINOv2 attention
+    scales once (the clean map of tools/RESULTS.md). The size comes from the weights; every weight must match: a missing or extra one is
+    an error, not a silent default."""
     from transformers import DepthAnythingConfig, DepthAnythingForDepthEstimation, Dinov2Config
 
-    _, hidden, heads, layers, out_indices, neck, fusion = ARCH[ckpt]
+    cls = sd.get("backbone.embeddings.cls_token")
+    hidden = int(cls.shape[-1]) if isinstance(cls, torch.Tensor) else None
+    if hidden not in ARCH:
+        raise RuntimeError(f"MOSS Depth Map: {name} is not a Depth Anything V2 (transformers / -hf) safetensors file. " + WEIGHTS_HINT)
+    heads, layers, out_indices, neck, fusion, _ = ARCH[hidden]
     backbone = Dinov2Config(hidden_size=hidden, num_attention_heads=heads, num_hidden_layers=layers, intermediate_size=4 * hidden,
                             patch_size=MULTIPLE, image_size=INPUT_SIZE, layerscale_value=1.0, out_indices=out_indices,
                             apply_layernorm=True, reshape_hidden_states=False,
@@ -135,23 +75,22 @@ def build_model(ckpt, path):
     config = DepthAnythingConfig(backbone_config=backbone, reassemble_hidden_size=hidden, patch_size=MULTIPLE, neck_hidden_sizes=neck,
                                  fusion_hidden_size=fusion, head_hidden_size=32, depth_estimation_type="relative")
     model = DepthAnythingForDepthEstimation(config)
-    sd = convert_state_dict(torch.load(path, map_location="cpu", weights_only=True), layers, set(model.state_dict()))
-    missing, unexpected = model.load_state_dict(sd, strict=False)
+    missing, unexpected = model.load_state_dict(match_names(sd, set(model.state_dict())), strict=False)
     if missing or unexpected:
-        raise RuntimeError(f"MOSS Depth Map: {os.path.basename(path)} does not fit Depth Anything V2 {ARCH[ckpt][0]} "
-                           f"(missing {list(missing)[:4]}, unexpected {list(unexpected)[:4]}).")
+        raise RuntimeError(f"MOSS Depth Map: {name} does not fit Depth Anything V2 {ARCH[hidden][5]} "
+                           f"(missing {list(missing)[:4]}, unexpected {list(unexpected)[:4]}). " + WEIGHTS_HINT)
     return model.eval()
 
 
-def get_model(ckpt, path):
+def get_model(name, path):
     """The model for this file, reloaded when the file under that name changes and the old one dropped (audit 0.9.9 M4)."""
     ident = file_identity(path)
-    cached = _MODELS.get(ckpt)
+    cached = _MODELS.get(name)
     if cached is not None and cached[0] == ident:
         return cached[1]
-    _MODELS.pop(ckpt, None)
-    model = build_model(ckpt, path)
-    _MODELS[ckpt] = (ident, model)
+    _MODELS.pop(name, None)
+    model = build_model(comfy.utils.load_torch_file(path, safe_load=True), name)
+    _MODELS[name] = (ident, model)
     return model
 
 
@@ -190,8 +129,9 @@ class HaDeSMossDepthMap:
         return {
             "required": {
                 "image": ("IMAGE", {"tooltip": "The photo or render whose pose you want to keep."}),
-                "ckpt_name": (CKPTS, {"default": CKPTS[0], "tooltip": "Depth Anything V2 weights, from models/depth_anything or "
-                                      "comfyui_controlnet_aux's ckpts folder. vitl (Large) is the one measured."}),
+                "ckpt_name": (ckpt_list(), {"default": DEFAULT, "tooltip": "Depth Anything V2 in safetensors, from models/depth_anything: "
+                                            "model.safetensors of depth-anything/Depth-Anything-V2-Large-hf (the one measured), saved as "
+                                            f"{DEFAULT}. The Base-hf and Small-hf files work too."}),
                 "resolution": ("INT", {"default": 1024, "min": 64, "max": 4096, "step": 64,
                                        "tooltip": "Size of the map's shorter side. The model itself reads the image at 518 px on its shorter "
                                                   "side whatever this value; 1024 is the measured setting."}),
@@ -202,15 +142,14 @@ class HaDeSMossDepthMap:
     RETURN_NAMES = ("depth_map", "info")
     FUNCTION = "make"
     CATEGORY = "HaDeS/MOSS Pipeline"
-    DESCRIPTION = ("A depth map for MOSS Control (near is white) with Depth Anything V2, its attention scaled once. "
-                   "comfyui_controlnet_aux 1.1.6's own node scales it twice and gives a blur with no outline on this install. "
-                   "The model is transformers' (installed with ComfyUI) with the original weights; no other node pack's code is used, "
-                   "and nothing is downloaded.")
+    DESCRIPTION = ("A depth map for MOSS Control (near is white) with Depth Anything V2, its attention scaled once (comfyui_controlnet_aux "
+                   "1.1.6's own node scales it twice and gives a blur with no outline on this install). transformers' model (installed "
+                   "with ComfyUI) with the safetensors weights in models/depth_anything; nothing is downloaded.")
 
     def make(self, image, ckpt_name, resolution):
-        path = weights_path(ckpt_name)
+        path = folder_paths.get_full_path("depth_anything", ckpt_name) if str(ckpt_name).lower().endswith(".safetensors") else None
         if path is None:
-            raise RuntimeError(f"MOSS Depth Map: {ckpt_name} not found. " + WEIGHTS_HINT)
+            raise RuntimeError(f"MOSS Depth Map: {ckpt_name} not found in models/depth_anything. " + WEIGHTS_HINT)
         device = comfy.model_management.get_torch_device()
         start = time.perf_counter()
         model = get_model(ckpt_name, path)

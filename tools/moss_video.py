@@ -4361,7 +4361,7 @@ async def cn_prepare(page):
         "5": {"class_type": "HaDeSMossLatent", "inputs": {
             "aspect_ratio": "1:1", "megapixels": 1.0, "custom_width": 1024, "custom_height": 1024, "batch_size": 1, "seed": 7}},
         "6": {"class_type": "DepthAnythingV2Preprocessor", "inputs": {
-            "image": ["2", 0], "ckpt_name": "depth_anything_v2_vitl.pth", "resolution": 1024}},
+            "image": ["2", 0], "ckpt_name": "depth_anything_v2_vitl_hf.safetensors", "resolution": 1024}},
         "7": {"class_type": "HaDeSMossControl", "inputs": {
             "positive": ["4", 0], "negative": ["4", 1], "vae": ["1", 2], "latent": ["5", 0], "depth_map": ["6", 0],
             "color_mode": "off (depth only)", "colors": 8, "blur": 4.0, "strength": 1.0, "start_percent": 0.0, "end_percent": 1.0}},
@@ -4431,7 +4431,7 @@ async def controlnet_video(d: Director):
     await d.camera({"box": [-40, -40, 920, 560]}, 900, pad=80, top=60)
     await d.say(10)
     depth = await basic_add(d, "DepthAnythingV2Preprocessor", "Depth Anything V2", P["depth"])
-    await up_set(d, depth, {"ckpt_name": "depth_anything_v2_vitl.pth", "resolution": 1024})
+    await up_set(d, depth, {"ckpt_name": "depth_anything_v2_vitl_hf.safetensors", "resolution": 1024})
     await basic_link(d, load_img, "IMAGE", depth, "image", 800)
     prev_depth = await basic_add(d, "PreviewImage", "Preview Image", P["prev_depth"])
     await d.js("(id) => { const n = window.__hv.node(id); n.setSize([340, 260]); n.setDirtyCanvas(true, true); }", prev_depth)
@@ -7449,7 +7449,7 @@ async def fixed_pose(d: Director):
     await say_after(0.25)
     await d.camera({"box": [-60, 300, 1400, 1300]}, 900, pad=60, top=60)
     depth = await ap_add(d, "HaDeSMossDepthMap", "MOSS Depth Map", P["depth"])
-    await up_set(d, depth, {"ckpt_name": "depth_anything_v2_vitl.pth", "resolution": 1024})
+    await up_set(d, depth, {"ckpt_name": "depth_anything_v2_vitl_hf.safetensors", "resolution": 1024})
     async with d.fast(1.6):
         await basic_link(d, photo, "IMAGE", depth, "image", 700)
     await d.camera([depth], 900, pad=140, top=60)

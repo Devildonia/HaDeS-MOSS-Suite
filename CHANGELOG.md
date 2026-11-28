@@ -7,6 +7,13 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-28
+
+1.0.0 was flagged on the Comfy Registry, as 0.9.9 was; the Registry gives no reason. The only code in both that 0.9.8 (approved) did not have is MOSS Depth Map's loading: a pickle `.pth` read with `torch.load`, a search in another node pack's folder and an environment variable. 1.0.1 removes all three; the rest is 1.0.0.
+
+### Changed
+- **MOSS Depth Map reads only a safetensors file from `models/depth_anything`**: `model.safetensors` of Hugging Face `depth-anything/Depth-Anything-V2-Large-hf` (1.34 GB), saved as `depth_anything_v2_vitl_hf.safetensors` (the Base-hf and Small-hf files work too; the size is read from the weights). No `torch.load`, no pickle, nothing read from `comfyui_controlnet_aux`'s folder, no environment variable; the `.pth` is no longer read. The map is identical to 1.0.0's (square, portrait and panorama, transformers 4.57 and 5.24.1; `tools/RESULTS.md`). The Fixed Pose example names the new file and carries its download link.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added

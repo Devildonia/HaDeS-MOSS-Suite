@@ -2148,138 +2148,103 @@ class TestMetadataReader(unittest.TestCase):
 
 
 class DepthMapTest(unittest.TestCase):
-    """MOSS Depth Map on transformers' Depth Anything with a tiny made-up architecture: every key of the original checkpoint format
-    converts (none missing, none left over), the map has the asked size, the model reloads when the file changes (audit 0.9.9 M4),
-    missing weights and a foreign checkpoint give clear errors, and no other node pack's code is imported."""
-    TINY = ("Tiny", 32, 2, 4, [1, 2, 3, 4], [8, 16, 32, 32], 8)
+    """MOSS Depth Map on transformers' Depth Anything with a tiny made-up width: a Depth-Anything-V2-*-hf style safetensors file loads
+    (every weight must match), the map has the asked size, the model reloads when the file changes (audit 0.9.9 M4), a missing file,
+    a .pth and a foreign file give clear errors, and the node reads nothing but safetensors from models/depth_anything."""
+    TINY = 32  # DINOv2 width of the made-up architecture
 
     def setUp(self):
         self.depth = importlib.import_module(f"{PACK}.moss_depth_nodes")
         self.depth._MODELS.clear()
-        self.depth.ARCH["tiny.pth"] = self.TINY
+        self.depth.ARCH[self.TINY] = (2, 4, [1, 2, 3, 4], [8, 16, 32, 32], 8, "Tiny")
         self.dir = tempfile.mkdtemp(prefix="hades_depth_")
         self.saved_get = self.depth.folder_paths.get_full_path
         self.depth.folder_paths.get_full_path = lambda folder, name: (
             os.path.join(self.dir, name) if folder == "depth_anything" and os.path.isfile(os.path.join(self.dir, name)) else None)
-        self.saved_env = os.environ.pop("AUX_ANNOTATOR_CKPTS_PATH", None)
-        self.saved_nodes = self.depth.folder_paths.get_folder_paths
-        self.depth.folder_paths.get_folder_paths = lambda k: [] if k == "custom_nodes" else self.saved_nodes(k)
 
     def tearDown(self):
-        self.depth.ARCH.pop("tiny.pth", None)
+        self.depth.ARCH.pop(self.TINY, None)
         self.depth.folder_paths.get_full_path = self.saved_get
-        self.depth.folder_paths.get_folder_paths = self.saved_nodes
-        if self.saved_env is not None:
-            os.environ["AUX_ANNOTATOR_CKPTS_PATH"] = self.saved_env
 
-    def original_checkpoint(self, seed=0):
-        """A checkpoint in the original Depth Anything V2 format for the tiny architecture: every original key, with the values of a
-        randomly initialised transformers model (q / k / v fused back), so the conversion is checked key by key."""
-        _, hidden, heads, layers, _, neck, fusion = self.TINY
-        names = ["pretrained.cls_token", "pretrained.pos_embed", "pretrained.mask_token", "pretrained.norm.weight", "pretrained.norm.bias"]
-        names += [f"pretrained.patch_embed.proj.{t}" for t in ("weight", "bias")]
-        for b in range(layers):
-            for part in ("norm1", "attn.qkv", "attn.proj", "norm2", "mlp.fc1", "mlp.fc2"):
-                names += [f"pretrained.blocks.{b}.{part}.{t}" for t in ("weight", "bias")]
-            names += [f"pretrained.blocks.{b}.ls1.gamma", f"pretrained.blocks.{b}.ls2.gamma"]
-        for n in range(4):
-            names += [f"depth_head.projects.{n}.{t}" for t in ("weight", "bias")]
-            names += [f"depth_head.scratch.layer{n + 1}_rn.weight"]
-            r = f"depth_head.scratch.refinenet{n + 1}."
-            names += [r + f"out_conv.{t}" for t in ("weight", "bias")]
-            names += [r + f"resConfUnit{u}.conv{c}.{t}" for u in (1, 2) for c in (1, 2) for t in ("weight", "bias")]
-        for n in (0, 1, 3):
-            names += [f"depth_head.resize_layers.{n}.{t}" for t in ("weight", "bias")]
-        names += [f"depth_head.scratch.{c}.{t}" for c in ("output_conv1", "output_conv2.0", "output_conv2.2") for t in ("weight", "bias")]
-        torch.manual_seed(seed)
+    def hf_file(self, seed=0):
+        """The tiny model's weights named as the Hugging Face -hf files name them (transformers 4's attention names, whichever
+        transformers is installed)."""
         from transformers import DepthAnythingConfig, DepthAnythingForDepthEstimation, Dinov2Config
-        cfg = DepthAnythingConfig(backbone_config=Dinov2Config(hidden_size=hidden, num_attention_heads=heads, num_hidden_layers=layers,
-                                                               intermediate_size=4 * hidden, patch_size=14, image_size=518, out_indices=[1, 2, 3, 4],
-                                                               apply_layernorm=True, reshape_hidden_states=False),
-                                  reassemble_hidden_size=hidden, patch_size=14, neck_hidden_sizes=neck, fusion_hidden_size=fusion,
+        torch.manual_seed(seed)
+        cfg = DepthAnythingConfig(backbone_config=Dinov2Config(hidden_size=self.TINY, num_attention_heads=2, num_hidden_layers=4,
+                                                               intermediate_size=4 * self.TINY, patch_size=14, image_size=518,
+                                                               out_indices=[1, 2, 3, 4], apply_layernorm=True, reshape_hidden_states=False),
+                                  reassemble_hidden_size=self.TINY, patch_size=14, neck_hidden_sizes=[8, 16, 32, 32], fusion_hidden_size=8,
                                   head_hidden_size=32, depth_estimation_type="relative")
-        ref = DepthAnythingForDepthEstimation(cfg).state_dict()
         sd = {}
-        for n in names:
-            if ".attn.qkv." in n:
-                mapped = self.depth.convert_state_dict({n: torch.zeros(3)}, layers, set(ref))
-                sd[n] = torch.cat([ref[k] for k in mapped])
-            else:
-                (k,) = self.depth.convert_state_dict({n: torch.zeros(1)}, layers, set(ref))
-                sd[n] = ref[k].clone()
-        return sd, ref
+        for k, v in DepthAnythingForDepthEstimation(cfg).state_dict().items():
+            for old, new in self.depth.V5_ATTENTION:
+                k = k.replace(new, old)
+            sd[k] = v.detach().clone().contiguous()
+        return sd
 
-    def write(self, sd, name="tiny.pth"):
-        torch.save(sd, os.path.join(self.dir, name))
-
-    def test_every_original_key_converts(self):
-        sd, ref = self.original_checkpoint()
-        conv = self.depth.convert_state_dict(sd, 4, set(ref))
-        self.assertEqual(set(conv), set(ref))
-        for k in ref:
-            torch.testing.assert_close(conv[k], ref[k])
-        with self.assertRaisesRegex(RuntimeError, "unexpected weight"):
-            self.depth.convert_state_dict({"model.diffusion_model.x": torch.zeros(1)}, 4)
+    def write(self, sd, name="tiny.safetensors"):
+        safetensors.torch.save_file(sd, os.path.join(self.dir, name))
 
     def test_both_transformers_attention_names(self):
-        """transformers 4 names DINOv2's attention attention.attention.{query,key,value} / attention.output.dense, transformers 5
-        attention.{q,k,v}_proj / attention.o_proj (the Ubuntu CI installs 5.x): the names follow the installed model's keys."""
-        sd = {"pretrained.blocks.0.attn.qkv.weight": torch.arange(6.0).reshape(6, 1),
-              "pretrained.blocks.0.attn.proj.bias": torch.zeros(2), "pretrained.blocks.0.mlp.fc1.weight": torch.zeros(1)}
-        v4 = self.depth.convert_state_dict(sd, 1, {"backbone.encoder.layer.0.attention.attention.query.weight"})
-        self.assertEqual(sorted(v4), sorted(["backbone.encoder.layer.0.attention.attention.query.weight",
-                                             "backbone.encoder.layer.0.attention.attention.key.weight",
-                                             "backbone.encoder.layer.0.attention.attention.value.weight",
-                                             "backbone.encoder.layer.0.attention.output.dense.bias",
-                                             "backbone.encoder.layer.0.mlp.fc1.weight"]))
-        v5 = self.depth.convert_state_dict(sd, 1, {"backbone.encoder.layer.0.attention.q_proj.weight"})
-        self.assertEqual(sorted(v5), sorted(["backbone.encoder.layer.0.attention.q_proj.weight",
-                                             "backbone.encoder.layer.0.attention.k_proj.weight",
-                                             "backbone.encoder.layer.0.attention.v_proj.weight",
-                                             "backbone.encoder.layer.0.attention.o_proj.bias",
-                                             "backbone.encoder.layer.0.mlp.fc1.weight"]))
-        torch.testing.assert_close(v5["backbone.encoder.layer.0.attention.k_proj.weight"], torch.tensor([[2.0], [3.0]]))
+        """The -hf files name DINOv2's attention as transformers 4 (attention.attention.query ...); transformers 5 renamed it
+        (attention.q_proj ...), which the Ubuntu CI installs: the names follow the installed model's keys."""
+        sd = {"backbone.encoder.layer.0.attention.attention.key.weight": torch.ones(1),
+              "backbone.encoder.layer.0.attention.output.dense.bias": torch.zeros(1), "head.conv1.weight": torch.zeros(1)}
+        self.assertEqual(self.depth.match_names(sd, {"backbone.encoder.layer.0.attention.attention.query.weight"}), sd)
+        self.assertEqual(sorted(self.depth.match_names(sd, {"backbone.encoder.layer.0.attention.q_proj.weight"})),
+                         ["backbone.encoder.layer.0.attention.k_proj.weight", "backbone.encoder.layer.0.attention.o_proj.bias",
+                          "head.conv1.weight"])
 
     def test_map_size_range_and_reload(self):
-        sd, _ = self.original_checkpoint()
-        self.write(sd)
-        out, info = self.depth.HaDeSMossDepthMap().make(torch.rand(2, 40, 60, 3), "tiny.pth", 64)
+        self.write(self.hf_file())
+        out, info = self.depth.HaDeSMossDepthMap().make(torch.rand(2, 40, 60, 3), "tiny.safetensors", 64)
         self.assertEqual(tuple(out.shape), (2, 64, 96, 3))  # 64 on the shorter side
         self.assertGreaterEqual(float(out.min()), 0.0)
         self.assertLessEqual(float(out.max()), 1.0)
         self.assertTrue(torch.equal(out[..., 0], out[..., 2]))
         self.assertTrue(torch.equal(out * 255, torch.round(out * 255)))  # whole 8-bit steps, as the original map
         meta = common.parse_info_meta(info)
-        self.assertEqual((meta["node"], meta["ckpt"], meta["images"], meta["attention"]), ("depth_map", "tiny.pth", 2, "single scale"))
-        model = self.depth._MODELS["tiny.pth"][1]
+        self.assertEqual((meta["node"], meta["ckpt"], meta["images"], meta["attention"]), ("depth_map", "tiny.safetensors", 2, "single scale"))
+        model = self.depth._MODELS["tiny.safetensors"][1]
         self.assertEqual(model.backbone.config._attn_implementation, "sdpa")
-        self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "tiny.pth", 64)
-        self.assertIs(self.depth._MODELS["tiny.pth"][1], model)  # kept between runs
-        sd2, _ = self.original_checkpoint(seed=1)
-        self.write(sd2)  # another file under the same name
-        os.utime(os.path.join(self.dir, "tiny.pth"), ns=(os.stat(os.path.join(self.dir, "tiny.pth")).st_mtime_ns + 10**9,) * 2)
-        self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "tiny.pth", 64)
-        self.assertIsNot(self.depth._MODELS["tiny.pth"][1], model)
+        self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "tiny.safetensors", 64)
+        self.assertIs(self.depth._MODELS["tiny.safetensors"][1], model)  # kept between runs
+        self.write(self.hf_file(seed=1))  # another file under the same name
+        path = os.path.join(self.dir, "tiny.safetensors")
+        os.utime(path, ns=(os.stat(path).st_mtime_ns + 10**9,) * 2)
+        self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "tiny.safetensors", 64)
+        self.assertIsNot(self.depth._MODELS["tiny.safetensors"][1], model)
         self.assertEqual(len(self.depth._MODELS), 1)  # the old model is dropped
 
-    def test_a_checkpoint_that_does_not_fit_is_an_error(self):
-        sd, _ = self.original_checkpoint()
-        del sd["pretrained.norm.weight"]
+    def test_files_that_do_not_fit_are_errors(self):
+        sd = self.hf_file()
+        del sd["backbone.layernorm.weight"]
         self.write(sd)
         with self.assertRaisesRegex(RuntimeError, "does not fit"):
-            self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "tiny.pth", 64)
+            self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "tiny.safetensors", 64)
+        self.write({"model.diffusion_model.x": torch.zeros(2)}, "other.safetensors")  # not Depth Anything at all
+        with self.assertRaisesRegex(RuntimeError, "not a Depth Anything V2"):
+            self.depth.HaDeSMossDepthMap().make(torch.rand(1, 32, 32, 3), "other.safetensors", 64)
 
-    def test_missing_weights_are_not_downloaded(self):
-        with self.assertRaisesRegex(RuntimeError, "depth_anything_v2_vitb.pth not found"):
-            self.depth.HaDeSMossDepthMap().make(torch.zeros(1, 8, 8, 3), "depth_anything_v2_vitb.pth", 64)
+    def test_only_safetensors_and_nothing_downloaded(self):
+        with self.assertRaisesRegex(RuntimeError, "depth_anything_v2_vitl_hf.safetensors not found"):
+            self.depth.HaDeSMossDepthMap().make(torch.zeros(1, 8, 8, 3), "depth_anything_v2_vitl_hf.safetensors", 64)
+        open(os.path.join(self.dir, "old.pth"), "wb").close()  # a pickle file is never read, even when it is there
+        with self.assertRaisesRegex(RuntimeError, "old.pth not found"):
+            self.depth.HaDeSMossDepthMap().make(torch.zeros(1, 8, 8, 3), "old.pth", 64)
         self.assertEqual(self.depth._MODELS, {})
 
-    def test_no_other_pack_code(self):
-        """Audit 0.9.9 follow-up: the 0.9.9 node added comfyui_controlnet_aux's folder to sys.path and replaced its attention at run
-        time; the node now only reads that pack's weights file."""
+    def test_reads_only_its_own_folder(self):
+        """After the 0.9.9 and 1.0.0 Registry flags: the node imports, patches and reads nothing of another node pack, loads no pickle
+        and reads no environment variable."""
         src = open(self.depth.__file__, encoding="utf-8").read()
-        for banned in ("sys.path", "importlib", "custom_controlnet_aux", ".forward ="):
+        for banned in ("sys.path", "importlib", "custom_controlnet_aux", "custom_nodes", ".forward =", "torch.load", "pickle", "os.environ"):
             self.assertNotIn(banned, src)
+        with patch.object(self.depth.folder_paths, "get_filename_list", lambda folder: []):
+            self.assertEqual(self.depth.ckpt_list(), [self.depth.DEFAULT])  # an empty folder still lists the name to download
+        with patch.object(self.depth.folder_paths, "get_filename_list", lambda folder: ["a.safetensors", "b.pth"]):
+            self.assertEqual(self.depth.ckpt_list(), ["a.safetensors"])
 
     def test_telemetry_names_it(self):
         self.assertEqual(telemetry.NODE_NAMES["depth_map"], "Depth Map")

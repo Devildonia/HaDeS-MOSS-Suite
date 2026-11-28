@@ -3473,3 +3473,21 @@ RTX 5090, vitl, against the previous node (HEAD 0836edf: the pack's model with t
   and accepts only an int for `max_depth`; the first push failed there. The conversion now follows the installed model's names. With
   5.24.1 installed apart (`I:/HaDeS_MOSS/tf5_site`, not in ComfyUI's venv): the fisherman's map is identical to the one on 4.57.3 (MAE
   0, `sdpa` attention), and `test_moss_suite.py` passes (147).
+
+### MOSS Depth Map from safetensors only (1.0.1, 2026-11-28, after 1.0.0 was also flagged)
+
+1.0.0 was flagged on the Registry too, again with no reason given. A scan of the two published packages (0.9.8 approved, 1.0.0
+flagged; `I:/HaDeS_MOSS/audit_0.9.9`) for the patterns scanners look for (eval / exec, subprocess, os.system, ctypes, pip, importlib,
+sys.path, pickle / torch.load, network calls, base64 / marshal, compile, innerHTML, custom_nodes paths, os.environ) finds the same hits in
+both (two base64 in the mergers, one compile, two escaped innerHTML), plus, in 1.0.0 only, `moss_depth_nodes.py`: `torch.load` of the
+pickle `.pth`, a path into `custom_nodes` (comfyui_controlnet_aux's ckpts folder) and `os.environ`. The Registry's published standards
+forbid eval / exec, runtime pip through subprocess and obfuscation, and its scanner looks for "custom pip wheels, arbitrary system
+calls"; they say nothing of pickle files.
+
+The node now reads only `model.safetensors` of Hugging Face `depth-anything/Depth-Anything-V2-Large-hf` (1,341,322,868 bytes, SHA256
+`4e01e34ed5549b529b70b92d53226bc370f03041977b390d3dde45d47f516cf9`, matching the repo's LFS hash), saved in `models/depth_anything`; its
+weights already carry transformers' names, so the key conversion is gone. Against the 1.0.0 node (the `.pth`), on the fisherman square,
+the portrait crop and the panorama: MAE 0 / 255, every pixel identical, with transformers 4.57.3 and with 5.24.1 (installed apart);
+0.0043 / 255 from the clean map (`check_depth_safetensors.py`, `results_depth_safetensors.txt`). Run in a clean 8189 from the photo:
+the same map. Tests: `DepthMapTest` on a tiny -hf style safetensors file (loading, map size, reload, errors, a `.pth` never read, no
+`torch.load` / `custom_nodes` / `os.environ` in the module).
