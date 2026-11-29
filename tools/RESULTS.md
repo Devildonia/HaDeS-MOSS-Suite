@@ -3491,3 +3491,54 @@ the portrait crop and the panorama: MAE 0 / 255, every pixel identical, with tra
 0.0043 / 255 from the clean map (`check_depth_safetensors.py`, `results_depth_safetensors.txt`). Run in a clean 8189 from the photo:
 the same map. Tests: `DepthMapTest` on a tiny -hf style safetensors file (loading, map size, reload, errors, a `.pth` never read, no
 `torch.load` / `custom_nodes` / `os.environ` in the module).
+
+## Bulle d'Encre Preview 2 (2026-11-29 / 30)
+
+**Recipe** (baked with MOSS Model Saver, bfloat16, stochastic rounding; the recipe is in the file's `hades/recipe`). Two Block Mergers
+inside each model, then one between them (0 = model 1, 1 = model 2):
+- Base side: Base + [the author's 4-step PCM turbo recipe at 0.25, style LoRA A at 1.0] merged with Base + [QwenLook Base at 0.6];
+  layers 00-23 and 36-41 0.40, layers 24-35 0.00, text embedder / time modulation / io 0.40.
+- SFT side: the same with SFT, style LoRA B at 1.0 and QwenLook SFT at 0.6, same ratios.
+- Final merge Base side / SFT side: layers 00-23 0.32, 24-35 0.64, 36-41 0.00, text embedder / time modulation / io 0.00.
+Both style LoRAs are trained on the author's own images. The baked file renders the live graph pixel for pixel (MAE 0 / 255); the
+nearest-rounding bake did not (MAE 9.6, same composition). The release file `Bulle_d_Encre_preview_2.safetensors` (SHA256
+`27a95df65766040670d2ae12008edab9c916c8ec10d7b9e77b2962442ab40863`) holds the same 378 tensors as the candidate the author tested,
+bit for bit; only the header differs (title, and the LoRA names in `hades/recipe` replaced by labels, strengths and ratios kept). Scripts and sheets: `<archive>/bulle_preview2`.
+
+**Settings sweep** (clean ComfyUI on port 8189, `--use-sage-attention`, RTX 5090; 8 of the author's prompts with text, panels, a
+crowd and an engraving, no nudes; seeds 1200-1201; 1472 x 1920; euler / simple; Prompt Enhancer "as written" with the author's
+negative; 352 images, `settings_sweep.py`, `sweep_results.jsonl`, `sweep_summary.txt`):
+- **CFG x shift at 15 steps** (2.5 / 3.5 / 4.5 x 5 / 7 / 9): MOSS Text Check exact on 8 / 8 texts for all nine. Blind sheets (16,
+  shuffled, `blind_A/`): the author found all nine usable and the choice a matter of taste; the one image he rejected for a small
+  error was shift 5 on both seeds, and his own tests (200+ renders) found more small errors and weaker adherence at shift 5. The
+  author uses CFG 3.5, shift 7.
+- **Steps at CFG 3.5, shift 7:**
+
+| Steps | Text Check exact | Time per image | MAE@512 to the 40-step image | By eye |
+|---|---:|---:|---:|---|
+| 4 | 6 / 8 | 6.9 s | 51.4 | not usable: dark, muddy, text fails |
+| 6 | 8 / 8 | 10.0 s | 44.9 | composition there on simple scenes |
+| 8 | 8 / 8 | 13.2 s | 39.7 | |
+| 10 | 8 / 8 | 16.0 s | 35.9 | the measured minimum for reliable results |
+| 12 | 8 / 8 | 19.2 s | 32.5 | |
+| 15 | 8 / 8 | 23.7 s | 28.8 | the author's setting |
+| 20 | 8 / 8 | 30.9 s | 23.6 | the busiest scene (zero-gravity cabin) settles: pose and layout match 40 steps |
+| 25 / 30 | 8 / 8 | 38.6 / 46.2 s | 20.2 / 16.0 | detail changes only |
+| 40 | 8 / 8 | 61.0 s | reference | |
+
+  Two seeds of the same prompt are 58.7 apart, so the distance to 40 steps shrinks steadily with no sharp knee: it measures how much
+  still changes, not quality. From 15 to 20 steps simple scenes barely change (conductor 11.5, pedestrians 13.2) and busy ones still
+  move (zero-gravity 46.3 / 51.1). Times include Text Check on three of the prompts.
+- **CFG 1.5 at low steps** (the embedded turbo is only at 0.25): worse at every step count (Text Check 4 / 6 / 7 / 7 of 8 at 4 / 6 /
+  8 / 10 steps against 6 / 8 / 8 / 8 at CFG 3.5).
+
+**int8 ConvRot** (MOSS Model Saver from the release file, 5.41 GB, `make_int8.py`, `results_int8.txt`; seed 1200, CFG 3.5, shift 7,
+15 steps, the 8 prompts): Text Check exact 4 / 4; 11.4-13.0 s against 23.4-24.7 s per image (about twice as fast; first render
+excluded); against BF16 median MAE@512 14.9, L1@64 3.79 %; the same composition on 7 of 8, the engraving moved its lighthouse
+(MAE 30.7, L1@64 8.78 %).
+
+**Against Preview 1** (the author's 20 one-shot prompts, 1472 x 1920, seed 1200, 15 steps, CFG 2.5, shift 9, base image; judged by
+eye by Claude, one seed): prompt adherence was not better (Preview 1 better on 6, Preview 2 on 1, the rest alike); on prompts that
+name a technique (engraving without grey washes, flat lithographic poster, flat Art Nouveau) Preview 2 was closer to the asked
+style. With the author's rewritten prompts and CFG 3.5 / shift 7 most of those six misses were fixed; prompts and settings changed
+together, so the two effects are not separated.
