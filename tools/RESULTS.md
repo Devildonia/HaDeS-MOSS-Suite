@@ -3542,3 +3542,7 @@ eye by Claude, one seed): prompt adherence was not better (Preview 1 better on 6
 name a technique (engraving without grey washes, flat lithographic poster, flat Art Nouveau) Preview 2 was closer to the asked
 style. With the author's rewritten prompts and CFG 3.5 / shift 7 most of those six misses were fixed; prompts and settings changed
 together, so the two effects are not separated.
+
+**Uncensored content** (the author's own check, 2026-11-29, 1472 x 1920, seed 1200, CFG 3.5, shift 7, 15 steps; two prompts,
+one image each, judged by eye): Preview 2 renders adult artistic nudes (a female figure model in a sculptor's studio, a male river
+deity) with believable anatomy and the same ink-and-colour style. Kept private; not shown on any card.
