@@ -6342,7 +6342,10 @@ def ts_report_html(report, es):
     return (f'<div style="margin-top:220px;width:1600px;text-align:left;background:#15151b;border-radius:12px;padding:34px 44px;color:#e6e6ea">'
             f'<div style="font:700 34px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:18px">HaDeS MOSS Suite Telemetry</div>'
             f'<div style="font:500 30px Consolas,monospace;line-height:1.5">Nodes read: {esc(nodes.group(1) if nodes else "")}</div>'
-            f'<div style="font:500 30px Consolas,monospace;line-height:1.5;margin-top:18px;color:#ffcc33">NOTE {esc(note.group(1) if note else "")}</div></div>')
+            + (f'<div style="font:500 30px Consolas,monospace;line-height:1.5;margin-top:18px;color:#ffcc33">NOTE {esc(note.group(1))}</div></div>'
+               if note else  # a clean run: no empty "NOTE" line (the Low VRAM take, 2026-12-02)
+               f'<div style="font:500 30px Consolas,monospace;line-height:1.5;margin-top:18px;color:#5cc46a">'
+               f'{"✓ sin avisos" if es else "✓ no findings"}</div></div>'))
 
 
 async def ts_group(d, title, bounding, color):
@@ -7664,6 +7667,519 @@ async def fixed_pose(d: Director):
 fixed_pose.prepare = fp_prepare
 
 
+# ---- advanced workflow #6: Low VRAM (a lesson) ----
+LV_SEED = 1013  # measured: videos/advanced/adv_low_vram/MEDIDAS.md
+LV_MEASURE = Path(r"I:/HaDeS_MOSS/videos/advanced/adv_low_vram/measure")
+LV_LOADER = {"unet_name": "MOSS-Image_Base_HMS_v1.safetensors", "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors", "vae_name": "flux2-vae.safetensors"}
+LV_FULL = {"unet_name": "mossImage_base_bf16.safetensors", "clip_name": "qwen3.5_9b_w4a8_gptq.safetensors", "vae_name": "flux2-vae.safetensors"}
+LV_TURBO = "MOSS\\HaDeS - Turbo Base v1.0\\HaDeS-MOSS-Turbo-8steps-v1.0.safetensors"
+LV_FISHERMAN = ("Photograph of an old fisherman with a grey beard mending a net on a wooden dock at sunrise, his face and weathered "
+                "hands in view, thick wool sweater, seagulls in the background.")
+LV_SIGN = ("Photograph of a rustic wooden harbor café sign reading \"HARBOR COFFEE\" and \"OPEN DAILY\", hanging beside a weathered "
+           "door, fishing boats in the background, soft morning light.")
+LV_POS = {"load": (0, 0), "enh": (450, 0), "latent": (950, 0), "turbo": (950, 450), "ks": (1400, 0), "save": (1850, 0), "tel": (1850, 480),
+          "report": (2300, 480), "tc": (2300, 0), "tcv": (2750, 0), "full": (0, 760), "cmp": (1400, 760), "cmpv": (1850, 1100)}
+LV_BOX = [-60, -120, 3200, 1100]
+LV_ALL = [-60, -120, 3200, 1700]
+
+LV_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number six: low VRAM.",
+     "Hola, soy HaDeS, y bienvenido al workflow avanzado número seis: poca VRAM.", "Hi, I'm HaDeS, and welcome to advanced workflow number six: low V RAM."),
+    ("Today you'll learn how to run MOSS-Image with the smallest files there are, how to check what you lose, and what it really saves.",
+     "Hoy vas a aprender a usar MOSS-Image con los archivos más pequeños que existen, a comprobar qué pierdes y qué ahorras de verdad.",
+     "Today you'll learn how to run Moss Image with the smallest files there are, how to check what you lose, and what it really saves."),
+    ("As always, we build it together from an empty canvas, everything is free, and all the links are in the description.",
+     "Como siempre, lo montamos juntos desde el lienzo vacío, todo es gratis y tienes todos los enlaces en la descripción."),
+    ("First, the problem. The usual files are big: the model in bf16 is ten point two gigabytes, and the int8 text encoder almost ten more. Twenty point three with the VAE.",
+     "Primero, el problema. Los archivos de siempre son grandes: el modelo en bf16 pesa diez coma dos gigas, y el text encoder int8 casi diez más. Veinte coma tres con el VAE.",
+     "First, the problem. The usual files are big: the model in B F sixteen is ten point two gigabytes, and the int eight text encoder almost ten more. Twenty point three with the V A E."),
+    ("On a card with eight or twelve gigabytes, that means waiting while ComfyUI moves weights in and out of memory. So let's make everything smaller.",
+     "En una tarjeta de ocho o doce gigas, eso significa esperar mientras ComfyUI mete y saca pesos de la memoria. Así que vamos a hacerlo todo más pequeño.",
+     "On a card with eight or twelve gigabytes, that means waiting while Comfy U I moves weights in and out of memory. So let's make everything smaller."),
+    ("There are three sizes of the model. The original in bf16: ten point two gigabytes. Comfy-Org's int8: five point four. And HMS v1, my own compression: three point nine six.",
+     "Hay tres tamaños del modelo. El original en bf16: diez coma dos gigas. El int8 de Comfy-Org: cinco coma cuatro. Y HMS v1, mi propia compresión: tres coma nueve seis.",
+     "There are three sizes of the model. The original in B F sixteen: ten point two gigabytes. Comfy Org's int eight: five point four. And H M S version one, my own compression: three point nine six."),
+    ("HMS v1 mixes four-bit and six-bit weights, calibrated on the model itself, in formats ComfyUI already reads. No extra nodes, no extra installs.",
+     "HMS v1 mezcla pesos de cuatro y seis bits, calibrados sobre el propio modelo, en formatos que ComfyUI ya lee. Sin nodos extra, sin instalar nada.",
+     "H M S version one mixes four bit and six bit weights, calibrated on the model itself, in formats Comfy U I already reads. No extra nodes, no extra installs."),
+    ("Honestly: int8 stays closer to the original, about half HMS's difference. HMS is the smallest, and uses about a gigabyte less of VRAM. For low VRAM, smallest wins.",
+     "Siendo honestos: el int8 se queda más cerca del original, más o menos la mitad de diferencia que HMS. HMS es el más pequeño y gasta cerca de un giga menos de VRAM. Para poca VRAM, gana el más pequeño.",
+     "Honestly: int eight stays closer to the original, about half H M S's difference. H M S is the smallest, and uses about a gigabyte less of V RAM. For low V RAM, smallest wins."),
+    ("The text encoder also comes smaller: the w4a8 version from Comfy-Org, seven point three gigabytes instead of nine point seven five.",
+     "El text encoder también viene en pequeño: la versión w4a8 de Comfy-Org, siete coma tres gigas en vez de nueve coma siete cinco.",
+     "The text encoder also comes smaller: the W four A eight version from Comfy Org, seven point three gigabytes instead of nine point seven five."),
+    ("And the third change: eight steps instead of twenty-five, with my Turbo eight-steps LoRA. In total, eleven point six gigabytes of files instead of twenty point three.",
+     "Y el tercer cambio: ocho pasos en vez de veinticinco, con mi LoRA Turbo de ocho pasos. En total, once coma seis gigas de archivos en vez de veinte coma tres.",
+     "And the third change: eight steps instead of twenty five, with my Turbo eight steps Lora. In total, eleven point six gigabytes of files instead of twenty point three."),
+    ("Let's build it. The MOSS Loader. Model: MOSS-Image Base HMS v1. It loads with the normal loader.",
+     "Vamos a montarlo. El MOSS Loader. Modelo: MOSS-Image Base HMS v1. Se carga con el loader normal.",
+     "Let's build it. The Moss Loader. Model: Moss Image Base, H M S version one. It loads with the normal loader."),
+    ("Text encoder: qwen three point five, w4a8. The VAE stays the same: flux two VAE.",
+     "Text encoder: qwen tres coma cinco, w4a8. El VAE no cambia: flux two VAE.",
+     "Text encoder: Qwen three point five, W four A eight. The V A E stays the same: Flux two V A E."),
+    ("Now the prompt. A MOSS Prompt Enhancer, mode \"as written\": my fisherman mending a net on a dock at sunrise.",
+     "Ahora el prompt. Un MOSS Prompt Enhancer, modo \"as written\": mi pescador remendando una red en un muelle al amanecer.",
+     "Now the prompt. A Moss Prompt Enhancer, mode \"as written\": my fisherman mending a net on a dock at sunrise."),
+    ("Notice the Prompt Enhancer uses the same text encoder. With w4a8 it's smaller here too.",
+     "Fíjate en que el Prompt Enhancer usa el mismo text encoder. Con w4a8, aquí también es más pequeño.",
+     "Notice the Prompt Enhancer uses the same text encoder. With W four A eight it's smaller here too."),
+    ("A MOSS Latent: one thousand twenty-four by one thousand twenty-four, seed one thousand thirteen.",
+     "Un MOSS Latent: mil veinticuatro por mil veinticuatro, semilla mil trece.",
+     "A Moss Latent: one thousand twenty four by one thousand twenty four, seed one thousand thirteen."),
+    ("The MOSS Turbo LoRA with Turbo eight-steps version one point zero, at one. It works on the HMS file just like on the full model.",
+     "El MOSS Turbo LoRA con la Turbo eight-steps versión uno punto cero, a uno. Funciona sobre el archivo HMS igual que sobre el modelo completo.",
+     "The Moss Turbo Lora with Turbo eight steps version one point zero, at one. It works on the H M S file just like on the full model."),
+    ("The MOSS KSampler. With the turbo connected, it takes the turbo's settings: eight steps, CFG one, euler simple.",
+     "El MOSS KSampler. Con la turbo conectada, toma sus ajustes: ocho pasos, CFG uno, euler simple.",
+     "The Moss K Sampler. With the turbo connected, it takes the turbo's settings: eight steps, C F G one, euler simple."),
+    ("And to finish, Suite Telemetry and the MOSS Image Saver, so the PNG keeps every setting and the exact files you used.",
+     "Y para terminar, Suite Telemetry y el MOSS Image Saver, para que el PNG guarde todos los ajustes y los archivos exactos que usaste.",
+     "And to finish, Suite Telemetry and the Moss Image Saver, so the P N G keeps every setting and the exact files you used."),
+    ("Let's run it. The first image loads the files, so it takes a little longer.",
+     "Lo lanzamos. La primera imagen carga los archivos, así que tarda un poco más."),
+    ("Here it is: the fisherman, the net, the light. From the smallest files there are.",
+     "Aquí está: el pescador, la red, la luz. Con los archivos más pequeños que existen."),
+    ("Telemetry checks the whole pipeline: the turbo, the steps, the CFG. No findings, everything is where it should be.",
+     "Telemetry revisa todo el pipeline: la turbo, los pasos, el CFG. Sin avisos, todo está donde debe.",
+     "Telemetry checks the whole pipeline: the turbo, the steps, the C F G. No findings, everything is where it should be."),
+    ("Now something harder: text. A new prompt, a harbor café sign that reads \"HARBOR COFFEE\" and \"OPEN DAILY\".",
+     "Ahora algo más difícil: texto. Un prompt nuevo, el cartel de un café del puerto que pone \"HARBOR COFFEE\" y \"OPEN DAILY\"."),
+    ("And a MOSS Text Check after the sampler. It reads the text in the image and tells us if it's spelled right.",
+     "Y un MOSS Text Check después del sampler. Lee el texto de la imagen y nos dice si está bien escrito.",
+     "And a Moss Text Check after the sampler. It reads the text in the image and tells us if it's spelled right."),
+    ("The models are already loaded, so this one is quick.",
+     "Los modelos ya están cargados, así que esta va rápida."),
+    ("Both texts exact. On my four test seeds, seven of eight texts came out exact with the light files, and eight of eight with the full ones. So: check your text.",
+     "Los dos textos exactos. En mis cuatro semillas de prueba, siete de ocho textos salieron exactos con los archivos ligeros, y ocho de ocho con los completos. Así que: revisa tu texto."),
+    ("But how different is it from the full files? Let's see it live. A MOSS Compare Sampler, with two models.",
+     "Pero ¿cuánto se diferencia de los archivos completos? Vamos a verlo en directo. Un MOSS Compare Sampler, con dos modelos.",
+     "But how different is it from the full files? Let's see it live. A Moss Compare Sampler, with two models."),
+    ("Model A: the light one, from our loader. Model B: MOSS-Image Base in bf16, with the same turbo. Same prompt, same seed.",
+     "Modelo A: el ligero, de nuestro loader. Modelo B: MOSS-Image Base en bf16, con la misma turbo. Mismo prompt, misma semilla.",
+     "Model A: the light one, from our loader. Model B: Moss Image Base in B F sixteen, with the same turbo. Same prompt, same seed."),
+    ("One thing to know: the Compare Sampler loads both models, so this test needs the memory of both. Do it once to check, not every time.",
+     "Una cosa a saber: el Compare Sampler carga los dos modelos, así que esta prueba necesita la memoria de los dos. Hazla una vez para comprobar, no siempre."),
+    ("Side by side: the same old fisherman, the dock, the sea at sunrise. But here the sweater changes colour, and the pose and the framing move. On this seed, the difference is a big one.",
+     "Lado a lado: el mismo pescador, el muelle, el mar al amanecer. Pero aquí el jersey cambia de color, y se mueven la pose y el encuadre. En esta semilla, la diferencia es grande."),
+    ("I measured it on four prompts and four seeds. On average, the difference is about half of what changing the seed gives you, and about a third of it comes from the text encoder alone. Some seeds move more, like this one.",
+     "Lo medí con cuatro prompts y cuatro semillas. De media, la diferencia es más o menos la mitad de lo que da cambiar de semilla, y de eso, cerca de un tercio viene solo del text encoder. Algunas semillas se mueven más, como esta."),
+    ("Here are the four prompts: full files on top, light ones below. The same scenes, people and light in every pair.",
+     "Aquí están los cuatro prompts: archivos completos arriba, ligeros abajo. Las mismas escenas, gente y luz en cada pareja."),
+    ("Now the memory. On my card, the light workflow peaks at ten point eight gigabytes of VRAM, against nineteen point five with the full files.",
+     "Ahora la memoria. En mi tarjeta, el workflow ligero llega como máximo a diez coma ocho gigas de VRAM, frente a diecinueve coma cinco con los archivos completos.",
+     "Now the memory. On my card, the light workflow peaks at ten point eight gigabytes of V RAM, against nineteen point five with the full files."),
+    ("I don't have a small card, so I limited ComfyUI to about eight gigabytes. That's an emulation, not a real eight-gigabyte card.",
+     "No tengo una tarjeta pequeña, así que limité ComfyUI a unos ocho gigas. Es una emulación, no una tarjeta de ocho gigas de verdad.",
+     "I don't have a small card, so I limited Comfy U I to about eight gigabytes. That's an emulation, not a real eight gigabyte card."),
+    ("There, with a new prompt each time: two point seven seconds an image with the light files, against four point five with the full ones.",
+     "Ahí, con un prompt nuevo cada vez: dos coma siete segundos por imagen con los archivos ligeros, frente a cuatro coma cinco con los completos."),
+    ("And the RAM ComfyUI used: five point two gigabytes, against eight point three.",
+     "Y la RAM que usó ComfyUI: cinco coma dos gigas, frente a ocho coma tres.",
+     "And the RAM Comfy U I used: five point two gigabytes, against eight point three."),
+    ("Something useful to know: the full files ran in eight gigabytes too. ComfyUI moves weights between RAM and VRAM by itself. They were just slower.",
+     "Algo útil de saber: los archivos completos también funcionaron en ocho gigas. ComfyUI mueve pesos entre la RAM y la VRAM él solo. Simplemente fueron más lentos.",
+     "Something useful to know: the full files ran in eight gigabytes too. Comfy U I moves weights between RAM and V RAM by itself. They were just slower."),
+    ("On your card and your PC the numbers will be different, but smaller files load less and move less.",
+     "En tu tarjeta y tu PC las cifras serán otras, pero los archivos pequeños cargan menos y mueven menos.",
+     "On your card and your P C the numbers will be different, but smaller files load less and move less."),
+    ("Let's recap. One: MOSS-Image Base in HMS v1, three point nine six gigabytes, with the normal loader.",
+     "Repasemos. Uno: MOSS-Image Base en HMS v1, tres coma nueve seis gigas, con el loader normal.",
+     "Let's recap. One: Moss Image Base in H M S version one, three point nine six gigabytes, with the normal loader."),
+    ("Two: the w4a8 text encoder, seven point three gigabytes, also for the Prompt Enhancer.",
+     "Dos: el text encoder w4a8, siete coma tres gigas, también para el Prompt Enhancer.",
+     "Two: the W four A eight text encoder, seven point three gigabytes, also for the Prompt Enhancer."),
+    ("Three: Turbo eight-steps, eight steps at CFG one.",
+     "Tres: la Turbo eight-steps, ocho pasos a CFG uno.", "Three: Turbo eight steps, eight steps at C F G one."),
+    ("Four: check the price once with the Compare Sampler, and check your text with Text Check.",
+     "Cuatro: comprueba el precio una vez con el Compare Sampler, y revisa tu texto con el Text Check."),
+    ("You can download this workflow for free from GitHub, with the links to every file. And if you want your own merge in HMS v1, the HMS video shows how.",
+     "Puedes descargar este workflow gratis desde GitHub, con los enlaces a todos los archivos. Y si quieres tu propio merge en HMS v1, el vídeo de HMS te enseña cómo.",
+     "You can download this workflow for free from GitHub, with the links to every file. And if you want your own merge in H M S version one, the H M S video shows how."),
+    ("If this helped you, leave a like and subscribe: it's free and it helps me keep making these. See you in the next one!",
+     "Si te ha servido, deja un like y suscríbete: es gratis y me ayuda a seguir haciendo estos vídeos. ¡Nos vemos en el siguiente!"),
+]
+
+
+def lv_check(page_url, url, measured):
+    """The take's image against the measured one (MAE at 512): the take stops if it is another picture."""
+    import io
+    import urllib.parse
+    import urllib.request
+    from PIL import Image
+    import numpy as np
+    base = urllib.parse.urlsplit(page_url)
+    got = Image.open(io.BytesIO(urllib.request.urlopen(f"{base.scheme}://{base.netloc}{url}").read())).convert("RGB").resize((512, 512))
+    ref = Image.open(LV_MEASURE / measured).convert("RGB").resize((512, 512))
+    mae = float(np.abs(np.asarray(got, dtype=np.float32) - np.asarray(ref, dtype=np.float32)).mean())
+    print(f"take vs {measured}: MAE {mae:.2f}", flush=True)
+    if mae > 2.0:
+        raise SystemExit(f"the take's image is not the measured {measured} (MAE {mae:.2f})")
+
+
+async def lv_run_outputs(d):
+    run = next(iter((await d.js("() => fetch('/history?max_items=1').then(r => r.json())")).values()))
+    return run["outputs"]
+
+
+def lv_view(im):
+    return f"/view?filename={im['filename']}&subfolder={im['subfolder']}&type={im['type']}"
+
+
+async def lv_prepare(page):
+    for f in ("fisherman_1013.png", "sign_1013.png", "compare_1013.png", "pairs_full_vs_light.png"):
+        if not (LV_MEASURE / f).exists():
+            raise SystemExit(f"measured image {f} missing")
+
+
+LV_C = {"model": "#e8a33d", "te": "#4f8fd8", "vae": "#8a8f98", "hms": "#5cc46a", "w4": "#4f8fd8", "w6": "#e8a33d"}
+
+
+def lv_bars(title, rows, vmax=22.0, marks=(), top=150, width=1300, note=""):
+    """Animated horizontal bars for the intro (overlay px: the layer is 1920 wide). rows: (label, [(GB, colour, text)], right text);
+    marks: (GB, label) dashed lines, e.g. a card's VRAM."""
+    def seg(gb, colour, text, i, j):
+        w = gb / vmax * width
+        return (f'<div style="width:{w:.0f}px;height:74px;background:{colour};display:flex;align-items:center;justify-content:center;'
+                f'color:#111;font:700 24px Segoe UI,sans-serif;white-space:nowrap;overflow:hidden;transform-origin:left;'
+                f'animation:lvgrow .7s ease-out {0.25 + 0.35 * i + 0.15 * j:.2f}s both">{text}</div>')
+    body = ""
+    for i, (label, segs, right) in enumerate(rows):
+        bars = "".join(seg(gb, c, t, i, j) for j, (gb, c, t) in enumerate(segs))
+        body += (f'<div style="display:flex;align-items:center;margin:26px 0">'
+                 f'<div style="width:330px;text-align:right;padding-right:26px;font:700 34px Segoe UI,sans-serif">{label}</div>'
+                 f'<div style="display:flex;gap:3px">{bars}</div>'
+                 f'<div style="padding-left:22px;font:700 34px Segoe UI,sans-serif;color:#ffcc33;white-space:nowrap;'
+                 f'animation:lvfade .4s ease-out {0.7 + 0.35 * i:.2f}s both">{right}</div></div>')
+    lines = "".join(f'<div style="position:absolute;left:{356 + gb / vmax * width:.0f}px;top:-20px;bottom:-20px;border-left:4px dashed #ff6b6b;'
+                    f'animation:lvfade .5s ease-out 1.2s both"><div style="position:absolute;top:-44px;left:-90px;width:180px;'
+                    f'text-align:center;color:#ff8f8f;font:700 26px Segoe UI,sans-serif">{t}</div></div>' for gb, t in marks)
+    tail = f'<div style="margin-top:34px;text-align:center;font:600 30px Segoe UI,sans-serif;color:#cfd3da">{note}</div>' if note else ""
+    return ('<style>@keyframes lvgrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes lvfade{from{opacity:0}to{opacity:1}}</style>'
+            f'<div style="color:#fff;margin-top:{top}px;padding:0 60px"><div style="text-align:center;font:800 46px Segoe UI,sans-serif;'
+            f'margin-bottom:{70 if marks else 30}px">{title}</div><div style="position:relative">{body}{lines}</div>{tail}</div>')
+
+
+def lv_recap_strip(points, active):
+    """The recap over the finished workflow: a strip at the bottom, the current point in yellow, the earlier ones white."""
+    cells = "".join(
+        f'<div style="flex:1;padding:18px 22px;border-radius:10px;background:{"rgba(255,204,51,0.16)" if i == active else "transparent"};'
+        f'color:{"#ffcc33" if i == active else "#fff" if i < active else "#6b6f78"};font:700 32px Segoe UI,sans-serif;'
+        f'transition:all .4s">{t}</div>' for i, t in enumerate(points))
+    return (f'<div style="position:fixed;left:40px;right:40px;bottom:40px;display:flex;gap:16px;background:rgba(12,13,16,0.92);'
+            f'border-radius:14px;padding:16px">{cells}</div>')
+
+
+def lv_layer_map(es):
+    """HMS v1 per layer, as the README states it: attention W6A8 in all 42 layers, the FFN W6A8 in 30-41 and W4A8 in 0-29."""
+    def row(label, colour_of):
+        cells = "".join(f'<div style="width:30px;height:70px;background:{colour_of(i)};border-radius:3px;'
+                        f'animation:lvfade .25s ease-out {0.2 + 0.03 * i:.2f}s both"></div>' for i in range(42))
+        return (f'<div style="display:flex;align-items:center;margin:22px 0"><div style="width:250px;text-align:right;padding-right:24px;'
+                f'font:700 34px Segoe UI,sans-serif">{label}</div><div style="display:flex;gap:6px">{cells}</div></div>')
+    ticks = "".join(f'<div style="width:36px;text-align:left;font:600 22px Segoe UI,sans-serif;color:#9aa0a8">{i if i % 6 == 0 or i == 41 else ""}</div>'
+                    for i in range(42))
+    legend = (f'<span style="display:inline-block;width:34px;height:34px;background:{LV_C["w4"]};vertical-align:middle;border-radius:4px"></span> '
+              f'{"4 bits (W4A8)" if not es else "4 bits (W4A8)"} &nbsp;&nbsp;&nbsp; '
+              f'<span style="display:inline-block;width:34px;height:34px;background:{LV_C["w6"]};vertical-align:middle;border-radius:4px"></span> '
+              f'{"6 bits (W6A8)"}')
+    title = "HMS v1: 4 y 6 bits según la capa" if es else "HMS v1: 4 and 6 bits by layer"
+    return ('<style>@keyframes lvfade{from{opacity:0}to{opacity:1}}</style>'
+            f'<div style="color:#fff;margin-top:300px;padding:0 60px"><div style="text-align:center;font:800 46px Segoe UI,sans-serif;'
+            f'margin-bottom:40px">{title}</div>'
+            + row("attention" if not es else "atención", lambda i: LV_C["w6"])
+            + row("FFN", lambda i: LV_C["w6"] if i >= 30 else LV_C["w4"])
+            + f'<div style="display:flex;margin-left:274px">{ticks}</div>'
+            + f'<div style="text-align:center;margin-top:20px;font:600 26px Segoe UI,sans-serif;color:#9aa0a8">{"capa" if es else "layer"}</div>'
+            + f'<div style="text-align:center;margin-top:44px;font:700 32px Segoe UI,sans-serif">{legend}</div></div>')
+
+
+async def low_vram(d: Director):
+    """Advanced workflow #6 as a lesson: the file sizes, the build on HMS v1 + w4a8 + the turbo, a run, a text run with MOSS Text Check,
+    a live MOSS Compare Sampler against Base bf16, the measured quality, memory and time, a recap."""
+    P = LV_POS
+    es = d.language == "es"
+    say_after = d._after_voice
+    fisher = fp_data(LV_MEASURE / "fisherman_1013.png")
+    pairs = fp_data(LV_MEASURE / "pairs_full_vs_light.png")
+    await d.camera({"box": [-60, -80, 1400, 1000]}, 10, pad=60, top=60)
+    await d.move(W * 0.97, H * 0.55, 10)
+
+    # 1. what we'll learn
+    await d.js("(h) => window.__hv.show(h, 10)",
+               fp_cols([(fisher, "HMS v1 · w4a8 · 8 steps" if not es else "HMS v1 · w4a8 · 8 pasos")], side=560, top=60) +
+               '<div style="position:fixed;left:0;right:0;bottom:90px;text-align:center;color:#fff">'
+               '<div style="font:900 72px Segoe UI Black,sans-serif">HaDeS MOSS Suite</div>'
+               f'<div style="font:600 36px Segoe UI,sans-serif;color:#ffcc33;margin-top:14px">{"Workflow avanzado n.º 6" if es else "Advanced workflow #6"}'
+               ' · Low VRAM</div></div>')
+    await d.hold(0.8)
+    for i in range(3):
+        await d.say(i)
+
+    # 2. the problem and the three sizes, drawn to scale
+    C = LV_C
+    gb = "GB"
+    usual = ("Base bf16 + int8" if not es else "Base bf16 + int8",
+             [(10.2, C["model"], "model 10.2" if not es else "modelo 10.2"), (9.75, C["te"], "text encoder 9.75"), (0.35, C["vae"], "")],
+             "20.3 GB")
+    problem = "Los archivos de siempre" if es else "The usual files"
+    await say_after(0.25)
+    await d.js("(h) => window.__hv.show(h)", lv_bars(problem, [usual], top=380))
+    await d.say(3)
+    await d.js("(h) => window.__hv.show(h)", lv_bars(problem, [usual], top=340,
+                                                     marks=[(8, "8 GB VRAM"), (12, "12 GB VRAM")],
+                                                     note=("Más que la memoria de la tarjeta: ComfyUI mueve pesos y esperas" if es else
+                                                           "More than the card's memory: ComfyUI moves weights, you wait")))
+    await d.say(4)
+    await say_after(0.25)
+    sizes = [("bf16", [(10.2, C["model"], "")], "10.2 GB"), ("int8 Comfy-Org", [(5.4, C["model"], "")], "5.4 GB"),
+             ("HMS v1", [(3.96, C["hms"], "")], "3.96 GB")]
+    three = "Tres tamaños del modelo" if es else "Three sizes of the model"
+    await d.js("(h) => window.__hv.show(h)", lv_bars(three, sizes, vmax=12.0, top=300))
+    await d.say(5)
+    await say_after(0.25)
+    await d.js("(h) => window.__hv.show(h)", lv_layer_map(es))
+    await d.say(6)
+    await say_after(0.25)
+    honest = [("bf16", [(10.2, C["model"], "")], "original"),
+              ("int8 Comfy-Org", [(5.4, C["model"], "")], "más cerca del original" if es else "closer to the original"),
+              ("HMS v1", [(3.96, C["hms"], "")], "el más pequeño, ~1 GB menos de VRAM" if es else "smallest, ~1 GB less VRAM")]
+    await d.js("(h) => window.__hv.show(h)", lv_bars("Con honestidad" if es else "Honestly", honest, vmax=12.0, top=300, width=1000))
+    await d.say(7)
+    await say_after(0.25)
+    te = [("int8", [(9.75, C["te"], "")], "9.75 GB"), ("w4a8", [(7.3, C["hms"], "")], "7.3 GB")]
+    await d.js("(h) => window.__hv.show(h)", lv_bars("Text encoder Qwen3.5-9B", te, vmax=12.0, top=360))
+    await d.say(8)
+    await say_after(0.25)
+    light = ("HMS + w4a8" if not es else "HMS + w4a8",
+             [(3.96, C["hms"], "HMS 3.96"), (7.3, C["te"], "w4a8 7.3"), (0.35, C["vae"], "")], "11.6 GB")
+    steps = "25 pasos → 8 pasos con la Turbo 8-steps" if es else "25 steps → 8 steps with Turbo 8-steps"
+    await d.js("(h) => window.__hv.show(h)", lv_bars("Antes y después" if es else "Before and after", [usual, light], top=340, note=steps))
+    await d.say(9)
+    await say_after(0.8)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. the build
+    load = await ap_add(d, "HaDeSMossLoader", "MOSS Loader", P["load"])
+    await up_set(d, load, LV_LOADER)
+    await d.camera([load], 900, pad=140, top=60)
+    await basic_point(d, load, "unet_name")
+    await d.say(10)
+    await say_after(0.25)
+    await basic_point(d, load, "clip_name")
+    await d.say(11)
+    await say_after(0.25)
+    await d.camera({"box": [-60, -80, 1400, 1000]}, 900, pad=60, top=60)
+    enh = await ap_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+    await up_set(d, enh, {"mode": "as written", "width": 1024, "height": 1024, "seed": 1, "negative": ""})
+    async with d.fast(2.0):
+        await basic_link(d, load, "CLIP", enh, "clip", 700)
+        await pe_type(d, enh, "idea", LV_FISHERMAN, paste=True)
+    await ml_zoom(d, enh, ["mode"])
+    await basic_point(d, enh, "mode")
+    await d.say(12)
+    await say_after(0.25)
+    await d.say(13)
+    await say_after(0.25)
+    await d.camera({"box": [880, -80, 1400, 900]}, 900, pad=60, top=60)
+    latent = await ap_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"aspect_ratio": "1:1", "megapixels": 1.0, "seed": LV_SEED, "control_after_generate": "fixed"})
+    await ml_zoom(d, latent, ["seed"])
+    await basic_point(d, latent, "seed")
+    await d.say(14)
+    await say_after(0.25)
+    turbo = await ap_add(d, "HaDeSMossTurbo", "MOSS Turbo", P["turbo"])
+    await up_set(d, turbo, {"lora_name": LV_TURBO, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"})
+    await d.camera([turbo], 900, pad=140, top=60)
+    await ml_zoom(d, turbo, ["lora_name", "steps", "cfg"])
+    await basic_point(d, turbo, "lora_name")
+    await d.say(15)
+    await say_after(0.25)
+    await d.camera({"box": [-60, -80, 1900, 1000]}, 900, pad=60, top=60)
+    ks = await ap_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    await up_set(d, ks, {"denoise": 1.0, "denoise_mode": "steps / denoise (core)"})
+    async with d.fast(3.0):
+        for a, out, inp in ((load, "MODEL", "model"), (enh, "positive", "positive"), (enh, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (load, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, ks, inp, 600)
+    await d.camera([ks], 900, pad=140, top=60)
+    await d.say(16)
+    await say_after(0.25)
+    await d.camera({"box": [1350, -80, 2750, 1000]}, 900, pad=60, top=60)
+    save = await ap_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["save"])
+    await up_set(d, save, {"filename_prefix": "MOSS/HaDeS_MOSS_low_vram_%seed%"})
+    tel = await ap_add(d, "HaDeSMossSuiteTelemetry", "MOSS Suite Telemetry", P["tel"])
+    rep = await ap_add(d, "PreviewAny", "Preview Any", P["report"])
+    async with d.fast(4.0):
+        await d.camera({"box": LV_BOX}, 600, pad=60, top=60)
+        await basic_link(d, ks, "image", save, "images", 600)
+        for i, a in enumerate((load, enh, latent, turbo, ks), 1):
+            await basic_link(d, a, "info", tel, f"info_{i}", 600)
+        await basic_link(d, tel, "json", save, "metadata", 600)
+        await basic_link(d, tel, "report", rep, "source", 600)
+    await d.say(17)
+    await say_after(0.25)
+    await ts_group(d, "Base in HMS v1 + w4a8 + Turbo 8-steps v1.0", [-30, -80, 2750, 1000], "#335533")
+
+    # 4. the first run
+    await d.camera({"box": LV_BOX}, 900, pad=60, top=60)
+    await d.say(18)
+    _, secs = await basic_run(d, save)
+    outs = await lv_run_outputs(d)
+    first = lv_view(outs[str(save)]["images"][0])
+    lv_check(d.page.url, first, "fisherman_1013.png")
+    report = outs[str(rep)]["text"][0]
+    await d.move(W * 0.97, H * 0.55)
+    await d.js("(h) => window.__hv.show(h)", ap_card([f'{secs:.1f} s · RTX 5090', ("primera imagen, cargando los archivos" if es else "first image, files loading")], top=360))
+    await say_after(0.8)
+    await d.js("(h) => window.__hv.show(h)", fp_cols([(first, "HMS v1 · w4a8 · 8 " + ("pasos" if es else "steps"))], side=760, top=110))
+    await d.say(19)
+    await say_after(0.25)
+    await d.js("(h) => window.__hv.show(h)", ts_report_html(report, es))
+    await d.say(20)
+    await say_after(0.5)
+    await d.js("() => window.__hv.hide()")
+
+    # 5. text: a new prompt and MOSS Text Check
+    await d.camera([enh], 900, pad=140, top=60)
+    async with d.fast(2.0):
+        await pe_type(d, enh, "idea", LV_SIGN, paste=True)
+    await d.say(21)
+    await say_after(0.25)
+    await d.camera({"box": [1350, -80, 3200, 1000]}, 900, pad=60, top=60)
+    tc = await ap_add(d, "HaDeSMossTextCheck", "MOSS Text Check", P["tc"])
+    await up_set(d, tc, {"expected_text": "HARBOR COFFEE\nOPEN DAILY", "max_tokens": 96})
+    tcv = await ap_add(d, "PreviewAny", "Preview Any", P["tcv"])
+    await d.camera({"box": LV_BOX}, 700, pad=60, top=60)  # the loader's CLIP output is off screen in the closer view
+    async with d.fast(2.0):
+        await basic_link(d, ks, "image", tc, "image", 600)
+        await basic_link(d, load, "CLIP", tc, "clip", 600)
+        await basic_link(d, tc, "report", tcv, "source", 600)
+    await d.camera([tc], 900, pad=140, top=60)
+    await d.say(22)
+    await say_after(0.25)
+    await d.camera({"box": LV_BOX}, 900, pad=60, top=60)
+    await d.say(23)
+    _, secs2 = await basic_run(d, save)
+    outs = await lv_run_outputs(d)
+    sign = lv_view(outs[str(save)]["images"][0])
+    lv_check(d.page.url, sign, "sign_1013.png")
+    tc_report = outs[str(tcv)]["text"][0]
+    print("text check:", tc_report.replace("\n", " | "), flush=True)
+    await d.move(W * 0.97, H * 0.55)
+    await d.js("(h) => window.__hv.show(h)", ap_card([f'{secs2:.1f} s', ("un prompt nuevo, modelos ya cargados" if es else "a new prompt, models already loaded")], top=360))
+    await say_after(0.8)
+    await d.js("(h) => window.__hv.show(h)", fp_cols([(sign, "HARBOR COFFEE · OPEN DAILY")], side=700, top=110))
+    await say_after(0.5)
+    await d.camera([tcv], 900, pad=140, top=60)
+    await d.js("() => window.__hv.hide()")
+    await d.say(24)
+    await say_after(0.5)
+
+    # 6. the Compare Sampler, live
+    await d.camera([enh], 900, pad=140, top=60)
+    async with d.fast(2.0):
+        await pe_type(d, enh, "idea", LV_FISHERMAN, paste=True)
+    await d.camera({"box": LV_ALL}, 900, pad=60, top=60)
+    await d.say(25)
+    full = await ap_add(d, "HaDeSMossLoader", "MOSS Loader", P["full"])
+    await up_set(d, full, LV_FULL)
+    cmp = await ap_add(d, "HaDeSMossCompareSampler", "MOSS Compare Sampler", P["cmp"])
+    await up_set(d, cmp, {"steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "filename_prefix": "MOSS/compare/low_vram",
+                          "save": True, "embed_workflow": True})
+    async with d.fast(3.0):
+        for a, out, inp in ((load, "MODEL", "model_A"), (full, "MODEL", "model_B"), (enh, "positive", "positive"), (enh, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (load, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, cmp, inp, 600)
+    await d.camera([full], 900, pad=140, top=60)
+    await basic_point(d, full, "unet_name")
+    await d.say(26)
+    await say_after(0.25)
+    await d.camera([cmp], 900, pad=140, top=60)
+    await d.say(27)
+    await d.camera({"box": LV_ALL}, 900, pad=60, top=60)
+    await lt_run(d)
+    outs = await lv_run_outputs(d)
+    sheet = lv_view(outs[str(cmp)]["images"][0])
+    await d.move(W * 0.97, H * 0.55)
+    await d.js("(h) => window.__hv.show(h)",
+               f'<div style="margin-top:120px"><img src="{sheet}" style="width:1700px;border-radius:8px"></div>')
+    await say_after(0.5)
+    await d.say(28)
+    await say_after(0.25)
+    await d.say(29)
+    await say_after(0.25)
+    await d.js("(h) => window.__hv.show(h)",
+               f'<div style="margin-top:110px;text-align:center;color:#fff"><div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1;margin-bottom:14px">'
+               f'{"arriba: archivos completos · abajo: ligeros · semilla 1013" if es else "top: full files · bottom: light files · seed 1013"}</div>'
+               f'<img src="{pairs}" style="width:1600px;border-radius:8px"></div>')
+    await d.say(30)
+    await say_after(0.5)
+
+    # 7. memory and time (tools/RESULTS.md), drawn to scale
+    C = LV_C
+    light_l, full_l = ("ligero", "completo") if es else ("light", "full")
+    vram = [(light_l, [(10.8, C["hms"], "")], "10.8 GB"), (full_l, [(19.5, C["model"], "")], "19.5 GB")]
+    await d.js("(h) => window.__hv.show(h)", lv_bars("VRAM máxima · tarjeta entera" if es else "Peak VRAM · whole card", vram, top=330))
+    await d.say(31)
+    await say_after(0.25)
+    emu = [("RTX 5090", [(8, C["hms"], "~8 GB"), (24, C["vae"], "--reserve-vram 24")], "32 GB")]
+    await d.js("(h) => window.__hv.show(h)", lv_bars("ComfyUI limitado a ~8 GB" if es else "ComfyUI limited to ~8 GB", emu, vmax=34.0, top=330,
+                                                     note=("una emulación, no una tarjeta de 8 GB de verdad" if es else
+                                                           "an emulation, not a real 8 GB card")))
+    await d.say(32)
+    await say_after(0.25)
+    secs = [(light_l, [(2.7, C["hms"], "")], "2.7 s"), (full_l, [(4.5, C["model"], "")], "4.5 s")]
+    ram = [(light_l, [(5.2, C["hms"], "")], "5.2 GB"), (full_l, [(8.3, C["model"], "")], "8.3 GB")]
+    t_title = "~8 GB · segundos por imagen, prompt nuevo cada vez" if es else "~8 GB · seconds an image, a new prompt each time"
+    r_title = "~8 GB · RAM de ComfyUI" if es else "~8 GB · ComfyUI's RAM"
+    await d.js("(h) => window.__hv.show(h)", lv_bars(t_title, secs, vmax=5.5, top=330))
+    await d.say(33)
+    await say_after(0.25)
+    both = lambda note="": lv_bars(t_title, secs, vmax=5.5, top=120) + lv_bars(r_title, ram, vmax=10.0, top=60, note=note)
+    await d.js("(h) => window.__hv.show(h)", '<div>' + both() + '</div>')
+    await d.say(34)
+    await d.js("(h) => window.__hv.show(h)", '<div>' + both("los archivos completos también funcionaron en ~8 GB, solo más lentos" if es else
+                                                            "the full files ran in ~8 GB too, just slower") + '</div>')
+    await d.say(35)
+    await d.js("(h) => window.__hv.show(h)", '<div>' + both("en tu tarjeta y tu PC las cifras serán otras" if es else
+                                                            "on your card and PC the numbers will differ") + '</div>')
+    await d.say(36)
+    await say_after(0.8)
+    await d.js("() => window.__hv.hide()")
+
+    # 8. recap over the finished workflow, the camera on each point's nodes
+    recap = (["1 · Base en HMS v1 · 3,96 GB", "2 · text encoder w4a8 · 7,3 GB", "3 · Turbo 8 pasos · CFG 1",
+              "4 · compara una vez · revisa el texto"] if es else
+             ["1 · Base in HMS v1 · 3.96 GB", "2 · w4a8 text encoder · 7.3 GB", "3 · Turbo 8-steps · CFG 1",
+              "4 · compare once · check your text"])
+    focus = [[load], [load, enh], [turbo, ks], [cmp, tc]]
+    for i in range(4):
+        await d.camera(focus[i], 900, pad=200, top=40)
+        await d.js("(h) => { window.__hv.show(h); document.getElementById('__hv_show').style.background = 'transparent'; }",
+                   lv_recap_strip(recap, i))
+        await d.say(37 + i)
+        await say_after(0.25)
+    await d.js("() => window.__hv.hide()")
+    await say_after(0.4)
+    await d.camera({"box": LV_ALL}, 1200, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1300px;margin-top:300px">'
+               f'<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">{"Descarga gratis (enlace en la descripción)" if es else "Free download (link in the description)"}</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">examples/advanced/HaDeS MOSS Suite - Low VRAM.json</div></div>')
+    await d.say(41)
+    await say_after(0.25)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               fp_cols([(first, "HMS v1 · w4a8"), (sign, "HARBOR COFFEE")], side=520, top=60) +
+               '<div style="position:fixed;left:0;right:0;bottom:90px;text-align:center;color:#fff">'
+               '<div style="font:900 72px Segoe UI Black,sans-serif">HaDeS MOSS Suite</div>'
+               f'<div style="font:400 28px Segoe UI,sans-serif;color:#c9c9d1;margin-top:18px">{"Workflow, Suite y modelos: enlaces en la descripción" if es else "Workflow, Suite and models: links in the description"}</div></div>')
+    await d.say(42)
+    await d.end(1.5)
+
+
+low_vram.prepare = lv_prepare
+
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -7683,7 +8199,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_merge_lab": (ML_FILE, merge_lab, ML_LINES),
           "adv_two_stage": (TS_FILE, two_stage, TS_LINES),
           "adv_lora_surgery": (LS_FILE, lora_surgery, LS_LINES),
-          "adv_fixed_pose": (FP_FILE, fixed_pose, FP_LINES)}
+          "adv_fixed_pose": (FP_FILE, fixed_pose, FP_LINES),
+          "adv_low_vram": (None, low_vram, LV_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
@@ -7840,6 +8357,7 @@ async def record(scene, url, folder, unet, voice_lens, lora=None, language="en")
         browser = await p.chromium.launch(headless=True)
         ctx = await browser.new_context(viewport={"width": W, "height": H}, device_scale_factor=1, locale="en-US")
         await ctx.add_init_script(CURSOR_JS)
+        await hide_private_loras(ctx, url)
         page = await ctx.new_page()
         await page.goto(url, wait_until="domcontentloaded")
         await page.wait_for_function("() => (window.comfyAPI?.app?.app || window.app)?.graph", timeout=60000)
@@ -7868,6 +8386,41 @@ async def record(scene, url, folder, unet, voice_lens, lora=None, language="en")
         d.t_stop = rec.t_stop
         await browser.close()
     return rec.frames, d
+
+
+def public_loras():
+    """The LoRA names a recording may show: the ones this script names itself (the published LoRAs the scenes use)."""
+    text = Path(__file__).read_text(encoding="utf-8")
+    return {name.replace("\\\\", "\\") for name in re.findall(r'"([^"\n]+?\.safetensors)"', text)}
+
+
+async def hide_private_loras(ctx, url):
+    """Every LoRA list the page receives (object_info, the Multi-LoRA picker's /models/loras) keeps only public_loras(). A new LoRA
+    node shows the first name of the list until the scene picks its own, and the first file in models/loras can be a private LoRA
+    (2026-12-02: the Low VRAM test take showed one for a second)."""
+    import urllib.request
+    private = set(json.loads(urllib.request.urlopen(url + "/models/loras", timeout=30).read())) - public_loras()
+
+    def clean(obj):
+        if isinstance(obj, list):
+            if obj and all(isinstance(x, str) for x in obj) and private.intersection(obj):
+                return [x for x in obj if x not in private]
+            return [clean(x) for x in obj]
+        if isinstance(obj, dict):
+            return {k: clean(v) for k, v in obj.items()}
+        return obj
+
+    async def handle(route):
+        resp = await route.fetch()
+        try:
+            data = await resp.json()
+        except Exception:
+            await route.fulfill(response=resp)
+            return
+        await route.fulfill(response=resp, json=clean(data))
+
+    await ctx.route("**/object_info**", handle)
+    await ctx.route("**/models/loras", handle)
 
 
 def serve(url, out, python, extra_args, extra_whitelist=()):
