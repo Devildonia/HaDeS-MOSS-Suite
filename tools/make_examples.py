@@ -935,7 +935,7 @@ EXAMPLES["HaDeS MOSS Suite - Fixed Pose"] = {
 }
 
 EXAMPLES["HaDeS MOSS Suite - Low VRAM"] = {
-    # Base in HMS v1 (3.96 GB) + the w4a8 text encoder (7.3 GB) + Turbo 8-steps v1.0: 11.3 GB of files instead of 19.9
+    # Base in HMS v1 (3.96 GB) + the w4a8 text encoder (7.3 GB) + Turbo 8-steps v1.0: 11.6 GB of files with the VAE instead of 20.3
     "load": ("HaDeSMossLoader", {"unet_name": HMS_BASE, "clip_name": TE_W4A8, "vae_name": VAE, "weight_dtype": "default",
                                  "clip_device": "default"}),
     "enh": prompt("Photograph of an old fisherman with a grey beard mending a net on a wooden dock at sunrise, his face and weathered "
@@ -960,7 +960,8 @@ EXAMPLES["HaDeS MOSS Suite - Low VRAM"] = {
                               "  the harbor sign spelled right in 7 of 8 texts (the full files 8 of 8).\n\n"
                               "Models: MOSS-Image_Base_HMS_v1 (huggingface.co/DeVilDoNia/MOSS-Image-HMS) in models/diffusion_models,\n"
                               "qwen3.5_9b_w4a8_gptq (Comfy-Org/MOSS-Image) in models/text_encoders, the turbo LoRA in models/loras.\n"
-                              "Another model to HMS v1: the HMS v1 Converter example (it needs the bf16 model in memory once)."}),
+                              "Another model to HMS v1: the HMS v1 Converter example (it needs the bf16 model in memory once).\n\n"
+                              "Needs HaDeS MOSS Suite 1.0.2 or later: 1.0.0 and 1.0.1 refused every LoRA on an HMS v1 model."}),
     "_layout": {"note": (0, -700), "load": (0, 0), "enh": (450, 0), "latent": (950, 0), "turbo": (950, 450), "ks": (1400, 0),
                 "save": (1850, 0), "tel": (1850, 480), "report": (2300, 480)},
     "_groups": [("Base in HMS v1 + the w4a8 text encoder + Turbo 8-steps v1.0", ["load", "enh", "latent", "turbo", "ks", "save", "tel",

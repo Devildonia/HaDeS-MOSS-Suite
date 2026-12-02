@@ -7,6 +7,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-02
+
 ### Fixed
 - **MOSS Model Saver failed on every int8 ConvRot model** (GitHub issue #1, merged or not): "Only Tensors of floating point and complex dtype can require gradients". When ComfyUI has not baked the weights in VRAM, the core's saving path wraps each int8 piece in a torch Parameter, which torch refuses. The Saver now walks the model itself in that case, with the same lazy casting and patches. Checked in a clean ComfyUI: Base int8 alone to bfloat16, and a Block Merger of Base int8 + HaDeS MOSS v1.0 Turbo int8 to bfloat16 and to int8; the saved weights match the dequantized originals and the 0.5 / 0.5 mix.
 - **LoRAs on HMS v1 models were refused** (1.0.0-1.0.1): the LoRA shape check added in 1.0.0 compared the LoRA with the packed storage of HMS v1's 4 / 6-bit weights (e.g. 9216 x 2304 for a 9216 x 3072 qkv), so every LoRA on an HMS model, the Turbo of the Low VRAM example included, stopped with "shapes do not fit this model". It now uses the quantized layer's in / out features; a real mismatch is still an error. Checked with MOSS-Image Base HMS v1 + Turbo 8-steps v1.0 in a clean ComfyUI.
