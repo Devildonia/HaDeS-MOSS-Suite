@@ -658,6 +658,48 @@ class TestSaverAndSampler(unittest.TestCase):
             if k.endswith(("proj.qkv.weight", "proj.o.weight", "proj.ffn_up_gate.weight", "proj.ffn_down.weight", "weight_scale", "comfy_quant")):
                 torch.testing.assert_close(before[k], after[k], rtol=0, atol=0)
 
+    def test_int8_saves_where_the_core_lazy_pieces_fail(self):
+        """GitHub issue #1: when ComfyUI has not baked an int8 model's weights, the core wraps each int8 piece in an nn.Parameter and
+        torch refuses it, so every int8 ConvRot model (merged or not) failed to save. The Saver then walks the model itself."""
+        model = load_int8(tiny_state_dict(22))
+        before = model.model.diffusion_model.state_dict()
+        dm = model.model.diffusion_model
+        ops = [comfy.utils.get_attr(dm, k[:-len(".weight")]) for k, w in common.model_weights(model).items()
+               if isinstance(w, QuantizedTensor)]
+        self.assertTrue(ops)
+        made = []
+        piece = saver._LazyQuantPiece.__init__
+
+        def track(self_, caster, key):
+            made.append(key)
+            piece(self_, caster, key)
+
+        def core(*args, **kwargs):
+            raise RuntimeError("Only Tensors of floating point and complex dtype can require gradients")
+
+        for precision in saver.PRECISIONS[:2]:
+            made.clear()
+            with patch.object(comfy.model_patcher.ModelPatcher, "model_state_dict_for_saving", core), \
+                 patch.object(saver._LazyQuantPiece, "__init__", track), \
+                 patch.object(comfy.model_management, "load_models_gpu", lambda *a, **k: None):
+                for op in ops:  # as under dynamic VRAM: weights cast on use, not baked
+                    op.comfy_cast_weights, op.comfy_patched_weights = True, False
+                path = saver.HaDeSMossModelSaver().save(model, "tests/int8_issue1", precision, False)["result"][1]
+            self.assertTrue(any(k.endswith("proj.o.weight") for k in made))
+            after = safetensors.torch.load_file(path)
+            for k in before:
+                if k.endswith(("proj.qkv.weight", "proj.o.weight", "proj.ffn_up_gate.weight", "proj.ffn_down.weight")):
+                    if precision == saver.PRECISIONS[1]:
+                        torch.testing.assert_close(before[k], after[k], rtol=0, atol=0)
+                    else:
+                        self.assertEqual(after[k].dtype, torch.bfloat16)
+                        expected = comfy.utils.get_attr(dm, k).dequantize().float()
+                        self.assertLess(rel_err(after[k].float(), expected.cpu()), 0.01)
+        with patch.object(comfy.model_patcher.ModelPatcher, "model_state_dict_for_saving",
+                          lambda *a, **k: (_ for _ in ()).throw(RuntimeError("other"))):
+            with self.assertRaisesRegex(RuntimeError, "other"):
+                saver.lazy_state_dict(model)  # only that error is caught
+
     def test_int8_with_lora_saved_as_int8_requantizes_only_patched_layers(self):
         key = "layers.2.proj.o"
         g = torch.Generator().manual_seed(1)

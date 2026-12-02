@@ -32,6 +32,56 @@ def _json_tensor(obj):
     return torch.tensor(list(json.dumps(obj).encode("utf-8")), dtype=torch.uint8)
 
 
+class _LazyQuantPiece:
+    """One tensor of a quantized weight (int8 data, scales, configuration), cast with its patches only when the file is written.
+    The core's LazyCastingParamPiece is an nn.Parameter, and torch refuses an int8 tensor as a Parameter ("Only Tensors of floating
+    point and complex dtype can require gradients"): every int8 ConvRot model failed to save when ComfyUI had not baked its weights
+    (GitHub issue #1)."""
+
+    def __init__(self, caster, state_dict_key):
+        self.caster, self.state_dict_key = caster, state_dict_key
+
+    def to(self, *args, **kwargs):
+        return self.caster.state_dict_tensor(self.state_dict_key)
+
+
+LAZY_PIECES = (comfy.model_patcher.LazyCastingParamPiece, _LazyQuantPiece)
+
+
+def lazy_state_dict(model, prefix="diffusion_model."):
+    """model_state_dict_for_saving of the core; where it fails on an int8 piece, the same walk with _LazyQuantPiece."""
+    dm = model.model.diffusion_model
+    try:
+        return model.model_state_dict_for_saving(dm, prefix)
+    except RuntimeError as e:
+        if "require gradients" not in str(e):
+            raise
+    original = dm.state_dict()
+    out = {}
+    for k, v in original.items():
+        if k in out:
+            continue  # a piece of a quantized weight, already wrapped
+        module, _, leaf = k.rpartition(".")
+        op = None
+        if module and leaf in ("weight", "bias"):
+            try:
+                op = comfy.utils.get_attr(dm, module)
+            except AttributeError:
+                op = None
+        if not op or not hasattr(op, "comfy_cast_weights") or getattr(op, "comfy_patched_weights", False) is True:
+            out[k] = v
+            continue
+        weight = comfy.utils.get_attr(model.model, prefix + k)
+        if isinstance(weight, comfy.quant_ops.QuantizedTensor):
+            caster = comfy.model_patcher.LazyCastingQuantizedParam(model, prefix + k)
+            for group_key in weight.state_dict(k):
+                if group_key in original:
+                    out[group_key] = _LazyQuantPiece(caster, prefix + group_key)
+            continue
+        out[k] = comfy.model_patcher.LazyCastingParam(model, prefix + k, weight)
+    return out
+
+
 class HaDeSMossModelSaver:
     @classmethod
     def INPUT_TYPES(cls):
@@ -98,7 +148,7 @@ class HaDeSMossModelSaver:
         # Same path as comfy.sd.save_checkpoint: with dynamic VRAM the patches are applied at cast time and never
         # live in the raw state_dict, so the weights go through the lazy patching casters.
         comfy.model_management.load_models_gpu([model])
-        lazy_sd = model.model_state_dict_for_saving(model.model.diffusion_model, "diffusion_model.")
+        lazy_sd = lazy_state_dict(model)
 
         quant_device = comfy.model_management.get_torch_device()
         int8 = precision.startswith("int8")
@@ -159,7 +209,7 @@ class HaDeSMossModelSaver:
                 sd[k] = baked(pk)
                 continue
             tensor = v.to("cpu").contiguous()
-            if isinstance(v, comfy.model_patcher.LazyCastingParamPiece) or not torch.is_floating_point(tensor):
+            if isinstance(v, LAZY_PIECES) or not torch.is_floating_point(tensor):
                 sd[k] = tensor
             elif int8 and _INT8_LAYER_LINEAR_RE.match(k):
                 sd.update(quantize(k, tensor))
