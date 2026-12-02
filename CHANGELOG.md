@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **MOSS Image Saver: `%date:...%` in `filename_prefix`** (reported on YouTube). ComfyUI's frontend expands `%date:...%` only for its own save nodes, so in the Saver it stayed literal and the `:` broke the file name. The Saver now expands it itself with the same tokens (`yyyy` `yy` `MM` `M` `dd` `d` `hh` `h` `mm` `m` `ss` `s`; `HH` / `H` also mean hours), e.g. `MOSS/%model%_%date:yyyy-MM-dd_hh-mm-ss%`.
+
 ## [1.0.1] - 2026-11-28
 
 1.0.0 was flagged on the Comfy Registry, as 0.9.9 was; the Registry gives no reason. The only code in both that 0.9.8 (approved) did not have is MOSS Depth Map's loading: a pickle `.pth` read with `torch.load`, a search in another node pack's folder and an environment variable. 1.0.1 removes all three; the rest is 1.0.0.

@@ -875,6 +875,21 @@ class TestSaverAndSampler(unittest.TestCase):
 
 
 class TestImageSaver(unittest.TestCase):
+    def test_date_token_in_filename_prefix(self):
+        """YouTube report 2026-12-01: %date:...% stayed literal (the frontend expands it only for core save nodes) and the ':' broke
+        the file name. The Saver expands it with the frontend's tokens; HH also means hours; unknown letters stay."""
+        import time
+        isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")
+        now = time.struct_time((2026, 3, 4, 7, 8, 9, 0, 63, 0))
+        self.assertEqual(isaver.expand_tokens("MOSS/x_%date:yyyy-MM-dd_HH-mm-ss%", [], now), "MOSS/x_2026-03-04_07-08-09")
+        self.assertEqual(isaver.expand_tokens("%date:yy.M.d hh-m-s%", [], now), "26.3.4 07-8-9")
+        self.assertEqual(isaver.expand_tokens("%date:yyyy%/a_%date:MM%", [], now), "2026/a_03")
+        self.assertEqual(isaver.expand_tokens("%date:hh:mm%", [], now), "07_08")  # a ':' typed in the format is not a file name
+        out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/stamp_%date:yyyy-MM-dd_HH-mm-ss%", False, False)
+        name = out["ui"]["images"][0]["filename"]
+        self.assertNotIn("%", name)
+        self.assertRegex(name, r"^stamp_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d{5}_\.png$")
+
     def test_two_stages_without_primary_warn(self):
         """Audit 0.8.0 #2: two KSamplers in metadata and no primary_stage_metadata is ambiguous; the node says so."""
         isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import time
 
 import numpy as np
 from PIL import Image
@@ -187,14 +188,36 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True):
     return "\n".join(lines), notes
 
 
-def expand_tokens(prefix, metas):
-    """%seed%, %model%, %steps%, %cfg%, %sampler%, %width%, %height% from the metadata; ComfyUI expands %date:...% itself."""
+DATE_TOKEN = re.compile(r"%date:([^%]*)%")
+DATE_PART = re.compile(r"yyyy|yyy|yy|dd?|MM?|[hH][hH]?|mm?|ss?")
+
+
+def format_date(fmt, now=None):
+    """The ComfyUI frontend's %date:...% format: yyyy / yy, MM / M, dd / d, hh / h (24 h), mm / m, ss / s; HH / H also mean hours.
+    The frontend expands it only for the core save nodes, so the Saver does it here."""
+    t = now or time.localtime()
+    parts = {"M": t.tm_mon, "d": t.tm_mday, "h": t.tm_hour, "H": t.tm_hour, "m": t.tm_min, "s": t.tm_sec}
+
+    def one(m):
+        tok = m.group(0)
+        if tok == "yyyy":
+            return f"{t.tm_year:04d}"
+        if tok == "yy":
+            return f"{t.tm_year % 100:02d}"
+        if tok == "yyy":
+            return tok
+        return str(parts[tok[0]]).zfill(len(tok))
+    return DATE_PART.sub(one, fmt)
+
+
+def expand_tokens(prefix, metas, now=None):
+    """%seed%, %model%, %steps%, %cfg%, %sampler%, %width%, %height% from the metadata and %date:FORMAT% (as in the core Save Image)."""
     ks = first(metas, "ksampler") or {}
     model = sampled_model(metas)
     model_name = ("merge" if model[0] == "merge" else stem(model[2])) if model else ""
     values = {"seed": ks.get("seed", ""), "model": model_name, "steps": ks.get("steps", ""),
               "cfg": f"{ks['cfg']:g}" if "cfg" in ks else "", "sampler": ks.get("sampler", ""), "width": ks.get("width", ""), "height": ks.get("height", "")}
-    out = prefix
+    out = DATE_TOKEN.sub(lambda m: re.sub(r'[\\/:*?"<>|]+', "_", format_date(m.group(1), now)), prefix)
     for k, v in values.items():
         out = out.replace(f"%{k}%", re.sub(r'[\\/:*?"<>|]+', "_", str(v)))
     return out
@@ -208,7 +231,7 @@ class HaDeSMossImageSaver:
                 "images": ("IMAGE",),
                 "filename_prefix": ("STRING", {"default": "MOSS/%model%_%seed%",
                                                "tooltip": "Subfolder and name in ComfyUI/output. %seed%, %model%, %steps%, %cfg%, %sampler%, %width%, "
-                                                          "%height% come from the metadata; %date:yyyy-MM-dd% as in the core Save Image."}),
+                                                          "%height% come from the metadata; %date:yyyy-MM-dd_hh-mm-ss% as in the core Save Image (yyyy yy MM dd hh mm ss)."}),
                 "hashes": ("BOOLEAN", {"default": True, "tooltip": "SHA256 of the model and LoRA files (the first 10 characters, AutoV2) in Model hash, "
                                                                    "Lora hashes and Hashes, which Civitai uses to link the resources. The first save with a "
                                                                    "model reads the whole file once (seconds for 10 GB); later saves reuse it while the "
