@@ -132,24 +132,38 @@ def load_lora_patches(lora_name, model):
     if not patches:
         raise ValueError(f"HaDeS MOSS LoRA: '{lora_name}' changes no weight of this MOSS-Image model (none of its keys match); "
                          "it is probably a LoRA for another model.")
-    bad = patch_shape_errors(patches, model.model.state_dict())
+    bad = patch_shape_errors(patches, model.model.state_dict(), model.model)
     if bad:
         raise ValueError(f"HaDeS MOSS LoRA: '{lora_name}' has {len(bad)} weight(s) whose shapes do not fit this model, so ComfyUI would "
                          f"leave them unchanged with only a console error: " + "; ".join(bad[:4]) + (" ..." if len(bad) > 4 else ""))
     return patches
 
 
-def patch_shape_errors(patches, state):
+def logical_shape(model_obj, key, weight):
+    """The shape a LoRA must fit. A quantized linear (HMS v1's W4A8 / W6A8, stored packed) keeps its weight in a packed shape, e.g.
+    (9216, 2304) for a 9216 x 3072 qkv; its module still knows in / out features, which is what ComfyUI patches against."""
+    if model_obj is not None and key.endswith(".weight"):
+        try:
+            mod = comfy.utils.get_attr(model_obj, key[:-len(".weight")])
+        except AttributeError:
+            mod = None
+        if mod is not None and getattr(mod, "quant_format", None) and hasattr(mod, "in_features") and hasattr(mod, "out_features"):
+            return [mod.out_features, mod.in_features]
+    return list(weight.shape)
+
+
+def patch_shape_errors(patches, state, model_obj=None):
     """The patches whose factors cannot apply to their weight (audit 0.9.9 A1: ComfyUI catches the error, logs it and keeps the weight,
-    so a LoRA counted as applied changed nothing). LoRA up / down (and diff) are checked against the weight, or the q / k / v slice of
-    a fused weight; a control adapter may widen video_embedder's input channels. Other adapter kinds are left to the core."""
+    so a LoRA counted as applied changed nothing). LoRA up / down (and diff) are checked against the weight's logical shape (a quantized
+    linear's in / out features, not its packed storage), or the q / k / v slice of a fused weight; a control adapter may widen
+    video_embedder's input channels. Other adapter kinds are left to the core."""
     out = []
     for k, patch in patches.items():
         key, offset = (k[0], k[1]) if isinstance(k, tuple) else (k, None)
         weight = state.get(key)
         if weight is None or (isinstance(patch, tuple) and patch[0] == "config"):
             continue
-        target = list(weight.shape)
+        target = logical_shape(model_obj, key, weight)
         if offset is not None:
             target[offset[0]] = offset[2]
         name = key.removeprefix("diffusion_model.")

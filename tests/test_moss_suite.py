@@ -2290,6 +2290,23 @@ class TestAudit099(unittest.TestCase):
         wide = torch.zeros(w.shape[0], w.shape[1] * 3)
         self.assertEqual(loras.patch_shape_errors({"diffusion_model.video_embedder.weight": ("set", (wide,))}, state), [])
         self.assertEqual(len(loras.patch_shape_errors({"diffusion_model.layers.0.proj.o.weight": ("diff", (torch.zeros(DIM, DIM + 1),))}, state)), 1)
+        # 2026-12-02: an HMS v1 linear stores its weight packed (e.g. 9216 x 2304 for a 9216 x 3072 qkv); the check must use the module's
+        # in / out features, or every LoRA on an HMS model is refused (the turbo on the Low VRAM example failed with 1.0.0-1.0.1)
+        class Q(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.weight = torch.nn.Parameter(torch.zeros(DIM, DIM * 3 // 4), requires_grad=False)
+                self.in_features, self.out_features, self.quant_format = DIM, DIM, "hms"
+        holder = torch.nn.Module()
+        holder.diffusion_model = torch.nn.Module()
+        holder.diffusion_model.o = Q()
+        packed = {"diffusion_model.o.weight": holder.diffusion_model.o.weight}
+        lora = comfy.lora.load_lora({"o.lora_up.weight": torch.randn(DIM, 2), "o.lora_down.weight": torch.randn(2, DIM)},
+                                    {"o": "diffusion_model.o.weight"})
+        self.assertEqual(loras.patch_shape_errors(lora, packed, holder), [])
+        self.assertEqual(len(loras.patch_shape_errors(lora, packed)), 1)  # without the module, the packed shape is all there is
+        holder.diffusion_model.o.in_features = DIM + 4
+        self.assertEqual(len(loras.patch_shape_errors(lora, packed, holder)), 1)  # a real mismatch is still caught
 
     def test_a2_contradicting_signatures_get_no_hash_in_either_order(self):
         isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")
