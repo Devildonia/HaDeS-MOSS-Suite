@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **MOSS Draft Preview** (`HaDeS/MOSS Samplers`): a rough, fast preview of the final image at the final's size, seed and prompt, to try prompts and seeds before the full render. For a 25-step final on Base or SFT it applies Turbo Faithful v0.1 inside the node only (4 steps, CFG 2, shift 9: the best of the drafts measured, about 4-6 times faster than the final on an RTX 5090); for a model that already carries a turbo it samples that model at CFG 1. New example `HaDeS MOSS Suite - Draft Preview`. Measurements in `tools/RESULTS.md`, "Draft preview".
+
 ### Fixed
 - **A LoRA that changes `video_embedder` next to the MOSS control adapter** (e.g. an edit LoRA in the Anime to Photo workflow). The adapter replaces the embedder with a wider one (the latent channels plus the control image's), and ComfyUI could not apply the LoRA's 128-channel embedder part to it: it dropped it with only a console error ("shape '[3072, 384]' is invalid"). Worse, once ComfyUI kept the widened weight in its cache, the next run of MOSS Multi-LoRA stopped with "shapes do not fit this model" (until a restart). MOSS Multi-LoRA and LoRA Block Weight now check the LoRA against the embedder's own 128 channels and apply it to the latent channels of the widened embedder, in either order. Measured on the Anime to Photo workflow: the images change little (`tools/RESULTS.md`).
 

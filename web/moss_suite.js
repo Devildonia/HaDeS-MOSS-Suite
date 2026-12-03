@@ -326,6 +326,7 @@ const GENERIC = {
     HaDeSMossLayoutCompiler: { title: "LAYOUT COMPILER" },
     HaDeSMossSamplerMetadata: { title: "SAMPLER METADATA" },
     HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [1, 4] } },
+    HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
     HaDeSMossControl: { title: "CONTROL · COLOR / DEPTH", sliders: { strength: [0, 2], start_percent: [0, 1], end_percent: [0, 1], blur: [0, 32] } },

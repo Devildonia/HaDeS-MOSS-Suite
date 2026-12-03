@@ -409,5 +409,86 @@ class HaDeSMossSamplerMetadata:
         return {"ui": {"settings": [list(values)]}, "result": values + (info,)}
 
 
-NODE_CLASS_MAPPINGS = {"HaDeSMossKSampler": HaDeSMossKSampler, "HaDeSMossTurbo": HaDeSMossTurbo, "HaDeSMossSamplerMetadata": HaDeSMossSamplerMetadata}
-NODE_DISPLAY_NAME_MAPPINGS = {"HaDeSMossKSampler": "MOSS KSampler", "HaDeSMossTurbo": "MOSS Turbo LoRA", "HaDeSMossSamplerMetadata": "MOSS Sampler Metadata"}
+# MOSS Draft Preview: the drafts measured against each kind of final (tools/RESULTS.md, "Draft preview")
+FAITHFUL_FILE = "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors"
+FAITHFUL_URL = "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo"
+DRAFT_AUTO = "auto (Turbo Faithful v0.1)"
+FINAL_25, FINAL_TURBO = "25-step final (Base / SFT)", "turbo final"
+DRAFT_SETTINGS = {FINAL_25: {"cfg": 2.0, "shift": 9.0}, FINAL_TURBO: {"cfg": 1.0, "shift": 0.0}}
+
+
+def find_faithful(names):
+    """The Turbo Faithful file in models/loras, in any subfolder; None when it is not there."""
+    for n in names:
+        if n.replace("\\", "/").rsplit("/", 1)[-1] == FAITHFUL_FILE:
+            return n
+    return None
+
+
+class HaDeSMossDraftPreview:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "model": ("MODEL", {"tooltip": "The model the final image is sampled with (the same cable as the KSampler's)."}),
+                "vae": ("VAE",),
+                "positive": ("CONDITIONING",),
+                "negative": ("CONDITIONING",),
+                "latent_image": ("LATENT", {"tooltip": "The final's latent (e.g. from MOSS Latent): the draft is drawn at the final's size. "
+                                                       "A 512 draft of a 1024 final was another picture, even with the same seed (tools/RESULTS.md)."}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": True,
+                                 "tooltip": "Use the final KSampler's seed (convert both to inputs and link one seed): the draft predicts "
+                                            "the final for that seed."}),
+                "final": ([FINAL_25, FINAL_TURBO], {"default": FINAL_25, "tooltip":
+                    "How the final is made. 25-step final (Base / SFT): the model alone at 25 steps; the draft applies Turbo Faithful v0.1 "
+                    "inside this node only, CFG 2, shift 9. Measured on Base and SFT (12 prompts x 2 seeds, 1024): at 4 steps it kept the "
+                    "final's composition best of the drafts tried, about 4-6 times faster than the final on an RTX 5090. "
+                    "turbo final: the model already carries a turbo (a turbo LoRA or a merge with one baked in); the draft is that model at "
+                    "CFG 1 and its own shift. Measured with Turbo 8-steps v1.0 on Base: 4 steps kept the 8-step final's composition "
+                    "(tools/RESULTS.md, \"Draft preview\")."}),
+                "steps": ("INT", {"default": 4, "min": 1, "max": 8, "tooltip":
+                    "4: the measured best for both kinds of final. 2-3 are faster and further from the final."}),
+            },
+            "optional": {
+                "draft_lora": ([DRAFT_AUTO] + folder_paths.get_filename_list("loras"), {"default": DRAFT_AUTO, "tooltip":
+                    "25-step final only: the LoRA the draft applies. auto finds HaDeS-MOSS-Turbo-Faithful-8steps-v0.1 in models/loras "
+                    f"(download it from {FAITHFUL_URL}). Another LoRA runs at the same settings; it is not measured."}),
+            },
+        }
+
+    RETURN_TYPES = ("IMAGE", "STRING")
+    RETURN_NAMES = ("image", "info")
+    FUNCTION = "draft"
+    CATEGORY = "HaDeS/MOSS Samplers"
+    DESCRIPTION = ("A rough, fast preview of the final image, drawn at the final's size with the final's seed and conditioning: blurrier "
+                   "and darker, with the final's framing, people, objects and lettering in place. Connect its image to a Preview Image; it "
+                   "does not change the model the final is sampled with.")
+
+    def draft(self, model, vae, positive, negative, latent_image, seed, final, steps, draft_lora=DRAFT_AUTO):
+        settings = DRAFT_SETTINGS[final]
+        lora = None
+        if final == FINAL_25:
+            lora = find_faithful(folder_paths.get_filename_list("loras")) if draft_lora == DRAFT_AUTO else draft_lora
+            if lora is None:
+                raise ValueError(f"HaDeS MOSS Draft Preview: {FAITHFUL_FILE} is not in models/loras. Download it from {FAITHFUL_URL} "
+                                 "(the draft for a 25-step final needs it), or set final to 'turbo final' if your model already carries a turbo.")
+            load_lora_patches(lora, model)  # a LoRA for another model is an error here, not a silent no-op
+            model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, lora, 1.0)[0]
+        check_control_adapter(model, positive, negative)
+        m = with_shift(model, settings["shift"])
+        out = nodes.common_ksampler(m, seed, steps, settings["cfg"], "euler", "simple", positive, negative, latent_image, denoise=1.0)[0]
+        image = vae.decode(out["samples"])
+        if image.ndim == 5:
+            image = image.reshape(-1, *image.shape[-3:])
+        shift = float(m.get_model_object("model_sampling").shift)
+        h, w = out["samples"].shape[-2] * 16, out["samples"].shape[-1] * 16
+        text = (f"HaDeS MOSS Draft Preview | {final} | {w}x{h} | euler / simple | {steps} steps | CFG {settings['cfg']:g} | shift {shift:g} | "
+                f"seed {seed}" + (f" | draft LoRA {lora}" if lora else ""))
+        return (image, format_info(text, "draft_preview", final=final, width=w, height=h, steps=int(steps), cfg=settings["cfg"],
+                                   flow_shift=shift, seed=int(seed), draft_lora=lora))
+
+
+NODE_CLASS_MAPPINGS = {"HaDeSMossKSampler": HaDeSMossKSampler, "HaDeSMossTurbo": HaDeSMossTurbo, "HaDeSMossSamplerMetadata": HaDeSMossSamplerMetadata,
+                       "HaDeSMossDraftPreview": HaDeSMossDraftPreview}
+NODE_DISPLAY_NAME_MAPPINGS = {"HaDeSMossKSampler": "MOSS KSampler", "HaDeSMossTurbo": "MOSS Turbo LoRA", "HaDeSMossSamplerMetadata": "MOSS Sampler Metadata",
+                              "HaDeSMossDraftPreview": "MOSS Draft Preview"}

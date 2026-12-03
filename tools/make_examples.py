@@ -26,6 +26,7 @@ HF = "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main"
 TURBO, TURBO_DIVERSE = "HaDeS-MOSS-Turbo-v0.6.safetensors", "HaDeS-MOSS-Turbo-Diverse-v0.6.safetensors"
 TURBO_8STEPS = "HaDeS-MOSS-Turbo-8steps-v0.7.safetensors"
 TURBO_V10 = "HaDeS-MOSS-Turbo-8steps-v1.0.safetensors"  # for Base
+FAITHFUL = "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors"  # MOSS Draft Preview's draft LoRA (Base and SFT)
 UPSCALER = "RealESRGAN_x2plus.pth"
 BULLE = "HaDeS_MOSS_preview_beta.safetensors"  # Bulle d'Encre, the fourth video tutorial's model
 HADES_V10 = "HaDeS_MOSS_v1.0_Turbo.safetensors"  # Base with Turbo 8-steps v1.0 and QwenLook baked in (8 steps, CFG 1)
@@ -38,6 +39,7 @@ MODEL_FILES = {SFT: ("diffusion_models", f"{HF}/diffusion_models/{SFT}"), BASE: 
                TE: ("text_encoders", f"{HF}/text_encoders/{TE}"), VAE: ("vae", f"{HF}/vae/{VAE}"),
                TURBO: ("loras", f"{HF_TURBO}/{TURBO}"), TURBO_DIVERSE: ("loras", f"{HF_TURBO}/{TURBO_DIVERSE}"),
                TURBO_8STEPS: ("loras", f"{HF_TURBO}/{TURBO_8STEPS}"), TURBO_V10: ("loras", f"{HF_TURBO}/{TURBO_V10}"),
+               FAITHFUL: ("loras", f"{HF_TURBO}/{FAITHFUL}"),
                UPSCALER: ("upscale_models", f"https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/{UPSCALER}"),
                BULLE: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/Bulle-d-Encre/resolve/main/{BULLE}"),
                HADES_V10: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/HaDeS-MOSS-v1.0-Turbo/resolve/main/{HADES_V10}"),
@@ -209,6 +211,34 @@ EXAMPLES = {
                                   "About 2 s per answer on an RTX 5090. Measurements: tools/RESULTS.md in the HaDeS MOSS Suite."}),
         "_layout": {"note": (0, -640), "load": (0, 0), "img": (0, 420), "enh": (440, 0), "latent": (940, 0), "ks": (1380, 0),
                     "save": (1820, 0), "turbo": (940, 450), "text": (440, 720), "tel": (1380, 640), "report": (1820, 640)},
+    },
+    "HaDeS MOSS Suite - Draft Preview": {
+        # MOSS Draft Preview: a quick look at the 25-step final (tools/RESULTS.md, "Draft preview without a turbo final")
+        **loader(BASE),
+        "enh": prompt("Photograph of an old fisherman with a grey beard mending a net on a wooden dock at sunrise, seagulls in the background."),
+        "latent": latent(seed=1001),
+        "draft": ("HaDeSMossDraftPreview", {"model": ("load", 0), "vae": ("load", 2), "positive": ("enh", 0), "negative": ("enh", 1),
+                                            "latent_image": ("latent", 0), "seed": ("latent", 4), "final": "25-step final (Base / SFT)",
+                                            "steps": 4, "draft_lora": FAITHFUL}),
+        "preview": ("PreviewImage", {"images": ("draft", 0)}),
+        "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "sampler_name": "euler"}),
+        "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_%seed%", "hashes": True, "embed_workflow": True}),
+        **telemetry(("load", 3), ("enh", 6), ("latent", 3), ("draft", 1), ("ks", 2)),
+        "note": ("Note", {"text": "HaDeS MOSS Suite - Draft Preview\n\n"
+                                  "MOSS Draft Preview draws a rough version of the final image in a few steps: the same size, seed and prompt,\n"
+                                  "blurrier and darker, with the framing, people, objects and lettering where the final puts them.\n"
+                                  "Use it to try prompts and seeds; mute the final KSampler and the Image Saver (select, Ctrl+M) while you try.\n\n"
+                                  "  - final '25-step final (Base / SFT)': the final is the model alone at 25 steps (euler / simple, CFG 2.5, as\n"
+                                  "    here). The draft applies Turbo Faithful v0.1 inside the node only (4 steps, CFG 2, shift 9); the model the\n"
+                                  "    final uses is untouched. Download the LoRA from huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo into models/loras.\n"
+                                  "  - final 'turbo final': the model already carries a turbo LoRA (or a merge with one baked in); the draft is\n"
+                                  "    that model at 4 steps, CFG 1.\n"
+                                  "The draft predicts the euler final: er_sde (the KSampler's default) is stochastic and draws another image.\n\n"
+                                  "Measured on an RTX 5090 (12 prompts x 2 seeds, 1024): Base final 14.7 s, draft 3.6 s; SFT 14.0 s and 2.4 s.\n"
+                                  "A 512 draft of a 1024 final is another picture, so the draft always uses the final's latent.\n"
+                                  "Measurements: tools/RESULTS.md in the HaDeS MOSS Suite."}),
+        "_layout": {"note": (0, -560), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "draft": (1380, 0), "preview": (1820, 0),
+                    "ks": (1380, 520), "save": (1820, 520), "tel": (940, 640), "report": (940, 900)},
     },
     "HaDeS MOSS Suite - Layout Poster": {
         **loader(),

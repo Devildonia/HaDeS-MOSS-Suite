@@ -3578,6 +3578,43 @@ figures within 0.02.
 - Decision: no node for now. The same is available without code: a KSampler with the turbo at 2-3 steps, at the final size, and
   ComfyUI's Run (on change).
 
+### Draft preview without a turbo final: Base and SFT at 25 steps (2026-12-03)
+
+The user wants the node after all, for people who do not use a turbo: their final is Base or SFT alone at 25 steps, so the draft has
+to predict that picture. Same 12 prompts x seeds 1001 / 1002 and the same distance as above (`measure_draft_noturbo.py`,
+`results_noturbo.json`, sheets `sheet_noturbo_{base,sft}_{1001,1002}.jpg` in `I:/HaDeS_MOSS/draft_preview`). Final: the model alone,
+1024 x 1024, 25 steps euler / simple, CFG 2.5, shift 5. Drafts at 1024, each LoRA at strength 1.0. Time = sampling + decode, with the
+LoRA re-applied on every run (the variants alternate), so a draft that keeps its LoRA loaded can only be faster.
+
+| Draft | Base: time | Base: distance mean (max) | SFT: time | SFT: distance mean (max) |
+|---|---|---|---|---|
+| final, 25 steps CFG 2.5 | 14.7 s | - | 14.0 s | - |
+| **Turbo Faithful v0.1, 4 steps, CFG 2, shift 9** | 3.6 s | **0.52 (0.91)** | 2.4 s | **0.48 (0.71)** |
+| Turbo Faithful v0.1, 3 steps, CFG 2, shift 9 | 3.2 s | 0.63 (1.11) | 1.9 s | 0.60 (0.94) |
+| Turbo Faithful v0.1, 2 steps, CFG 2, shift 9 | 2.6 s | 0.76 (1.25) | 2.0 s | 0.76 (1.12) |
+| Turbo Faithful v0.1, 4 steps, CFG 1, shift 9 | 3.1 s | 0.59 (1.20) | 1.4 s | 0.52 (0.98) |
+| Turbo Faithful v0.1, 3 steps, CFG 1, shift 9 | 2.8 s | 0.57 (0.92) | 1.2 s | 0.56 (0.92) |
+| the model alone, 6 steps, CFG 2.5 | 5.3 s | 0.65 (1.33) | 4.1 s | 0.58 (0.91) |
+| Turbo 8-steps v2.0, 4 steps, CFG 1 (Base) | 2.9 s | 0.74 (1.46) | | |
+| Turbo 8-steps SFT v1.0, 4 steps, CFG 1 (SFT) | | | 1.4 s | 0.90 (2.27) |
+
+- Faithful at 4 steps and CFG 2 is the best draft on both models: by eye the final's framing, people, objects and lettering in place,
+  blurrier and darker. It is the only draft with no prompt above 1 on either model (0 / 24 and 0 / 24).
+- Faithful works on SFT here too (as in the Anime to Photo workflow), although it was trained on Base.
+- At CFG 1 the drafts are cheaper but ghostly (half-drawn objects; on Base one chess scene turned into a cartoon).
+- Turbo v2.0 and Turbo SFT v1.0 give sharp images, but often another picture (another perfume bottle, another pose): they predict
+  their own 8-step image, not the 25-step one.
+- About 4-6 times faster than the final on this card (2.4-3.6 s against 14-15 s).
+- Built as MOSS Draft Preview after this (`final` `25-step final (Base / SFT)`: Faithful, CFG 2, shift 9, euler / simple; `turbo
+  final`: the model as it is at CFG 1). Clean 8189 (`I:/HaDeS_MOSS/draft_preview/check_node.py`): the node's image equals the measured
+  draft pixel for pixel on Base and SFT (4 / 4: two prompts and both seeds each, auto-found Faithful); in turbo-final mode (Base + Turbo
+  8-steps v2.0) max difference 1 / 255 against the measured v2.0 draft. The example `HaDeS MOSS Suite - Draft Preview` runs end to end,
+  Telemetry reads the node with no findings.
+- Interface, clean 8189, frontend 1.59.6: the node in the three views (classic with HaDeS widgets, classic with standard widgets, Nodes
+  2.0); `steps` changed by a real click (standard widgets) and through Nodes 2.0's value dialog; runs from the Run button in the HaDeS
+  and Nodes 2.0 views, the Preview Image shows the draft and a new value gives a new image; save / reload keeps `final`, `steps` and
+  `draft_lora`. Not checked: zoom and manual resizing, the `draft_lora` list opened (it shows the user's LoRAs).
+
 ## Edit LoRA's `video_embedder` part next to the control adapter (2026-12-03)
 
 - Found by the user: the Anime to Photo workflow (control adapter + their own edit LoRA in MOSS Multi-LoRA) ran once and then stopped

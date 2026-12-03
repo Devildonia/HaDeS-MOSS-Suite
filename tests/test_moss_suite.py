@@ -855,6 +855,50 @@ class TestSaverAndSampler(unittest.TestCase):
         self.assertEqual((common.parse_info_meta(info)["cfg"], common.parse_info_meta(info)["sampler"]), (1.5, "er_sde"))
 
 
+    def test_draft_preview(self):
+        """MOSS Draft Preview (2026-12-03): a 25-step final gets Turbo Faithful at CFG 2, shift 9 on a clone; a turbo final gets the
+        model as it is at CFG 1 and its own shift; a missing Faithful file is an error that says where to get it."""
+        g = torch.Generator().manual_seed(11)
+        name = "layers.2.proj.o"
+        os.makedirs(os.path.join(TMP, "MOSS", "pcm"), exist_ok=True)
+        safetensors.torch.save_file({f"diffusion_model.{name}.lora_up.weight": torch.randn(DIM, 2, generator=g),
+                                     f"diffusion_model.{name}.lora_down.weight": torch.randn(2, DIM, generator=g)},
+                                    os.path.join(TMP, "draft_other.safetensors"))
+        self.assertEqual(sampler.find_faithful(["a.safetensors", "MOSS\pcm\\" + sampler.FAITHFUL_FILE]), "MOSS\pcm\\" + sampler.FAITHFUL_FILE)
+        self.assertIsNone(sampler.find_faithful(["x_" + sampler.FAITHFUL_FILE]))
+
+        class VAE:
+            def decode(self, samples):
+                return torch.zeros(samples.shape[0], samples.shape[2] * 16, samples.shape[3] * 16, 3)
+
+        seen = {}
+
+        def fake_ksampler(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, denoise=1.0):
+            seen.update(steps=steps, cfg=cfg, sampler=sampler_name, scheduler=scheduler, patched=sorted(model.patches),
+                        shift=float(model.get_model_object("model_sampling").shift), seed=seed)
+            return ({"samples": torch.zeros(1, 128, 4, 6)},)
+
+        model = load(tiny_state_dict(12))
+        latent = {"samples": torch.zeros(1, 128, 4, 6)}
+        node = sampler.HaDeSMossDraftPreview()
+        original, sampler.nodes.common_ksampler = sampler.nodes.common_ksampler, fake_ksampler
+        try:
+            if sampler.find_faithful(sampler.folder_paths.get_filename_list("loras")) is None:
+                with self.assertRaisesRegex(ValueError, "huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo"):
+                    node.draft(model, VAE(), [], [], latent, 5, sampler.FINAL_25, 4)
+            image, info = node.draft(model, VAE(), [], [], latent, 5, sampler.FINAL_25, 4, "draft_other.safetensors")
+            self.assertEqual((seen["steps"], seen["cfg"], seen["sampler"], seen["scheduler"], seen["shift"], seen["seed"]),
+                             (4, 2.0, "euler", "simple", 9.0, 5))
+            self.assertEqual(seen["patched"], [f"diffusion_model.{name}.weight"])
+            self.assertEqual(tuple(image.shape), (1, 64, 96, 3))
+            meta = common.parse_info_meta(info)
+            self.assertEqual((meta["node"], meta["draft_lora"], meta["flow_shift"], meta["width"]), ("draft_preview", "draft_other.safetensors", 9.0, 96))
+            self.assertEqual(model.patches, {})  # the final's model is untouched
+            node.draft(model, VAE(), [], [], latent, 5, sampler.FINAL_TURBO, 3)
+            self.assertEqual((seen["steps"], seen["cfg"], seen["shift"], seen["patched"]), (3, 1.0, 5.0, []))
+        finally:
+            sampler.nodes.common_ksampler = original
+
     def test_turbo_checks_the_lora_and_strength_zero(self):
         """Audit 0.8.0 #1: a LoRA for another model must not switch on the few-step settings; strength 0 means no turbo."""
         safetensors.torch.save_file({"lora_unet_other_model.lora_up.weight": torch.ones(4, 2), "lora_unet_other_model.lora_down.weight": torch.ones(2, 4)},
