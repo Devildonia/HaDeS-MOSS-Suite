@@ -11,24 +11,30 @@ tags:
   - few-step
   - distillation
   - dmd
+  - pcm
   - comfyui
 ---
 
 # HaDeS MOSS Turbo
 
-Few-step LoRAs for MOSS-Image, all at CFG 1 instead of 25 steps at CFG 2.5:
-- **Turbo 8-steps v2.0**, the newest, for **MOSS-Image Base** at 8 steps;
+Few-step LoRAs for MOSS-Image, instead of 25 steps at CFG 2.5:
+- **Turbo Faithful v0.1**, new, for **MOSS-Image Base** at 8 steps and CFG 2: the closest to Base's own 25-step image for the same seed;
+- **Turbo Fast v0.1**, new, for **MOSS-Image Base** at 4 steps and CFG 1: Turbo v2.0's picture with more detail;
+- **Turbo 8-steps v2.0** for **MOSS-Image Base** at 8 steps;
 - **Turbo 8-steps v1.0** for **MOSS-Image Base** at 8 steps;
 - **Turbo 8-steps SFT v1.0** for **MOSS-Image SFT** at 8 steps;
 - three earlier LoRAs for **MOSS-Image SFT**, two at 4 steps and one at 8 steps.
 
-Each file is about **3.5 MB** (rank 2, layers 24–41 only), trained from zero on one RTX 5090 with no image dataset.
+The DMD files are about **3.5 MB** each (rank 2, layers 24–41 only); Faithful and Fast are **31.9 MB** (rank 18, the same layers).
+All were trained from zero on one RTX 5090 with no image dataset.
 
 ![Turbo and Turbo Diverse, seed 1000](https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main/images/showcase.jpg)
 
 | File | What it is for |
 |---|---|
-| `HaDeS-MOSS-Turbo-8steps-v2.0.safetensors` | **New.** For MOSS-Image Base at 8 steps. Trained on twice the prompts of v1.0. In a blind review it beat v1.0 with fewer errors, and on two neutral prompts it showed about half the East Asian faces of v1.0 (10–12 of 48 against 19–22) |
+| `HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors` | **New.** For MOSS-Image Base at 8 steps, CFG 2, shift 9. For the same seed it draws close to what Base draws at 25 steps (see below); the negative prompt works as in Base |
+| `HaDeS-MOSS-Turbo-Fast-4steps-v0.1.safetensors` | **New.** For MOSS-Image Base at 4 steps, CFG 1. The composition of Turbo v2.0 at 4 steps, sharper |
+| `HaDeS-MOSS-Turbo-8steps-v2.0.safetensors` | For MOSS-Image Base at 8 steps. Trained on twice the prompts of v1.0. In a blind review it beat v1.0 with fewer errors, and on two neutral prompts it showed about half the East Asian faces of v1.0 (10–12 of 48 against 19–22) |
 | `HaDeS-MOSS-Turbo-8steps-v1.0.safetensors` | For MOSS-Image Base at 8 steps. Trained against the appearance bias of the earlier turbos: on a neutral prompt about 8 of 16 East Asian faces, against about 11-12 for our previous 8-step turbo on Base. Lighter and less saturated at CFG 1; CFG 1.5 gives more contrast and colour |
 | `HaDeS-MOSS-Turbo-8steps-sft-v1.0.safetensors` | For MOSS-Image SFT at 8 steps. Trained from scratch on SFT with the v1.0 recipe. In matched tests on SFT it gives deeper shadows and more saturated colour than the LoRA trained on Base |
 | `HaDeS-MOSS-Turbo-v0.6.safetensors` | The most robust on text: layout JSON 6 / 6, a 16:9 three-line poster 3 / 3 |
@@ -37,6 +43,13 @@ Each file is about **3.5 MB** (rank 2, layers 24–41 only), trained from zero o
 
 ## Use
 
+- **Turbo Faithful v0.1:**
+  - **Model:** MOSS-Image Base (`moss_image_base_bf16` from Comfy-Org/MOSS-Image).
+  - **Settings:** 8 steps, euler / simple, **CFG 2**, **shift 9** (`ModelSamplingAuraFlow` / the `flow_shift` of MOSS KSampler),
+    LoRA strength 1.0. At CFG 2 every step runs the model twice.
+- **Turbo Fast v0.1:**
+  - **Model:** MOSS-Image Base.
+  - **Settings:** 4 steps, euler / simple, CFG 1, shift 5.0, LoRA strength 1.0. CFG 1.5 adds contrast, and can change the content.
 - **Turbo 8-steps v2.0:**
   - **Model:** MOSS-Image Base (`moss_image_base_bf16` from Comfy-Org/MOSS-Image).
   - **Settings:** 8 steps, euler / simple, shift 5.0, LoRA strength 1.0, CFG 1 (CFG 1.5 stays clean with a little more contrast).
@@ -86,6 +99,40 @@ version tried: [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-MOSS-Sui
   not repeated.
 - Not measured: other base models (Base, finetunes, merges), strengths other than 1.0, step counts other than those above, img2img / denoise
   below 1.0, editing. They run (checked: an int8 finetune as the base, img2img at denoise 0.6), but their quality is untested.
+
+### Turbo Faithful v0.1 and Turbo Fast v0.1, on MOSS-Image Base
+
+Each is one file made of two of our LoRAs: Turbo 8-steps v2.0 and a phased-consistency LoRA (PCM, below), merged by stacking their
+ranks (2 + 16 = 18). Faithful is v2.0 at 0.3 + PCM at 0.7; Fast is v2.0 at 1.0 + PCM at 0.7. Measured on MOSS-Image Base BF16,
+clean ComfyUI, 22 prompts (scenes, portraits, text and posters), seed 1001, 1024 x 1024, against Base's own image for the same seed at
+25 steps, euler / simple, CFG 2.5 (pixel MAE at 512 px, lower = closer; sharpness = Laplacian as a ratio to Base's, median).
+
+| | Steps / CFG / shift | MAE to Base 25 steps | Sharpness |
+|---|---|---:|---:|
+| Base at 50 steps (how far Base moves by itself) | 50 / 2.5 / 5 | 10.5 | |
+| **Turbo Faithful v0.1** | 8 / 2 / 9 | **13.1** | 0.83 |
+| Turbo 8-steps v2.0 | 8 / 1 / 5 | 39.9 | |
+| **Turbo Fast v0.1** | 4 / 1 / 5 | about 37 | 0.95 |
+| Turbo 8-steps v2.0 | 4 / 1 / 5 | about 37 | 0.75 |
+
+![Base at 25 steps, Turbo Faithful v0.1 and Turbo 8-steps v2.0, seed 1001](images/faithful_vs_base.jpg)
+
+- **Faithful keeps Base's picture:** layout, light and lettering follow Base's 25-step image; v2.0 draws another picture from the same
+  seed. Shift 9 is the measured best (shift 5: 20.1, 7: 17.3, 11: 12.9, 13: 15.9, on the two-LoRA mix with an earlier PCM checkpoint); CFG 1.5 and 2.5 were
+  further from Base than CFG 2.
+- **The negative prompt works as in Base,** which is to say weakly: what a negative removes in Base it removes here.
+- **People:** on four seeds of a café portrait the Faithful mix drew Base's own people, so it also keeps Base's own appearance bias.
+- **A miss:** on a second seed, one prompt (a climber seen from their own eyes) became a contorted body where Base drew the hands.
+- **Merged against the two LoRAs:** no single LoRA file gives the same pixels as loading the two (ComfyUI adds each LoRA in fp16 and
+  rounds, so even the order of two LoRAs moves the image). Loading v2.0 at 0.3 + the PCM at 0.7 measured MAE 11.1 and sharpness 0.79;
+  the merged file 13.1 and 0.83. By eye they look alike.
+
+![Turbo 8-steps v2.0 and Turbo Fast v0.1, 4 steps, CFG 1, seed 1001](images/fast_vs_v20.jpg)
+
+- **Fast keeps v2.0's composition** (the PCM weight did not move it in the sweep) and makes it sharper (by eye: skin, hair, wool, metal).
+- **Not measured:** other seeds for the table, strengths other than 1.0, other step counts, SFT and finetunes (by eye the author saw
+  Faithful work on two finetunes at shift 11 and fail on SFT finetunes; both parts were trained on Base), img2img, editing.
+  Full tables: `tools/RESULTS.md`, "PCM pilot, Turbo + PCM recipes and HaDeS MOSS Detailer v0.1".
 
 ### Turbo 8-steps v2.0, on MOSS-Image Base
 
@@ -211,6 +258,11 @@ DMD (distribution matching distillation) with a regression term, `tools/moss_dmd
 - Turbo 8-steps v1.0: as v0.7, with MOSS-Image Base as teacher and student, 1,024 regression images instead of 256, and new
   prompts (`tools/moss_turbo_v10_prompts.py`); it is update 3,000.
 - Turbo 8-steps v2.0: as v1.0 on Base, with 2,048 prompts and 2,048 regression pairs, 4,000 updates; the release is update 2,800, LoRA matrices in fp16 (its renders matched fp32 within the run-to-run variance between ComfyUI sessions).
+- Turbo Faithful v0.1 and Fast v0.1: Turbo 8-steps v2.0 merged with a phased-consistency LoRA (`tools/moss_pcm_train.py`, PCM's
+  PCD* variant adapted to flow matching: Base as teacher and student, 8 phases on the euler / simple 8-step schedule, teacher one
+  euler step without CFG, condition drop 0.1, rank 16 on layers 24–41, lr 2e-5, batch 16, 512 px, on the 2,048 Base images of v2.0's
+  run; update 1,000). The ranks are stacked, so the file holds both LoRAs' products exactly (relative error 2.6e-4 in fp16). The same
+  PCM LoRA alone is [HaDeS MOSS Detailer v0.1](https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Detailer).
 - Turbo 8-steps SFT v1.0: same v1.0 prompts and training settings, with MOSS-Image SFT BF16 as teacher and student. All 1,024
   regression targets were generated with SFT. The release file is the EMA at update 3,000, with LoRA matrices in BF16 and alpha values in FP32.
 
@@ -218,4 +270,5 @@ DMD (distribution matching distillation) with a regression term, `tools/moss_dmd
 
 Apache License 2.0 (see `LICENSE` and `NOTICE`). Trained from MOSS-Image SFT and MOSS-Image Base by the OpenMOSS Team (Apache 2.0), as listed for each LoRA above. The training recipe
 follows akhaliq's [MOSS-Image-SFT-4-steps](https://huggingface.co/akhaliq/MOSS-Image-SFT-4-steps) (Apache 2.0); none of its weights
-were used.
+were used. The PCM part follows Phased Consistency Models (Wang et al., 2024, [arXiv 2405.18407](https://arxiv.org/abs/2405.18407));
+none of its weights were used.

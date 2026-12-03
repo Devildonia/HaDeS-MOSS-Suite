@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+- README and the HaDeS MOSS Turbo model card list Turbo Faithful v0.1 and Turbo Fast v0.1 (for Base), now also on Hugging Face, with their measurements.
+
 ## [1.0.2] - 2026-12-02
 
 ### Fixed

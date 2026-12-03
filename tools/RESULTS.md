@@ -3363,8 +3363,11 @@ café portrait the mix drew Base's own people. As a 4-step mix (v2.0 1.0 + PCM, 
 **Merged into one LoRA** (ranks stacked, 2 + 16 = 18, fp16; product error 2.6e-4 relative): not pixel-identical to loading the two LoRAs,
 and no merged file can be. ComfyUI adds each LoRA patch in fp16 on this GPU (`lora_compute_dtype`) and stochastic-rounds to bf16,
 so the order matters: the same two LoRAs loaded in the opposite order moved the images by MAE 3-11. On the 22 prompts the merged
-faithful file gave MAE 13.1 and sharpness 0.83 against Base, the two-LoRA mix 11.1-11.2 and 0.78-0.79 in either order. Files kept
-locally, not published.
+faithful file gave MAE 13.1 and sharpness 0.83 against Base, the two-LoRA mix 11.1-11.2 and 0.78-0.79 in either order; the merged
+fast file MAE 37.6 and sharpness 0.95, the mix 36.9-37.2 and 0.84-0.85 (`I:/HaDeS_MOSS/pcm/sweep/results_merge_fidelity.txt`).
+Published as `HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors` (SHA256 `036b66cbc62b8f498300a27858be8757ea81e72fcf28ac31e0bef10499f024bd`)
+and `HaDeS-MOSS-Turbo-Fast-4steps-v0.1.safetensors` (SHA256 `c55826bd3be806256bc1d3bc9feb6f86c29437f62363591167627ecf6a64cd57`),
+31.9 MB each: on Civitai 2026-12-01 (the hashes Civitai reports match), on Hugging Face `DeVilDoNia/HaDeS-MOSS-Turbo` 2026-12-03.
 
 **HaDeS MOSS Detailer v0.1** = PCM u1000 alone, saved in fp16 (`HaDeS-MOSS-Detailer-v0.1.safetensors`, 28.3 MB, SHA256
 `75e08b5e17edb19bdc9ec8f4a356d8e366408b36637eb751865b61bfeb44a47d`). Against the same model and seed without it, 25 steps
