@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **A LoRA that changes `video_embedder` next to the MOSS control adapter** (e.g. an edit LoRA in the Anime to Photo workflow). The adapter replaces the embedder with a wider one (the latent channels plus the control image's), and ComfyUI could not apply the LoRA's 128-channel embedder part to it: it dropped it with only a console error ("shape '[3072, 384]' is invalid"). Worse, once ComfyUI kept the widened weight in its cache, the next run of MOSS Multi-LoRA stopped with "shapes do not fit this model" (until a restart). MOSS Multi-LoRA and LoRA Block Weight now check the LoRA against the embedder's own 128 channels and apply it to the latent channels of the widened embedder, in either order. Measured on the Anime to Photo workflow: the images change little (`tools/RESULTS.md`).
+
 ### Documentation
 - README and the HaDeS MOSS Turbo model card list Turbo Faithful v0.1 and Turbo Fast v0.1 (for Base), now also on Hugging Face, with their measurements.
 

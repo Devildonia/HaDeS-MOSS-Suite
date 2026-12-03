@@ -3577,3 +3577,17 @@ figures within 0.02.
   final with its encoding. A slower card was not measured.
 - Decision: no node for now. The same is available without code: a KSampler with the turbo at 2-3 steps, at the final size, and
   ComfyUI's Run (on change).
+
+## Edit LoRA's `video_embedder` part next to the control adapter (2026-12-03)
+
+- Found by the user: the Anime to Photo workflow (control adapter + their own edit LoRA in MOSS Multi-LoRA) ran once and then stopped
+  with "video_embedder.weight up (3072, 4) down (4, 128) against (3072, 384)". The control adapter is a 'set' of video_embedder to a
+  3072 x 384 weight; after a run the cached model kept that width and the Suite's shape check read it.
+- The same run showed the deeper cause: ComfyUI cannot reshape a 128-wide LoRA to the widened weight, so it logged "shape '[3072, 384]'
+  is invalid for input of size 393216" and dropped the LoRA's embedder part (with the LoRA before the adapter, the 'set' overwrites it).
+  Every earlier Anime to Photo measurement ran without that part.
+- Fix: the shape check uses the embedder's own in / out features; the Multi-LoRA turns such a LoRA into a diff zero-padded to the
+  adapter's width, applied after the adapter. Clean ComfyUI on 8189: two runs in a row pass, no core error in the log.
+- Effect on the workflow (D + d3, Turbo Faithful CFG 3, 6 references x 2 seeds), embedder part applied vs dropped: pixel MAE between the
+  two images 1.4 / 255 on average (0.9-2.1); depth r to the reference 0.981 both (min 0.953 both); colour distance dE 16.2 vs 16.3.
+  By eye the same pictures. The edit LoRA's effect comes from its other weights.

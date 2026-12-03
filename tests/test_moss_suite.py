@@ -2441,6 +2441,38 @@ class TestAudit099(unittest.TestCase):
         with self.assertRaises(ValueError):
             sampler.check_control_adapter(off, cond, cond)
 
+    def test_edit_lora_on_the_embedder_with_a_control_adapter(self):
+        """2026-12-03 (Anime to Photo): an edit LoRA with a video_embedder LoRA (down 128 wide) next to the control adapter (a 'set' that
+        widens the embedder). The core could not reshape the LoRA and dropped it (adapter first) or the 'set' overwrote it (LoRA first);
+        and once the cached model kept the widened weight, a second run refused the LoRA. Now the LoRA lands on the latent channels."""
+        key = loras.EMBEDDER
+        w = self.sd["video_embedder.weight"].float()
+        out, native = w.shape
+        g = torch.Generator().manual_seed(7)
+        down, up = torch.randn(4, native, generator=g), torch.randn(out, 4, generator=g)
+        safetensors.torch.save_file({"diffusion_model.video_embedder.lora_A.weight": down, "diffusion_model.video_embedder.lora_B.weight": up},
+                                    os.path.join(TMP, "edit_embedder.safetensors"))
+        wide = torch.randn(out, native + 256, generator=g)
+        expected = wide.clone()
+        expected[:, :native] += 0.5 * (up @ down)
+        for adapter_first in (True, False):
+            m = self.model.clone()
+            if adapter_first:
+                m.add_patches({key: ("set", (wide,))}, 1.0)
+            loras.add_lora_by_group(m, self.model, "edit_embedder.safetensors", 0.5, {})
+            if not adapter_first:
+                m.add_patches({key: ("set", (wide,))}, 1.0)
+                self.assertEqual(loras.fit_widened_embedder(m), 1)
+            got = comfy.lora.calculate_weight(m.patches[key], w.clone(), key)
+            self.assertTrue(torch.allclose(got, expected, atol=1e-4), adapter_first)
+        plain = self.model.clone()  # no adapter: the LoRA stays a LoRA
+        loras.add_lora_by_group(plain, self.model, "edit_embedder.safetensors", 0.5, {})
+        self.assertEqual(plain.patches[key][0][1].name, "lora")
+        # the cached model still holding the widened weight must not make the LoRA look wrong
+        stale = {key: torch.zeros(out, native + 256)}
+        patches = loras.load_lora_patches("edit_embedder.safetensors", self.model)
+        self.assertEqual(loras.patch_shape_errors(patches, stale, self.model.model), [])
+
     def test_m2_a_few_step_lora_is_checked_only_against_its_own_sampler(self):
         rows = json.dumps([{"name": "turbo8.safetensors", "on": True, "strength": 1.0}, {"name": "off.safetensors", "on": False}])
         graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "base.safetensors"}},

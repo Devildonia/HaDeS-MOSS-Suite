@@ -141,13 +141,16 @@ def load_lora_patches(lora_name, model):
 
 def logical_shape(model_obj, key, weight):
     """The shape a LoRA must fit. A quantized linear (HMS v1's W4A8 / W6A8, stored packed) keeps its weight in a packed shape, e.g.
-    (9216, 2304) for a 9216 x 3072 qkv; its module still knows in / out features, which is what ComfyUI patches against."""
+    (9216, 2304) for a 9216 x 3072 qkv; its module still knows in / out features, which is what ComfyUI patches against.
+    video_embedder too: after a run with a control adapter the cached model can keep the adapter's widened weight (3072 x 384),
+    while LoRAs are made for MOSS's own 128 input channels (2026-12-03: the second run of a workflow refused the user's edit LoRA)."""
     if model_obj is not None and key.endswith(".weight"):
         try:
             mod = comfy.utils.get_attr(model_obj, key[:-len(".weight")])
         except AttributeError:
             mod = None
-        if mod is not None and getattr(mod, "quant_format", None) and hasattr(mod, "in_features") and hasattr(mod, "out_features"):
+        if mod is not None and hasattr(mod, "in_features") and hasattr(mod, "out_features") and (
+                getattr(mod, "quant_format", None) or key.endswith("video_embedder.weight")):
             return [mod.out_features, mod.in_features]
     return list(weight.shape)
 
@@ -233,7 +236,42 @@ def add_lora_by_group(m, model, lora_name, strength, groups, other_layers=1.0):
             by_strength.setdefault(s, {})[k] = patch
     for s, patches in by_strength.items():
         m.add_patches(patches, strength_patch=s)
+    fit_widened_embedder(m)
     return counts
+
+
+EMBEDDER = "diffusion_model.video_embedder.weight"
+
+
+def fit_widened_embedder(m):
+    """A control adapter replaces video_embedder with a wider weight ('set' patch, 3072 x 384: the 128 latent channels plus the control
+    image's). A LoRA made for MOSS's own embedder (down 128 wide) cannot be reshaped to it: ComfyUI drops it with a console error, and a
+    'set' added after it overwrites it anyway. Turn each such LoRA into a diff zero-padded to the widened width, applied after the
+    adapter, so it changes the latent channels as it was trained to. Returns how many patches were moved."""
+    plist = m.patches.get(EMBEDDER)
+    mod = getattr(getattr(m.model, "diffusion_model", None), "video_embedder", None)
+    if not plist or mod is None or not hasattr(mod, "in_features"):
+        return 0
+    native, out = mod.in_features, mod.out_features
+    widths = [p[1][1][0].shape[1] for p in plist if isinstance(p[1], tuple) and len(p[1]) == 2 and p[1][0] == "set"
+              and isinstance(p[1][1][0], torch.Tensor) and p[1][1][0].ndim == 2]
+    width = max(widths, default=native)
+    if width <= native:
+        return 0
+    keep, moved = [], []
+    for p in plist:
+        v = p[1]
+        if (getattr(v, "name", None) == "lora" and p[3] is None and v.weights[3] is None and v.weights[4] is None
+                and v.weights[5] is None and int(torch.tensor(v.weights[1].shape[1:]).prod()) == native):
+            delta = v.calculate_weight(torch.zeros(out, native), EMBEDDER, 1.0, 1.0, None, lambda a: a, torch.float32)
+            padded = torch.zeros(out, width)
+            padded[:, :native] = delta
+            moved.append((p[0], ("diff", (padded,)), p[2], p[3], p[4]))
+        else:
+            keep.append(p)
+    if moved:
+        m.patches[EMBEDDER] = keep + moved
+    return len(moved)
 
 
 def lora_metadata(lora_name):
