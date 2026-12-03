@@ -3651,8 +3651,10 @@ LoRA re-applied on every run (the variants alternate), so a draft that keeps its
 
   By eye: D best (the colour map at strength 1 keeps cartoon looks); G scores closest because it stays an anime drawing; stage 2 adds
   little.
-- Without the edit LoRA (batch 4, Dn: control + description only) dE 19.5-21.0 against 17.3-18.2 with it, and by eye the cartoon stays
-  a cartoon and faces stay anime: the edit LoRA is what turns the drawing into a photo.
+- Without the edit LoRA (batch 4, Dn: control + description only) dE 19.5-21.0 against 17.3-18.2 with it. By eye (sheet of all 6
+  drawings, seeds 1200 / 1201, reviewed again 2026-12-03): a clear difference on 3 of 6, where without it the flat cartoon stays a 3D
+  cartoon and the pink- and silver-haired women keep anime eyes; on the cook, the knight and the two friends the description and the
+  depth alone already give a near-photographic result.
 - Community A2R v2.0 SFT (poke7887, Civitai 3418510, SHA256 e62400fd...11cb05 checked), batch 2: the author's recipe simplified (25
   steps CFG 3, no control) 0.953 / 16.3, with the author's 1.0 -> 0.6 split 0.964 / 13.8; in the user's pipeline instead of the user's
   LoRA 0.978-0.980 / 19.8-20.3. Short prompt instead of the description (batch 3): user's LoRA 0.982 / 19.6, A2R 0.986 / 17.3. By eye
@@ -3671,4 +3673,15 @@ LoRA re-applied on every run (the variants alternate), so a draft that keeps its
   LoRA extracted from the SFT checkpoint (stability on anime); a Bulle d'Encre Preview 2 LoRA at 0.1.
 - Workflow rebuilt with the public name (same local file): same picture as the last batch, but not pixel-identical (mean 16.7 / 255),
   because the Prompt Enhancer wrote a slightly different description with the same seed and temperature 0.35 in this run (an
-  earlier rebuild had matched). Seen once; not investigated.
+  earlier rebuild had matched). Later, in the video measurements: the knight and the two friends came out pixel-identical to batch 7
+  (MAE 0.0), the cook did not (MAE 21.5); the cook was the first run after the server started in both runs that differ, and not in
+  batch 7. So far only the first description of a fresh ComfyUI changes; not investigated. Recordings warm up off camera first.
+- For the seventh advanced video (clean 8189, seed 1200, by eye; I:/HaDeS_MOSS/videos/advanced/adv_anime2photo/MEDIDAS.md):
+  - the second Prompt Enhancer's edit format on 3 drawings (cook, knight, two friends): ai-toolkit gives another photo of the same
+    scene and pose (details change: the knight blonder; on the cook it kept the lantern's kanji, which Moss-Image-Edit changed);
+    ai-toolkit (kv_cache off) gives no photo but a clean, polished anime version very close to the drawing, on all 3;
+  - the silver-haired woman, seeds 1200 and 1201: Qwen wrote 'pale blue hair featuring soft lavender undertones' and the hair came
+    out blue; with 'pale blue' replaced by 'silver with a lavender tint' in the second enhancer (as written), silver on both seeds;
+  - times: first run cold 35.3 s (model loading included), then 12.0-12.2 s per drawing (depth, description, photo, second pass).
+  - the final take (2026-12-03, after a warm-up run off camera): the cook and the knight rendered on camera came out
+    pixel-identical to the measured images (MAE 0.00 both).

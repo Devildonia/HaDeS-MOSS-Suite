@@ -998,9 +998,135 @@ EXAMPLES["HaDeS MOSS Suite - Low VRAM"] = {
                                                                                 "report"], "#335533")],
 }
 
+# Anime to Photo: an anime or cartoon drawing to a live-action photograph (Advanced workflow #7); the graph measured in tools/RESULTS.md,
+# "Anime to Photo workflow and HaDeS MOSS Edit Anime2Photo SFT v0.1"
+A2P_EDIT = "HaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1.safetensors"
+MODEL_FILES[A2P_EDIT] = ("loras", f"https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Edit/resolve/main/{A2P_EDIT}")
+A2P_NEG = "worst quality, bad anatomy, jpeg artifact"
+A2P_INSTRUCTION = ('Write a faithful, detailed description of the attached scene as a live-action\n'
+          'photograph. Begin with “A live-action photograph of” and write in English.\n'
+          'Describe the finished photograph as if the scene had been captured by a real\n'
+          'camera.\n'
+          '\n'
+          'Preserve the number of people, who is on the left or right, their poses,\n'
+          'gestures, points of contact, gaze direction, and expressions. Keep the\n'
+          'original camera angle, perspective, framing, foreground and background\n'
+          'layout, and placement of visible objects. If a person or object is cropped\n'
+          'by the frame, preserve what is visible.\n'
+          '\n'
+          'For each person, explicitly name the visible hair color, any secondary tones,\n'
+          'and the iris color when discernible. Preserve distinctive features such as\n'
+          'the hair silhouette, parting, uneven fringe, and long side locks. Keep\n'
+          'unusual colors as shown, including pale blue, silver, or vivid colored hair\n'
+          'and eyes. Render unusual hair colors as plausible dyed hair with individual\n'
+          'strands, and vivid eye colors with realistic iris texture.\n'
+          '\n'
+          'Preserve the design, colors, layering, and fit of clothing, along with\n'
+          'accessories, tattoos, and visible markings. Describe small identifying\n'
+          'details and where they appear. Quote clearly legible text exactly.\n'
+          '\n'
+          'For clearly adult subjects, preserve the clothing, coverage, nudity, and\n'
+          'degree of intimacy visible in the reference. Describe these details in\n'
+          'neutral, precise photographic language. Keep the same framing and visible\n'
+          'body areas. Do not invent clothing, coverings, props, or obstructions, infer\n'
+          "hidden anatomy, or add or intensify sexual activity. When a person's age is\n"
+          'ambiguous, describe them in a non-sexual way.\n'
+          '\n'
+          'Give people plausible facial proportions, naturally sized eyes, and natural\n'
+          'skin texture. Render fabrics, props, and scenery as physical materials with\n'
+          'believable seams, folds, surface texture, and reflections where visible.\n'
+          'Preserve the visible palette and the direction, color, and softness of the\n'
+          'original light. Describe contrasting light and shadow separately, such as\n'
+          "cool blue shadows and warm orange rim light, when present. If an object's\n"
+          'underlying color is uncertain, describe the hue it visibly has in the scene.\n'
+          '\n'
+          'Use only details supported by the reference. Return one cohesive description\n'
+          'of the finished photograph without mentioning the source medium or the\n'
+          'conversion process.\n'
+          '\n'
+          '\n'
+          '\n'
+          '\n'
+          '\n'
+          "State each person's skin tone exactly as it is drawn (for example fair, light, light tan, olive, tan, brown, dark brown); do not darken or lighten it. Name each hair color with the plain color word and the tint that is drawn (for example silver with a lavender tint, pastel pink, platinum blonde), not a stronger hue.")
+
+EXAMPLES["HaDeS MOSS Suite - Anime to Photo"] = {
+    **loader(SFT),
+    "img": ("LoadImage", {"image": "ramen_sign.png"}),
+    "depth": ("HaDeSMossDepthMap", {"image": ("img", 0), "ckpt_name": DEPTH, "resolution": 1024}),
+    "map": ("PreviewImage", {"images": ("depth", 0)}),
+    "loras": ("HaDeSMossMultiLora", {"model": ("load", 0), "enabled": True,
+                                     "loras": json.dumps([{"name": CONTROL_ADAPTER, "on": True, "strength": 1.0},
+                                                          {"name": A2P_EDIT, "on": True, "strength": 1.0}])}),
+    # 1. Qwen looks at the drawing and writes it as a photograph (the skin / hair paragraph stops it darkening skin)
+    "desc": ("HaDeSMossPromptEnhancer", {"clip": ("load", 1), "image": ("img", 0), "idea": A2P_INSTRUCTION, "mode": "detailed",
+                                         "width": 768, "height": 1024, "temperature": 0.35, "seed": 1013, "max_tokens": 1024,
+                                         "negative": A2P_NEG, "edit_format": "off", "edit_megapixels": 0.75}),
+    "text": ("PreviewAny", {"source": ("desc", 2)}),
+    # 2. that text as written + the drawing as the edit reference (0.75 MP); its width / height size the latent
+    "enh": ("HaDeSMossPromptEnhancer", {"clip": ("load", 1), "image": ("img", 0), "vae": ("load", 2), "idea": ("desc", 2),
+                                        "mode": "as written", "width": 768, "height": 1024, "temperature": 0.7, "seed": 1013,
+                                        "max_tokens": 1024, "negative": A2P_NEG, "edit_format": "Moss-Image-Edit", "edit_megapixels": 0.75}),
+    "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": ("enh", 4), "custom_height": ("enh", 5),
+                                   "batch_size": 1, "seed": 1200}),
+    # 3. depth only: the colour map at strength 1 keeps the cartoon look
+    "ctrl": ("HaDeSMossControl", {"positive": ("enh", 0), "negative": ("enh", 1), "vae": ("load", 2), "latent": ("latent", 0),
+                                  "depth_map": ("depth", 0), "color_mode": "off (depth only)", "colors": 8, "blur": 4.0,
+                                  "strength": 1.0, "start_percent": 0.0, "end_percent": 1.0}),
+    "turbo": ("HaDeSMossTurbo", {"lora_name": FAITHFUL, "strength": 1.0, "steps": 8, "cfg": 3.0, "sampler_name": "euler",
+                                 "scheduler": "simple", "enabled": True}),
+    "ks": ("HaDeSMossKSampler", {"model": ("loras", 0), "positive": ("ctrl", 0), "negative": ("ctrl", 1), "latent_image": ("latent", 0),
+                                 "vae": ("load", 2), "turbo": ("turbo", 0), "seed": ("latent", 4), "steps": 8, "cfg": 3.0,
+                                 "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0, "flow_shift": 0.0, "slg": "off",
+                                 "denoise_mode": "steps / denoise (core)"}),
+    "stage1": ("PreviewImage", {"images": ("ks", 1)}),
+    # 4. a short second pass at denoise 0.3 (exact), 2 steps with Turbo v0.7
+    "turbo2": ("HaDeSMossTurbo", {"lora_name": TURBO_8STEPS, "strength": 1.0, "steps": 2, "cfg": 1.0, "sampler_name": "euler",
+                                  "scheduler": "simple", "enabled": True}),
+    "ks2": ("HaDeSMossKSampler", {"model": ("loras", 0), "positive": ("ctrl", 0), "negative": ("ctrl", 1), "latent_image": ("ks", 0),
+                                  "vae": ("load", 2), "turbo": ("turbo2", 0), "seed": ("latent", 4), "steps": 2, "cfg": 1.0,
+                                  "sampler_name": "euler", "scheduler": "simple", "denoise": 0.3, "flow_shift": 0.0, "slg": "off",
+                                  "denoise_mode": "exact"}),
+    "save": ("HaDeSMossImageSaver", {"images": ("ks2", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_anime_to_photo_%seed%",
+                                     "hashes": True, "embed_workflow": True}),
+    **telemetry(("load", 3), ("loras", 1), ("depth", 1), ("desc", 6), ("enh", 6), ("latent", 3), ("ctrl", 3), ("ks", 2)),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Anime to Photo (advanced)\n\n"
+                              "An anime or cartoon drawing to a live-action photograph that keeps the people, pose, framing and clothes.\n"
+                              "Load the drawing in LoadImage and queue. Five steps:\n"
+                              "1. MOSS Depth Map: the drawing's depth (near is white). Look at it: the pose and the framing come from it.\n"
+                              "2. Prompt Enhancer (detailed): Qwen describes the drawing as a live-action photograph. Read the text\n"
+                              "   in the preview; if a color is wrong (Qwen tends to write silver-lavender hair as pale blue), copy\n"
+                              "   the text into the second Enhancer's idea, fix the word and queue again.\n"
+                              "3. Prompt Enhancer (as written): that text + the drawing as the edit reference (Moss-Image-Edit, 0.75 MP).\n"
+                              "   Its width / height size the latent: the photo keeps the drawing's aspect ratio. For a variation, try\n"
+                              "   edit_format ai-toolkit (another photo); ai-toolkit (kv_cache off) gives a polished anime version instead.\n"
+                              "4. SFT + the control adapter + the edit LoRA + MOSS Control, depth only, Turbo Faithful\n"
+                              "   8 steps CFG 3 (Turbo SFT v1.0 at CFG 1 keeps the colors closer but the faces look like dolls).\n"
+                              "   The color map is off on purpose: at strength 1 it keeps the flat cartoon colors.\n"
+                              "5. A second pass at denoise 0.3 (exact), 2 steps with Turbo v0.7.\n\n"
+                              "Measured (tools/RESULTS.md), 6 drawings x 2 seeds: depth r 0.981 (min 0.953), color distance dE 16.2;\n"
+                              "without the edit LoRA or the edit reference 0.976-0.978 and 19.5-21.0. By eye the edit LoRA made a clear\n"
+                              "difference on 3 of the 6 (the flat cartoon, anime eyes). About 12 s a run on an RTX 5090, warm.\n"
+                              "Very deformed cartoons (big head, short body) keep their proportions: the depth map holds them.\n"
+                              "The first description after starting ComfyUI can differ from later runs with the same seed.\n\n"
+                              "Models in models/loras: moss-color-depth-control (darask0/MOSS-Image-color-depth-control) and the edit LoRA\n"
+                              "HaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1 (DeVilDoNia/HaDeS-MOSS-Edit): download these two by hand;\n"
+                              "Turbo Faithful v0.1 and Turbo v0.7 (DeVilDoNia/HaDeS-MOSS-Turbo); depth_anything_v2_vitl_hf.safetensors\n"
+                              "(model.safetensors of depth-anything/Depth-Anything-V2-Large-hf) in models/depth_anything."}),
+    "_layout": {"note": (0, -800), "load": (0, 0), "img": (0, 380), "loras": (450, 0), "depth": (450, 380), "map": (450, 620),
+                "desc": (900, 0), "text": (900, 760), "enh": (1400, 0), "latent": (1400, 760), "ctrl": (1900, 0), "turbo": (1900, 500),
+                "ks": (2350, 0), "stage1": (2350, 820), "turbo2": (2800, 500), "ks2": (2800, 0), "save": (3250, 0), "tel": (3250, 700),
+                "report": (3700, 700)},
+    "_groups": [("1. The drawing, its depth and the models", ["load", "img", "loras", "depth", "map"], "#335533"),
+                ("2. Describe it as a photograph", ["desc", "text", "enh", "latent"], "#334466"),
+                ("3. Generate (depth only)", ["ctrl", "turbo", "ks", "stage1"], "#553355"),
+                ("4. Second pass at 0.3", ["turbo2", "ks2", "save", "tel", "report"], "#335555")],
+}
+
 DEV_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Dev Tools", "HaDeS MOSS Suite - Stage Metadata (Dev)"}
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
-                           "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM"}
+                           "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
+                           "HaDeS MOSS Suite - Anime to Photo"}
 
 
 def fetch(server, path, data=None):
