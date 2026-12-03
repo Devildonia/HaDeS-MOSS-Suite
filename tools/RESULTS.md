@@ -3546,3 +3546,31 @@ together, so the two effects are not separated.
 **Uncensored content** (the author's own check, 2026-11-29, 1472 x 1920, seed 1200, CFG 3.5, shift 7, 15 steps; two prompts,
 one image each, judged by eye): Preview 2 renders adult artistic nudes (a female figure model in a sculptor's studio, a male river
 deity) with believable anatomy and the same ink-and-colour style. Kept private; not shown on any card.
+
+## Draft preview: does a quick draft predict the final image? (2026-12-03)
+
+The idea: a rough image while the prompt is typed (a MOSS Draft Preview node fed by the Prompt Enhancer). Measured before building
+anything (`I:/HaDeS_MOSS/draft_preview/measure_draft.py`, `results.json`, sheets `sheet_seed1001.jpg` / `sheet_seed1002.jpg`).
+Clean ComfyUI on an RTX 5090, Base bf16 + the int8 text encoder + Turbo 8-steps v1.0 (core LoRA loader and KSampler, euler / simple,
+CFG 1), models loaded; 12 varied prompts x seeds 1001 / 1002. The final is 1024 x 1024 at 8 steps. Distance = MAE to the final at
+64 px divided by the MAE between the two seeds' finals of the same prompt (1 = as different as another seed); 256 px gives the same
+figures within 0.02.
+
+| Variant | Time (sampling + decode) | Distance to the final, mean (max) |
+|---|---|---|
+| final, 1024, 8 steps | 2.63 s | - |
+| 1024, 2 steps | 0.73 s | 0.59 (1.11) |
+| 1024, 3 steps | 0.99 s | 0.49 (0.83) |
+| 1024, 4 steps | 1.23 s | 0.40 (0.63) |
+| 512, 4 steps | 0.37 s | 1.21 (1.61) |
+| 512, 8 steps | 0.62 s | 1.32 (1.76) |
+
+- Encoding a new prompt ('as written'): 0.5 s once warm (1.0-1.3 s for the first three prompts); 0.68 s mean.
+- A draft at the final size with 2-4 steps keeps the final's composition (framing, people and objects in place, the same text);
+  by eye most of its distance is blur and washed-out colour, not a different picture.
+- A 512 draft is another picture (distance above 1 on 42 of the 48 512 drafts; the lowest, 0.69, a ramen bowl seen from
+  above), even with the same seed: the noise depends on the size.
+- On this card the gain is small: the best usable draft (1024, 2 steps, plus encoding) takes about 1.2 s against about 3.1 s for the
+  final with its encoding. A slower card was not measured.
+- Decision: no node for now. The same is available without code: a KSampler with the turbo at 2-3 steps, at the final size, and
+  ComfyUI's Run (on change).
