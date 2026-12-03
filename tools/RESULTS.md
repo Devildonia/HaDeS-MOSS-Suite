@@ -3628,3 +3628,47 @@ LoRA re-applied on every run (the variants alternate), so a draft that keeps its
 - Effect on the workflow (D + d3, Turbo Faithful CFG 3, 6 references x 2 seeds), embedder part applied vs dropped: pixel MAE between the
   two images 1.4 / 255 on average (0.9-2.1); depth r to the reference 0.981 both (min 0.953 both); colour distance dE 16.2 vs 16.3.
   By eye the same pictures. The edit LoRA's effect comes from its other weights.
+
+## Anime to Photo workflow and HaDeS MOSS Edit Anime2Photo SFT v0.1 (2026-12-02 / 03)
+
+- Setup: 6 own anime / cartoon references (clearly adult characters, nothing sexual; SFT + Turbo SFT v1.0, 768 x 1024, seed 1200),
+  seeds 1200 / 1201, clean ComfyUI on 8189, SFT bf16 + int8 text encoder + the control color / depth adapter. Per image: depth r
+  (MOSS Depth Map of the result against the reference's) and colour distance dE (CIELAB at 32 px, result against the reference). Both
+  measure faithfulness to the drawing, not realism: an image that stays a drawing scores well. Realism was judged by eye.
+  Scripts and sheets: I:/HaDeS_MOSS/anime2photo (test_*.py, sheet*.jpg). Every row before the last batch ran without the edit LoRA's
+  video_embedder part (see the previous section); with it the images change by 1.4 / 255 on average.
+- Batch 1, the user's workflow (edit reference Moss-Image-Edit + the user's edit LoRA + photographic description by the Prompt
+  Enhancer + MOSS Control, Turbo Faithful 8 steps CFG 3, stage 2 at 0.3) and variants (depth r mean / min, dE mean):
+
+| variant | depth r | dE |
+|---|---|---|
+| A as the user had it (control depth + flat colour map) | 0.978 / 0.904 | 18.6 |
+| B A with Turbo SFT v1.0 (CFG 1) | 0.983 / 0.938 | 15.4 |
+| C no edit reference, no edit LoRA | 0.978 / 0.922 | 20.8 |
+| D control depth only | 0.982 / 0.945 | 17.4 |
+| E control ends at 0.5 | 0.978 / 0.922 | 18.2 |
+| G edit reference, no edit LoRA | 0.992 / 0.973 | 9.6 |
+
+  By eye: D best (the colour map at strength 1 keeps cartoon looks); G scores closest because it stays an anime drawing; stage 2 adds
+  little.
+- Without the edit LoRA (batch 4, Dn: control + description only) dE 19.5-21.0 against 17.3-18.2 with it, and by eye the cartoon stays
+  a cartoon and faces stay anime: the edit LoRA is what turns the drawing into a photo.
+- Community A2R v2.0 SFT (poke7887, Civitai 3418510, SHA256 e62400fd...11cb05 checked), batch 2: the author's recipe simplified (25
+  steps CFG 3, no control) 0.953 / 16.3, with the author's 1.0 -> 0.6 split 0.964 / 13.8; in the user's pipeline instead of the user's
+  LoRA 0.978-0.980 / 19.8-20.3. Short prompt instead of the description (batch 3): user's LoRA 0.982 / 19.6, A2R 0.986 / 17.3. By eye
+  (user): no clear realism gain from A2R; its trigger word makes no difference.
+- Description (batches 4-5): Qwen wrote 'dark brown skin' for a tan cook and 'pale blue hair' for silver-lavender; one paragraph on skin
+  tone and hair tint (d3, temperature 0.35) fixed the cook on both seeds; the silver-lavender hair stays blue in every variant. A flat
+  cartoon keeps its big head and short body in every variant: the depth map holds the proportions.
+- Final recipe D + d3 (depth only, the paragraph, Faithful CFG 3): 0.981 / 0.953, dE 16.3. With Turbo SFT v1.0 at CFG 1 instead: 0.984 /
+  0.953, dE 14.7, but by eye faces look like dolls, so Faithful stays. With the edit LoRA's video_embedder part applied (after the
+  Multi-LoRA fix): 0.981 / 0.953, dE 16.2.
+- The user ran about 180 images with the final workflow: no failures; a few look more like a 3D render than a photo (user, by eye).
+- Published as HaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1.safetensors (2026-12-03): the user's test file HaDeS_MOSS_Edit_TeST_001 with clean
+  metadata (edit format Moss-Image-Edit, the one measured), all 748 tensors bit-identical, 18 636 580 bytes, SHA256 3d6bba8d1bdc41f115a146c34cdb1f62f57ef4904cc7d339fcced18f2e5773c3.
+  Recipe (from the user and the file metadata): the user's edit LoRA, trained further from A2R v2.0 SFT (6000-step file; its Civitai
+  licence allows derivatives, another licence and selling), SFT run x 0.1 + Base run x 1.0; merged 1.0 / 1.0 at rank 4 with a rank-8
+  LoRA extracted from the SFT checkpoint (stability on anime); a Bulle d'Encre Preview 2 LoRA at 0.1.
+- Workflow rebuilt with the public name (same local file): same picture as the last batch, but not pixel-identical (mean 16.7 / 255),
+  because the Prompt Enhancer wrote a slightly different description with the same seed and temperature 0.35 in this run (an
+  earlier rebuild had matched). Seen once; not investigated.
