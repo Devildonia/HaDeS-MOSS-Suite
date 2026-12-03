@@ -7,15 +7,18 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-03
+
 ### Added
 - **MOSS Draft Preview** (`HaDeS/MOSS Samplers`): a rough, fast preview of the final image at the final's size, seed and prompt, to try prompts and seeds before the full render. For a 25-step final on Base or SFT it applies Turbo Faithful v0.1 inside the node only (4 steps, CFG 2, shift 9: the best of the drafts measured, about 4-6 times faster than the final on an RTX 5090); for a model that already carries a turbo it samples that model at CFG 1. New example `HaDeS MOSS Suite - Draft Preview`. Measurements in `tools/RESULTS.md`, "Draft preview".
-- **Anime to Photo** advanced example (`examples/advanced/`, Advanced workflow #7): an anime or cartoon drawing to a live-action photograph with MOSS Depth Map, two Prompt Enhancers (a description, then the drawing as the edit reference), MOSS Control (depth only) and the HaDeS MOSS Edit Anime2Photo SFT v0.1 LoRA (Hugging Face DeVilDoNia/HaDeS-MOSS-Edit). Measurements in `tools/RESULTS.md`, "Anime to Photo workflow".
+- **Anime to Photo** advanced example (`examples/advanced/`, Advanced workflow #7): an anime or cartoon drawing to a live-action photograph with MOSS Depth Map, two Prompt Enhancers (a description, then the drawing as the edit reference), MOSS Control (depth only) and the HaDeS MOSS Edit Anime2Photo SFT v0.1 LoRA (Hugging Face DeVilDoNia/HaDeS-MOSS-Edit). Measurements in `tools/RESULTS.md`, "Anime to Photo workflow". Needs 1.0.3 (the fix below).
 
 ### Fixed
 - **A LoRA that changes `video_embedder` next to the MOSS control adapter** (e.g. an edit LoRA in the Anime to Photo workflow). The adapter replaces the embedder with a wider one (the latent channels plus the control image's), and ComfyUI could not apply the LoRA's 128-channel embedder part to it: it dropped it with only a console error ("shape '[3072, 384]' is invalid"). Worse, once ComfyUI kept the widened weight in its cache, the next run of MOSS Multi-LoRA stopped with "shapes do not fit this model" (until a restart). MOSS Multi-LoRA and LoRA Block Weight now check the LoRA against the embedder's own 128 channels and apply it to the latent channels of the widened embedder, in either order. Measured on the Anime to Photo workflow: the images change little (`tools/RESULTS.md`).
 
 ### Documentation
 - README and the HaDeS MOSS Turbo model card list Turbo Faithful v0.1 and Turbo Fast v0.1 (for Base), now also on Hugging Face, with their measurements.
+- README lists HaDeS MOSS Edit (Anime2Photo SFT v0.1, Hugging Face DeVilDoNia/HaDeS-MOSS-Edit) with the models made with the suite.
 
 ## [1.0.2] - 2026-12-02
 

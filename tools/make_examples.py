@@ -1112,7 +1112,9 @@ EXAMPLES["HaDeS MOSS Suite - Anime to Photo"] = {
                               "Models in models/loras: moss-color-depth-control (darask0/MOSS-Image-color-depth-control) and the edit LoRA\n"
                               "HaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1 (DeVilDoNia/HaDeS-MOSS-Edit): download these two by hand;\n"
                               "Turbo Faithful v0.1 and Turbo v0.7 (DeVilDoNia/HaDeS-MOSS-Turbo); depth_anything_v2_vitl_hf.safetensors\n"
-                              "(model.safetensors of depth-anything/Depth-Anything-V2-Large-hf) in models/depth_anything."}),
+                              "(model.safetensors of depth-anything/Depth-Anything-V2-Large-hf) in models/depth_anything.\n\n"
+                              "Needs HaDeS MOSS Suite 1.0.3 or later: with 1.0.2 MOSS Multi-LoRA drops the edit LoRA's embedder\n"
+                              "part next to the control adapter, and the next run stops with 'shapes do not fit this model'."}),
     "_layout": {"note": (0, -800), "load": (0, 0), "img": (0, 380), "loras": (450, 0), "depth": (450, 380), "map": (450, 620),
                 "desc": (900, 0), "text": (900, 760), "enh": (1400, 0), "latent": (1400, 760), "ctrl": (1900, 0), "turbo": (1900, 500),
                 "ks": (2350, 0), "stage1": (2350, 820), "turbo2": (2800, 500), "ks2": (2800, 0), "save": (3250, 0), "tel": (3250, 700),
