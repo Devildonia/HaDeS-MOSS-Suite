@@ -1,0 +1,2648 @@
+{
+ "id": "fb8d24a5-2490-542a-bc9e-4856f569d82c",
+ "revision": 0,
+ "last_node_id": 30,
+ "last_link_id": 76,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "HaDeSMossLoader",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "moss_image_sft_bf16.safetensors",
+    "qwen3.5_9b_int8_convrot.safetensors",
+    "flux2-vae.safetensors",
+    "default",
+    "default"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLoader",
+    "models": [
+     {
+      "name": "moss_image_sft_bf16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_sft_bf16.safetensors",
+      "directory": "diffusion_models"
+     },
+     {
+      "name": "qwen3.5_9b_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+      "directory": "text_encoders"
+     },
+     {
+      "name": "flux2-vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      3,
+      44
+     ]
+    },
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      4,
+      7,
+      45,
+      48
+     ]
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      10,
+      15,
+      23,
+      31,
+      51,
+      56,
+      64
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      35,
+      68
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "LoadImage",
+   "pos": [
+    0,
+    380
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "photo.png"
+   ],
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "outputs": [
+    {
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1,
+      5,
+      9,
+      46,
+      50
+     ]
+    },
+    {
+     "name": "MASK",
+     "type": "MASK",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "HaDeSMossDepthMap",
+   "pos": [
+    0,
+    1100
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    }
+   ],
+   "widgets_values": [
+    "depth_anything_v2_vitl_hf.safetensors",
+    1024
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossDepthMap",
+    "models": [
+     {
+      "name": "depth_anything_v2_vitl_hf.safetensors",
+      "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf/resolve/main/model.safetensors",
+      "directory": "depth_anything"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "depth_map",
+     "type": "IMAGE",
+     "links": [
+      2,
+      17,
+      58
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      37,
+      70
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "PreviewImage",
+   "pos": [
+    0,
+    1400
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 2
+    }
+   ],
+   "widgets_values": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "HaDeSMossMultiLora",
+   "pos": [
+    450,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 3
+    }
+   ],
+   "widgets_values": [
+    true,
+    "[{\"name\": \"moss-color-depth-control.safetensors\", \"on\": true, \"strength\": 1.0}, {\"name\": \"HaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1.safetensors\", \"on\": true, \"strength\": 0.25}]"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossMultiLora"
+   },
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      18,
+      26
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      36
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "HaDeSMossPromptEnhancer",
+   "pos": [
+    900,
+    0
+   ],
+   "size": [
+    440,
+    100
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 4
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 5,
+     "shape": 7
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "Write one English image prompt describing the finished scene as a hand-drawn 2D Japanese anime film still. Begin with \"A hand-drawn 2D anime film still of\". Identify the scene and main subjects in the opening sentence, then describe their arrangement and the visible details.\n\nKeep the exact composition of the reference: camera angle, perspective, crop, number of subjects, left and right positions, poses, hand gestures, gaze and expressions. Preserve each person's apparent age, skin tone, facial structure, hairstyle and visible eye color. Keep the clothing, accessories, props and background arrangement. Preserve the visible palette and the direction and color of the light. Quote clearly legible text verbatim. Omit details that cannot be seen.\n\nTranslate the image into expressive, human-drawn linework, clean cel shading with distinct shadow shapes, simplified highlights and hand-painted anime backgrounds. Keep natural proportions. Draw faces, hair, cloth, skin and scenery in the same 2D style. Describe the finished illustration in one cohesive paragraph, without explaining the conversion. End with \"Clean ink contours, flat cel colors and hand-painted 2D anime scenery.\"",
+    "detailed",
+    768,
+    1024,
+    0.35,
+    1013,
+    "fixed",
+    1024,
+    "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
+    "off",
+    0.75
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptEnhancer"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": []
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": []
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      6,
+      8
+     ]
+    },
+    {
+     "name": "draft",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      38
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "PreviewAny",
+   "pos": [
+    900,
+    760
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 6
+    }
+   ],
+   "widgets_values": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "HaDeSMossPromptEnhancer",
+   "pos": [
+    1400,
+    0
+   ],
+   "size": [
+    440,
+    100
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 7
+    },
+    {
+     "name": "idea",
+     "type": "STRING",
+     "link": 8,
+     "widget": {
+      "name": "idea"
+     }
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 9,
+     "shape": 7
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 10,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "",
+    "as written",
+    768,
+    1024,
+    0.7,
+    1013,
+    "fixed",
+    1024,
+    "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
+    "Moss-Image-Edit",
+    0.75
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptEnhancer"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      13
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      14
+     ]
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "draft",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [
+      11
+     ]
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [
+      12
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      39
+     ]
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "HaDeSMossLatent",
+   "pos": [
+    1400,
+    760
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 15,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "custom_width",
+     "type": "INT",
+     "link": 11,
+     "widget": {
+      "name": "custom_width"
+     }
+    },
+    {
+     "name": "custom_height",
+     "type": "INT",
+     "link": 12,
+     "widget": {
+      "name": "custom_height"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "custom",
+    1.0,
+    1024,
+    1024,
+    1,
+    1200,
+    "fixed"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLatent"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      16,
+      21
+     ]
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      40
+     ]
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "links": [
+      22,
+      30
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "HaDeSMossControl",
+   "pos": [
+    1900,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 17,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 13
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 14
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 15
+    },
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "link": 16
+    },
+    {
+     "name": "depth_map",
+     "type": "IMAGE",
+     "link": 17,
+     "shape": 7
+    },
+    {
+     "name": "color_map",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "off (depth only)",
+    8,
+    4.0,
+    1.0,
+    0.0,
+    1.0
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossControl"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      19,
+      27
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      20,
+      28
+     ]
+    },
+    {
+     "name": "maps",
+     "type": "IMAGE",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      41
+     ]
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "HaDeSMossTurbo",
+   "pos": [
+    1900,
+    500
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors",
+    1.0,
+    8,
+    3.0,
+    "euler",
+    "simple",
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossTurbo",
+    "models": [
+     {
+      "name": "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors",
+      "url": "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main/HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors",
+      "directory": "loras"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "links": [
+      24
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "HaDeSMossKSampler",
+   "pos": [
+    2350,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 19,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 18
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 19
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 20
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 21
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": 22,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 23,
+     "shape": 7
+    },
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "link": 24,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    0,
+    "fixed",
+    8,
+    3.0,
+    "euler",
+    "simple",
+    1.0,
+    0.0,
+    "off",
+    "steps / denoise (core)"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossKSampler"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      29
+     ]
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      25
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      42
+     ]
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "type": "PreviewImage",
+   "pos": [
+    2350,
+    820
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 21,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 25
+    }
+   ],
+   "widgets_values": [],
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "outputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "type": "HaDeSMossTurbo",
+   "pos": [
+    2800,
+    580
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "HaDeS-MOSS-Turbo-8steps-v0.7.safetensors",
+    1.0,
+    2,
+    1.0,
+    "euler",
+    "simple",
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossTurbo",
+    "models": [
+     {
+      "name": "HaDeS-MOSS-Turbo-8steps-v0.7.safetensors",
+      "url": "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main/HaDeS-MOSS-Turbo-8steps-v0.7.safetensors",
+      "directory": "loras"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "links": [
+      32
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "type": "HaDeSMossKSampler",
+   "pos": [
+    2800,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 22,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 26
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 27
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 28
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 29
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": 30,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 31,
+     "shape": 7
+    },
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "link": 32,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    0,
+    "fixed",
+    2,
+    1.0,
+    "euler",
+    "simple",
+    0.3,
+    0.0,
+    "off",
+    "exact"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossKSampler"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      33
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "type": "HaDeSMossImageSaver",
+   "pos": [
+    3250,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 25,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 33
+    },
+    {
+     "name": "metadata",
+     "type": "STRING",
+     "link": 34,
+     "shape": 7
+    },
+    {
+     "name": "primary_stage_metadata",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "positive",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "MOSS/HaDeS_MOSS_photo_to_anime_illustration_%seed%",
+    true,
+    true,
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossImageSaver"
+   },
+   "outputs": [
+    {
+     "name": "parameters",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "type": "HaDeSMossSuiteTelemetry",
+   "pos": [
+    3250,
+    700
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 23,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "info_1",
+     "type": "STRING",
+     "link": 35,
+     "shape": 7
+    },
+    {
+     "name": "info_2",
+     "type": "STRING",
+     "link": 36,
+     "shape": 7
+    },
+    {
+     "name": "info_3",
+     "type": "STRING",
+     "link": 37,
+     "shape": 7
+    },
+    {
+     "name": "info_4",
+     "type": "STRING",
+     "link": 38,
+     "shape": 7
+    },
+    {
+     "name": "info_5",
+     "type": "STRING",
+     "link": 39,
+     "shape": 7
+    },
+    {
+     "name": "info_6",
+     "type": "STRING",
+     "link": 40,
+     "shape": 7
+    },
+    {
+     "name": "info_7",
+     "type": "STRING",
+     "link": 41,
+     "shape": 7
+    },
+    {
+     "name": "info_8",
+     "type": "STRING",
+     "link": 42,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "Photo to Anime - illustration"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossSuiteTelemetry"
+   },
+   "outputs": [
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": [
+      43
+     ]
+    },
+    {
+     "name": "json",
+     "type": "STRING",
+     "links": [
+      34
+     ]
+    },
+    {
+     "name": "summary",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "type": "PreviewAny",
+   "pos": [
+    3700,
+    700
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 26,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 43
+    }
+   ],
+   "widgets_values": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "type": "HaDeSMossMultiLora",
+   "pos": [
+    450,
+    1900
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 44
+    }
+   ],
+   "widgets_values": [
+    true,
+    "[{\"name\": \"moss-color-depth-control.safetensors\", \"on\": true, \"strength\": 1.0}, {\"name\": \"armV5-moss-edit-lora.safetensors\", \"on\": true, \"strength\": 0.75}]"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossMultiLora"
+   },
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      59
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      69
+     ]
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "type": "HaDeSMossPromptEnhancer",
+   "pos": [
+    900,
+    1900
+   ],
+   "size": [
+    440,
+    100
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 45
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 46,
+     "shape": 7
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "Write one English image prompt describing the finished scene as a screenshot from a modern Japanese TV anime. Begin with \"A Japanese anime screenshot of\". Identify the scene and main subjects in the opening sentence, then describe their arrangement and the visible details.\n\nKeep the exact composition of the reference: camera angle, perspective, crop, number of subjects, left and right positions, poses, hand gestures, gaze and expressions. Keep each person's apparent age, skin tone, hairstyle, hair color and eye color. Keep the clothing, accessories, props and background arrangement. Preserve the visible palette and the direction and color of the light. Quote clearly legible text verbatim. Omit details that cannot be seen.\n\nDraw every person with anime character design: large expressive anime eyes with bright catchlights in the person's own eye color, a small simple nose, a small mouth, a smooth face with minimal shading, and hair drawn as solid clumps with sharp highlight bands. Use thin, even line art, two-tone cel shading with hard shadow edges and flat colors. Paint the background as a detailed anime background painting. Draw faces, hair, cloth, skin and scenery in the same anime style, with nothing photographic left. Describe the finished frame in one cohesive paragraph, without explaining the conversion. End with \"Japanese anime style, anime screencap, cel shading, clean line art.\"\n\nFor every person, including anyone seen from behind or in profile, state the skin tone exactly as it appears (for example fair, light, olive, tan, medium brown, dark brown, deep brown) and name a clearly visible ethnicity plainly (for example a Black woman, a South Asian woman, an East Asian man); do not darken or lighten anyone. Name each hair color and texture with plain words (for example short black coily hair) and each eye color as it appears.",
+    "detailed",
+    768,
+    1024,
+    0.35,
+    1013,
+    "fixed",
+    1024,
+    "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
+    "off",
+    0.75
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptEnhancer"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": []
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": []
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      47,
+      49
+     ]
+    },
+    {
+     "name": "draft",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      71
+     ]
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "type": "PreviewAny",
+   "pos": [
+    900,
+    2660
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 47
+    }
+   ],
+   "widgets_values": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "type": "HaDeSMossPromptEnhancer",
+   "pos": [
+    1400,
+    1900
+   ],
+   "size": [
+    440,
+    100
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 48
+    },
+    {
+     "name": "idea",
+     "type": "STRING",
+     "link": 49,
+     "widget": {
+      "name": "idea"
+     }
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": 50,
+     "shape": 7
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 51,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "",
+    "as written",
+    768,
+    1024,
+    0.7,
+    1013,
+    "fixed",
+    1024,
+    "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
+    "Moss-Image-Edit",
+    0.75
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptEnhancer"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      54
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      55
+     ]
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "draft",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [
+      52
+     ]
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [
+      53
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      72
+     ]
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "type": "HaDeSMossLatent",
+   "pos": [
+    1400,
+    2660
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 16,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "custom_width",
+     "type": "INT",
+     "link": 52,
+     "widget": {
+      "name": "custom_width"
+     }
+    },
+    {
+     "name": "custom_height",
+     "type": "INT",
+     "link": 53,
+     "widget": {
+      "name": "custom_height"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "custom",
+    1.0,
+    1024,
+    1024,
+    1,
+    1200,
+    "fixed"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLatent"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      57,
+      62
+     ]
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      73
+     ]
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "links": [
+      63
+     ]
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "type": "HaDeSMossControl",
+   "pos": [
+    1900,
+    1900
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 18,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 54
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 55
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 56
+    },
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "link": 57
+    },
+    {
+     "name": "depth_map",
+     "type": "IMAGE",
+     "link": 58,
+     "shape": 7
+    },
+    {
+     "name": "color_map",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "off (depth only)",
+    8,
+    4.0,
+    1.0,
+    0.0,
+    1.0
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossControl"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      60
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      61
+     ]
+    },
+    {
+     "name": "maps",
+     "type": "IMAGE",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      74
+     ]
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "type": "HaDeSMossTurbo",
+   "pos": [
+    1900,
+    2400
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors",
+    1.0,
+    8,
+    3.0,
+    "euler",
+    "simple",
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossTurbo",
+    "models": [
+     {
+      "name": "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors",
+      "url": "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main/HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors",
+      "directory": "loras"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "links": [
+      65
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "type": "HaDeSMossKSampler",
+   "pos": [
+    2350,
+    1900
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 20,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 59
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 60
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 61
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 62
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": 63,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 64,
+     "shape": 7
+    },
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "link": 65,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    0,
+    "fixed",
+    8,
+    3.0,
+    "euler",
+    "simple",
+    1.0,
+    0.0,
+    "off",
+    "steps / denoise (core)"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossKSampler"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      66
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      75
+     ]
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "type": "HaDeSMossImageSaver",
+   "pos": [
+    2800,
+    1900
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 27,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 66
+    },
+    {
+     "name": "metadata",
+     "type": "STRING",
+     "link": 67,
+     "shape": 7
+    },
+    {
+     "name": "primary_stage_metadata",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "positive",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "MOSS/HaDeS_MOSS_photo_to_anime_manga_%seed%",
+    true,
+    true,
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossImageSaver"
+   },
+   "outputs": [
+    {
+     "name": "parameters",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "type": "HaDeSMossSuiteTelemetry",
+   "pos": [
+    2800,
+    2600
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 24,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "info_1",
+     "type": "STRING",
+     "link": 68,
+     "shape": 7
+    },
+    {
+     "name": "info_2",
+     "type": "STRING",
+     "link": 69,
+     "shape": 7
+    },
+    {
+     "name": "info_3",
+     "type": "STRING",
+     "link": 70,
+     "shape": 7
+    },
+    {
+     "name": "info_4",
+     "type": "STRING",
+     "link": 71,
+     "shape": 7
+    },
+    {
+     "name": "info_5",
+     "type": "STRING",
+     "link": 72,
+     "shape": 7
+    },
+    {
+     "name": "info_6",
+     "type": "STRING",
+     "link": 73,
+     "shape": 7
+    },
+    {
+     "name": "info_7",
+     "type": "STRING",
+     "link": 74,
+     "shape": 7
+    },
+    {
+     "name": "info_8",
+     "type": "STRING",
+     "link": 75,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "Photo to Anime - manga"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossSuiteTelemetry"
+   },
+   "outputs": [
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": [
+      76
+     ]
+    },
+    {
+     "name": "json",
+     "type": "STRING",
+     "links": [
+      67
+     ]
+    },
+    {
+     "name": "summary",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "type": "PreviewAny",
+   "pos": [
+    3250,
+    2600
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 28,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "source",
+     "type": "*",
+     "link": 76
+    }
+   ],
+   "widgets_values": [],
+   "properties": {
+    "Node name for S&R": "PreviewAny"
+   },
+   "outputs": [
+    {
+     "name": "STRING",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "type": "Note",
+   "pos": [
+    0,
+    -800
+   ],
+   "size": [
+    800,
+    520
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "widgets_values": [
+    "HaDeS MOSS Suite - Photo to Anime (advanced)\n\nA photograph to an anime drawing that keeps the people, pose, framing and clothes, in two styles at once:\nA. Illustration: a hand-drawn 2D anime film still, painterly and close to the photo.\nB. Manga: Japanese TV anime character design (big anime eyes, cel shading, clean line art).\nLoad the photo in LoadImage and queue: both run. To run one style only, select the other style's\ngroup and bypass it (Ctrl+B).\n\n1. MOSS Depth Map: the photo's depth (near is white). The pose and the framing come from it.\n2. Prompt Enhancer (detailed): Qwen describes the photo as the drawing. Read the text in the preview;\n   to fix a word, copy the text into the second Enhancer's idea, fix it and queue again.\n3. Prompt Enhancer (as written): that text + the photo as the edit reference (Moss-Image-Edit, 0.75 MP).\n   Its width / height size the latent: the drawing keeps the photo's aspect ratio.\n4. SFT + the control adapter + MOSS Control, depth only, Turbo Faithful 8 steps CFG 3.\n   Illustration: the Anime2Photo edit LoRA at 0.25, then a pass at denoise 0.3 (exact) with Turbo v0.7.\n   Manga: akhaliq's armV5 edit LoRA at 0.75 (at 1.0 the faces stay half real, at 0.5 the background\n   drifts); the manga description names each person's skin tone and eye color, so they stay.\n\nMeasured (tools/RESULTS.md), 6 photos x 2 seeds, depth r against the photo / color distance dE:\nillustration 0.991 / 10.4, manga 0.991 / 15.9. Without the photo as edit reference the drawing\nis more anime but less faithful (dE about 25) and Qwen lightens dark skin.\nBoth styles: about 20 s a photo on an RTX 5090, warm; about 13 s when only the seed changes.\n\nModels in models/loras: moss-color-depth-control (darask0/MOSS-Image-color-depth-control),\nHaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1 (DeVilDoNia/HaDeS-MOSS-Edit) and armV5-moss-edit-lora\n(akhaliq/MOSS-Image-Edit-HQ, Apache 2.0): download these three by hand; Turbo Faithful v0.1 and\nTurbo v0.7 (DeVilDoNia/HaDeS-MOSS-Turbo); depth_anything_v2_vitl_hf.safetensors (model.safetensors of\ndepth-anything/Depth-Anything-V2-Large-hf) in models/depth_anything.\n\nNeeds HaDeS MOSS Suite 1.0.3 or later (the edit LoRAs next to the control adapter)."
+   ],
+   "properties": {}
+  }
+ ],
+ "links": [
+  [
+   1,
+   2,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   1,
+   0,
+   5,
+   0,
+   "MODEL"
+  ],
+  [
+   4,
+   1,
+   1,
+   6,
+   0,
+   "CLIP"
+  ],
+  [
+   5,
+   2,
+   0,
+   6,
+   1,
+   "IMAGE"
+  ],
+  [
+   6,
+   6,
+   2,
+   7,
+   0,
+   "STRING"
+  ],
+  [
+   7,
+   1,
+   1,
+   8,
+   0,
+   "CLIP"
+  ],
+  [
+   8,
+   6,
+   2,
+   8,
+   1,
+   "STRING"
+  ],
+  [
+   9,
+   2,
+   0,
+   8,
+   2,
+   "IMAGE"
+  ],
+  [
+   10,
+   1,
+   2,
+   8,
+   3,
+   "VAE"
+  ],
+  [
+   11,
+   8,
+   4,
+   9,
+   0,
+   "INT"
+  ],
+  [
+   12,
+   8,
+   5,
+   9,
+   1,
+   "INT"
+  ],
+  [
+   13,
+   8,
+   0,
+   10,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   14,
+   8,
+   1,
+   10,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   15,
+   1,
+   2,
+   10,
+   2,
+   "VAE"
+  ],
+  [
+   16,
+   9,
+   0,
+   10,
+   3,
+   "LATENT"
+  ],
+  [
+   17,
+   3,
+   0,
+   10,
+   4,
+   "IMAGE"
+  ],
+  [
+   18,
+   5,
+   0,
+   12,
+   0,
+   "MODEL"
+  ],
+  [
+   19,
+   10,
+   0,
+   12,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   20,
+   10,
+   1,
+   12,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   21,
+   9,
+   0,
+   12,
+   3,
+   "LATENT"
+  ],
+  [
+   22,
+   9,
+   4,
+   12,
+   4,
+   "INT"
+  ],
+  [
+   23,
+   1,
+   2,
+   12,
+   5,
+   "VAE"
+  ],
+  [
+   24,
+   11,
+   0,
+   12,
+   6,
+   "MOSS_TURBO"
+  ],
+  [
+   25,
+   12,
+   1,
+   13,
+   0,
+   "IMAGE"
+  ],
+  [
+   26,
+   5,
+   0,
+   15,
+   0,
+   "MODEL"
+  ],
+  [
+   27,
+   10,
+   0,
+   15,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   28,
+   10,
+   1,
+   15,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   29,
+   12,
+   0,
+   15,
+   3,
+   "LATENT"
+  ],
+  [
+   30,
+   9,
+   4,
+   15,
+   4,
+   "INT"
+  ],
+  [
+   31,
+   1,
+   2,
+   15,
+   5,
+   "VAE"
+  ],
+  [
+   32,
+   14,
+   0,
+   15,
+   6,
+   "MOSS_TURBO"
+  ],
+  [
+   33,
+   15,
+   1,
+   16,
+   0,
+   "IMAGE"
+  ],
+  [
+   34,
+   17,
+   1,
+   16,
+   1,
+   "STRING"
+  ],
+  [
+   35,
+   1,
+   3,
+   17,
+   0,
+   "STRING"
+  ],
+  [
+   36,
+   5,
+   1,
+   17,
+   1,
+   "STRING"
+  ],
+  [
+   37,
+   3,
+   1,
+   17,
+   2,
+   "STRING"
+  ],
+  [
+   38,
+   6,
+   6,
+   17,
+   3,
+   "STRING"
+  ],
+  [
+   39,
+   8,
+   6,
+   17,
+   4,
+   "STRING"
+  ],
+  [
+   40,
+   9,
+   3,
+   17,
+   5,
+   "STRING"
+  ],
+  [
+   41,
+   10,
+   3,
+   17,
+   6,
+   "STRING"
+  ],
+  [
+   42,
+   12,
+   2,
+   17,
+   7,
+   "STRING"
+  ],
+  [
+   43,
+   17,
+   0,
+   18,
+   0,
+   "STRING"
+  ],
+  [
+   44,
+   1,
+   0,
+   19,
+   0,
+   "MODEL"
+  ],
+  [
+   45,
+   1,
+   1,
+   20,
+   0,
+   "CLIP"
+  ],
+  [
+   46,
+   2,
+   0,
+   20,
+   1,
+   "IMAGE"
+  ],
+  [
+   47,
+   20,
+   2,
+   21,
+   0,
+   "STRING"
+  ],
+  [
+   48,
+   1,
+   1,
+   22,
+   0,
+   "CLIP"
+  ],
+  [
+   49,
+   20,
+   2,
+   22,
+   1,
+   "STRING"
+  ],
+  [
+   50,
+   2,
+   0,
+   22,
+   2,
+   "IMAGE"
+  ],
+  [
+   51,
+   1,
+   2,
+   22,
+   3,
+   "VAE"
+  ],
+  [
+   52,
+   22,
+   4,
+   23,
+   0,
+   "INT"
+  ],
+  [
+   53,
+   22,
+   5,
+   23,
+   1,
+   "INT"
+  ],
+  [
+   54,
+   22,
+   0,
+   24,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   55,
+   22,
+   1,
+   24,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   56,
+   1,
+   2,
+   24,
+   2,
+   "VAE"
+  ],
+  [
+   57,
+   23,
+   0,
+   24,
+   3,
+   "LATENT"
+  ],
+  [
+   58,
+   3,
+   0,
+   24,
+   4,
+   "IMAGE"
+  ],
+  [
+   59,
+   19,
+   0,
+   26,
+   0,
+   "MODEL"
+  ],
+  [
+   60,
+   24,
+   0,
+   26,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   61,
+   24,
+   1,
+   26,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   62,
+   23,
+   0,
+   26,
+   3,
+   "LATENT"
+  ],
+  [
+   63,
+   23,
+   4,
+   26,
+   4,
+   "INT"
+  ],
+  [
+   64,
+   1,
+   2,
+   26,
+   5,
+   "VAE"
+  ],
+  [
+   65,
+   25,
+   0,
+   26,
+   6,
+   "MOSS_TURBO"
+  ],
+  [
+   66,
+   26,
+   1,
+   27,
+   0,
+   "IMAGE"
+  ],
+  [
+   67,
+   28,
+   1,
+   27,
+   1,
+   "STRING"
+  ],
+  [
+   68,
+   1,
+   3,
+   28,
+   0,
+   "STRING"
+  ],
+  [
+   69,
+   19,
+   1,
+   28,
+   1,
+   "STRING"
+  ],
+  [
+   70,
+   3,
+   1,
+   28,
+   2,
+   "STRING"
+  ],
+  [
+   71,
+   20,
+   6,
+   28,
+   3,
+   "STRING"
+  ],
+  [
+   72,
+   22,
+   6,
+   28,
+   4,
+   "STRING"
+  ],
+  [
+   73,
+   23,
+   3,
+   28,
+   5,
+   "STRING"
+  ],
+  [
+   74,
+   24,
+   3,
+   28,
+   6,
+   "STRING"
+  ],
+  [
+   75,
+   26,
+   2,
+   28,
+   7,
+   "STRING"
+  ],
+  [
+   76,
+   28,
+   0,
+   29,
+   0,
+   "STRING"
+  ]
+ ],
+ "groups": [
+  {
+   "id": 1,
+   "title": "1. The photo and its depth",
+   "bounding": [
+    -30,
+    -80,
+    440,
+    1730
+   ],
+   "color": "#335533",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 2,
+   "title": "A. Illustration (the Anime2Photo edit LoRA at 0.25 + a pass at 0.3)",
+   "bounding": [
+    420,
+    -80,
+    3690,
+    1360
+   ],
+   "color": "#334466",
+   "font_size": 24,
+   "flags": {}
+  },
+  {
+   "id": 3,
+   "title": "B. Manga (armV5 at 0.75)",
+   "bounding": [
+    420,
+    1820,
+    3240,
+    1360
+   ],
+   "color": "#553355",
+   "font_size": 24,
+   "flags": {}
+  }
+ ],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}

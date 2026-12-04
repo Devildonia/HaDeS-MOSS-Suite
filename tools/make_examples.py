@@ -1125,10 +1125,151 @@ EXAMPLES["HaDeS MOSS Suite - Anime to Photo"] = {
                 ("4. Second pass at 0.3", ["turbo2", "ks2", "save", "tel", "report"], "#335555")],
 }
 
+# Photo to Anime: a photograph to an anime drawing, two styles from one photo (Advanced workflow #8); the graphs measured in
+# tools/RESULTS.md, "Photo to Anime workflow". The illustration branch is the user's recipe as built (U); the manga branch swaps the edit
+# LoRA for akhaliq's armV5 general edit LoRA at 0.75 (Apache 2.0) and asks for Japanese TV anime character design (RV75)
+P2A_ARMV5 = "armV5-moss-edit-lora.safetensors"
+MODEL_FILES[P2A_ARMV5] = ("loras", f"https://huggingface.co/akhaliq/MOSS-Image-Edit-HQ/resolve/main/{P2A_ARMV5}")
+P2A_NEG = 'photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark'
+P2A_ILLUSTRATION = ('Write one English image prompt describing the finished scene as a hand-drawn 2D Japanese anime film still. Begin '
+          'with "A hand-drawn 2D anime film still of". Identify the scene and main subjects in the opening sentence, then '
+          'describe their arrangement and the visible details.\n'
+          '\n'
+          'Keep the exact composition of the reference: camera angle, perspective, crop, number of subjects, left and right '
+          "positions, poses, hand gestures, gaze and expressions. Preserve each person's apparent age, skin tone, facial "
+          'structure, hairstyle and visible eye color. Keep the clothing, accessories, props and background arrangement. '
+          'Preserve the visible palette and the direction and color of the light. Quote clearly legible text verbatim. Omit '
+          'details that cannot be seen.\n'
+          '\n'
+          'Translate the image into expressive, human-drawn linework, clean cel shading with distinct shadow shapes, simplified '
+          'highlights and hand-painted anime backgrounds. Keep natural proportions. Draw faces, hair, cloth, skin and scenery '
+          'in the same 2D style. Describe the finished illustration in one cohesive paragraph, without explaining the conversion. '
+          'End with "Clean ink contours, flat cel colors and hand-painted 2D anime scenery."')
+P2A_MANGA = ('Write one English image prompt describing the finished scene as a screenshot from a modern Japanese TV anime. '
+          'Begin with "A Japanese anime screenshot of". Identify the scene and main subjects in the opening sentence, then '
+          'describe their arrangement and the visible details.\n'
+          '\n'
+          'Keep the exact composition of the reference: camera angle, perspective, crop, number of subjects, left and right '
+          "positions, poses, hand gestures, gaze and expressions. Keep each person's apparent age, skin tone, hairstyle, "
+          'hair color and eye color. Keep the clothing, accessories, props and background arrangement. Preserve the visible '
+          'palette and the direction and color of the light. Quote clearly legible text verbatim. Omit details that cannot '
+          'be seen.\n'
+          '\n'
+          "Draw every person with anime character design: large expressive anime eyes with bright catchlights in the person's "
+          'own eye color, a small simple nose, a small mouth, a smooth face with minimal shading, and hair drawn as solid '
+          'clumps with sharp highlight bands. Use thin, even line art, two-tone cel shading with hard shadow edges and flat '
+          'colors. Paint the background as a detailed anime background painting. Draw faces, hair, cloth, skin and scenery '
+          'in the same anime style, with nothing photographic left. Describe the finished frame in one cohesive paragraph, '
+          'without explaining the conversion. End with "Japanese anime style, anime screencap, cel shading, clean line art."\n'
+          '\n'
+          'For every person, including anyone seen from behind or in profile, state the skin tone exactly as it appears (for '
+          'example fair, light, olive, tan, medium brown, dark brown, deep brown) and name a clearly visible ethnicity plainly '
+          '(for example a Black woman, a South Asian woman, an East Asian man); do not darken or lighten anyone. Name each '
+          'hair color and texture with plain words (for example short black coily hair) and each eye color as it appears.')
+
+
+def p2a_branch(s, instruction, loras):
+    """One style: its Multi-LoRA, description, edit-reference encode, latent, depth control and sampler (names end in `s`)."""
+    return {
+        "loras" + s: ("HaDeSMossMultiLora", {"model": ("load", 0), "enabled": True, "loras": json.dumps(loras)}),
+        "desc" + s: ("HaDeSMossPromptEnhancer", {"clip": ("load", 1), "image": ("img", 0), "idea": instruction, "mode": "detailed",
+                                                 "width": 768, "height": 1024, "temperature": 0.35, "seed": 1013, "max_tokens": 1024,
+                                                 "negative": P2A_NEG, "edit_format": "off", "edit_megapixels": 0.75}),
+        "text" + s: ("PreviewAny", {"source": ("desc" + s, 2)}),
+        "enh" + s: ("HaDeSMossPromptEnhancer", {"clip": ("load", 1), "image": ("img", 0), "vae": ("load", 2), "idea": ("desc" + s, 2),
+                                                "mode": "as written", "width": 768, "height": 1024, "temperature": 0.7, "seed": 1013,
+                                                "max_tokens": 1024, "negative": P2A_NEG, "edit_format": "Moss-Image-Edit",
+                                                "edit_megapixels": 0.75}),
+        "latent" + s: ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": ("enh" + s, 4),
+                                           "custom_height": ("enh" + s, 5), "batch_size": 1, "seed": 1200}),
+        "ctrl" + s: ("HaDeSMossControl", {"positive": ("enh" + s, 0), "negative": ("enh" + s, 1), "vae": ("load", 2),
+                                          "latent": ("latent" + s, 0), "depth_map": ("depth", 0), "color_mode": "off (depth only)",
+                                          "colors": 8, "blur": 4.0, "strength": 1.0, "start_percent": 0.0, "end_percent": 1.0}),
+        "turbo" + s: ("HaDeSMossTurbo", {"lora_name": FAITHFUL, "strength": 1.0, "steps": 8, "cfg": 3.0, "sampler_name": "euler",
+                                         "scheduler": "simple", "enabled": True}),
+        "ks" + s: ("HaDeSMossKSampler", {"model": ("loras" + s, 0), "positive": ("ctrl" + s, 0), "negative": ("ctrl" + s, 1),
+                                         "latent_image": ("latent" + s, 0), "vae": ("load", 2), "turbo": ("turbo" + s, 0),
+                                         "seed": ("latent" + s, 4), "steps": 8, "cfg": 3.0, "sampler_name": "euler", "scheduler": "simple",
+                                         "denoise": 1.0, "flow_shift": 0.0, "slg": "off", "denoise_mode": "steps / denoise (core)"}),
+    }
+
+
+EXAMPLES["HaDeS MOSS Suite - Photo to Anime"] = {
+    **loader(SFT),
+    "img": ("LoadImage", {"image": "photo.png"}),
+    "depth": ("HaDeSMossDepthMap", {"image": ("img", 0), "ckpt_name": DEPTH, "resolution": 1024}),
+    "map": ("PreviewImage", {"images": ("depth", 0)}),
+    # A. illustration: the edit LoRA at 0.25, then a short pass at denoise 0.3 (exact), 2 steps with Turbo v0.7
+    **p2a_branch("_i", P2A_ILLUSTRATION, [{"name": CONTROL_ADAPTER, "on": True, "strength": 1.0},
+                                          {"name": A2P_EDIT, "on": True, "strength": 0.25}]),
+    "stage1_i": ("PreviewImage", {"images": ("ks_i", 1)}),
+    "turbo2_i": ("HaDeSMossTurbo", {"lora_name": TURBO_8STEPS, "strength": 1.0, "steps": 2, "cfg": 1.0, "sampler_name": "euler",
+                                    "scheduler": "simple", "enabled": True}),
+    "ks2_i": ("HaDeSMossKSampler", {"model": ("loras_i", 0), "positive": ("ctrl_i", 0), "negative": ("ctrl_i", 1),
+                                    "latent_image": ("ks_i", 0), "vae": ("load", 2), "turbo": ("turbo2_i", 0), "seed": ("latent_i", 4),
+                                    "steps": 2, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 0.3,
+                                    "flow_shift": 0.0, "slg": "off", "denoise_mode": "exact"}),
+    "save_i": ("HaDeSMossImageSaver", {"images": ("ks2_i", 1), "metadata": ("tel_i", 1),
+                                       "filename_prefix": "MOSS/HaDeS_MOSS_photo_to_anime_illustration_%seed%", "hashes": True,
+                                       "embed_workflow": True}),
+    "tel_i": ("HaDeSMossSuiteTelemetry", {"report_title": "Photo to Anime - illustration", "info_1": ("load", 3), "info_2": ("loras_i", 1),
+                                          "info_3": ("depth", 1), "info_4": ("desc_i", 6), "info_5": ("enh_i", 6),
+                                          "info_6": ("latent_i", 3), "info_7": ("ctrl_i", 3), "info_8": ("ks_i", 2)}),
+    "report_i": ("PreviewAny", {"source": ("tel_i", 0)}),
+    # B. manga: armV5 at 0.75 instead of the edit LoRA, Japanese TV anime character design, no second pass
+    **p2a_branch("_m", P2A_MANGA, [{"name": CONTROL_ADAPTER, "on": True, "strength": 1.0},
+                                   {"name": P2A_ARMV5, "on": True, "strength": 0.75}]),
+    "save_m": ("HaDeSMossImageSaver", {"images": ("ks_m", 1), "metadata": ("tel_m", 1),
+                                       "filename_prefix": "MOSS/HaDeS_MOSS_photo_to_anime_manga_%seed%", "hashes": True,
+                                       "embed_workflow": True}),
+    "tel_m": ("HaDeSMossSuiteTelemetry", {"report_title": "Photo to Anime - manga", "info_1": ("load", 3), "info_2": ("loras_m", 1),
+                                          "info_3": ("depth", 1), "info_4": ("desc_m", 6), "info_5": ("enh_m", 6),
+                                          "info_6": ("latent_m", 3), "info_7": ("ctrl_m", 3), "info_8": ("ks_m", 2)}),
+    "report_m": ("PreviewAny", {"source": ("tel_m", 0)}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Photo to Anime (advanced)\n\n"
+                              "A photograph to an anime drawing that keeps the people, pose, framing and clothes, in two styles at once:\n"
+                              "A. Illustration: a hand-drawn 2D anime film still, painterly and close to the photo.\n"
+                              "B. Manga: Japanese TV anime character design (big anime eyes, cel shading, clean line art).\n"
+                              "Load the photo in LoadImage and queue: both run. To run one style only, select the other style's\n"
+                              "group and bypass it (Ctrl+B).\n\n"
+                              "1. MOSS Depth Map: the photo's depth (near is white). The pose and the framing come from it.\n"
+                              "2. Prompt Enhancer (detailed): Qwen describes the photo as the drawing. Read the text in the preview;\n"
+                              "   to fix a word, copy the text into the second Enhancer's idea, fix it and queue again.\n"
+                              "3. Prompt Enhancer (as written): that text + the photo as the edit reference (Moss-Image-Edit, 0.75 MP).\n"
+                              "   Its width / height size the latent: the drawing keeps the photo's aspect ratio.\n"
+                              "4. SFT + the control adapter + MOSS Control, depth only, Turbo Faithful 8 steps CFG 3.\n"
+                              "   Illustration: the Anime2Photo edit LoRA at 0.25, then a pass at denoise 0.3 (exact) with Turbo v0.7.\n"
+                              "   Manga: akhaliq's armV5 edit LoRA at 0.75 (at 1.0 the faces stay half real, at 0.5 the background\n"
+                              "   drifts); the manga description names each person's skin tone and eye color, so they stay.\n\n"
+                              "Measured (tools/RESULTS.md), 6 photos x 2 seeds, depth r against the photo / color distance dE:\n"
+                              "illustration 0.991 / 10.4, manga 0.991 / 15.9. Without the photo as edit reference the drawing\n"
+                              "is more anime but less faithful (dE about 25) and Qwen lightens dark skin.\n"
+                              "Both styles: about 20 s a photo on an RTX 5090, warm; about 13 s when only the seed changes.\n\n"
+                              "Models in models/loras: moss-color-depth-control (darask0/MOSS-Image-color-depth-control),\n"
+                              "HaDeS-MOSS-Edit-Anime2Photo-SFT-v0.1 (DeVilDoNia/HaDeS-MOSS-Edit) and armV5-moss-edit-lora\n"
+                              "(akhaliq/MOSS-Image-Edit-HQ, Apache 2.0): download these three by hand; Turbo Faithful v0.1 and\n"
+                              "Turbo v0.7 (DeVilDoNia/HaDeS-MOSS-Turbo); depth_anything_v2_vitl_hf.safetensors (model.safetensors of\n"
+                              "depth-anything/Depth-Anything-V2-Large-hf) in models/depth_anything.\n\n"
+                              "Needs HaDeS MOSS Suite 1.0.3 or later (the edit LoRAs next to the control adapter)."}),
+    "_layout": {"note": (0, -800), "load": (0, 0), "img": (0, 380), "depth": (0, 1100), "map": (0, 1400),
+                "loras_i": (450, 0), "desc_i": (900, 0), "text_i": (900, 760), "enh_i": (1400, 0), "latent_i": (1400, 760),
+                "ctrl_i": (1900, 0), "turbo_i": (1900, 500), "ks_i": (2350, 0), "stage1_i": (2350, 820), "turbo2_i": (2800, 580),
+                "ks2_i": (2800, 0), "save_i": (3250, 0), "tel_i": (3250, 700), "report_i": (3700, 700),
+                "loras_m": (450, 1900), "desc_m": (900, 1900), "text_m": (900, 2660), "enh_m": (1400, 1900), "latent_m": (1400, 2660),
+                "ctrl_m": (1900, 1900), "turbo_m": (1900, 2400), "ks_m": (2350, 1900), "save_m": (2800, 1900), "tel_m": (2800, 2600),
+                "report_m": (3250, 2600)},
+    "_groups": [("1. The photo and its depth", ["load", "img", "depth", "map"], "#335533"),
+                ("A. Illustration (the Anime2Photo edit LoRA at 0.25 + a pass at 0.3)",
+                 ["loras_i", "desc_i", "text_i", "enh_i", "latent_i", "ctrl_i", "turbo_i", "ks_i", "stage1_i", "turbo2_i", "ks2_i",
+                  "save_i", "tel_i", "report_i"], "#334466"),
+                ("B. Manga (armV5 at 0.75)", ["loras_m", "desc_m", "text_m", "enh_m", "latent_m", "ctrl_m", "turbo_m", "ks_m", "save_m",
+                                              "tel_m", "report_m"], "#553355")],
+}
+
 DEV_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Dev Tools", "HaDeS MOSS Suite - Stage Metadata (Dev)"}
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
-                           "HaDeS MOSS Suite - Anime to Photo"}
+                           "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime"}
 
 
 def fetch(server, path, data=None):

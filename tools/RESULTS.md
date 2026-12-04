@@ -3685,3 +3685,40 @@ LoRA re-applied on every run (the variants alternate), so a draft that keeps its
   - times: first run cold 35.3 s (model loading included), then 12.0-12.2 s per drawing (depth, description, photo, second pass).
   - the final take (2026-12-03, after a warm-up run off camera): the cook and the knight rendered on camera came out
     pixel-identical to the measured images (MAE 0.00 both).
+
+## Photo to Anime workflow (2026-12-03 / 04)
+
+- Setup: 6 own photo references (MOSS Base + Turbo Base v2.0, 8 steps, CFG 1, 768 x 1024, seed 1200: a window portrait, two friends in a
+  cafe, a full-body street shot, an old fisherman, a woman under neon at night, a chef in a kitchen), seeds 1200 / 1201, clean ComfyUI
+  on 8189, SFT bf16 + int8 text encoder + the control color / depth adapter. Per image: depth r (MOSS Depth Map of the result against
+  the photo's) and colour distance dE (CIELAB at 32 px, result against the photo). Both measure faithfulness to the photo, not how
+  anime it looks: that was judged by eye on contact sheets. Scripts and sheets: I:/HaDeS_MOSS/photo2anime (test_variants.py,
+  results_b1..b10, sheet*.jpg).
+- The user's workflow (U): description by the Prompt Enhancer (detailed, temperature 0.35, the user's 'hand-drawn 2D anime film still'
+  instruction), then as written with the photo as edit reference (Moss-Image-Edit, 0.75 MP), the Anime2Photo edit LoRA at 0.25, MOSS
+  Control depth only, Turbo Faithful 8 steps CFG 3, a second pass at denoise 0.3 (exact) with Turbo v0.7: depth r 0.991 (min 0.970),
+  dE 10.4. By eye a painterly, semi-realistic illustration close to the photo. Batch 1 variants (depth r / dE): first pass only 0.990 /
+  12.1; edit LoRA off 0.992 / 10.0, at -0.5 0.994 / 13.7 (more photo); edit format ai-toolkit (kv_cache off) 0.997 / 7.0 (almost the
+  photo); control ending at 0.5 0.989 / 10.5; a Japanese TV anime instruction 0.991 / 11.1 (looks the same as U).
+- Without the photo as edit reference (batches 1-3, first pass only): the only real anime look, but less faithful, depth r 0.973-0.986,
+  dE 23.7-26.1, and Qwen's description lightened dark skin. A paragraph naming each person's skin tone and a clearly visible ethnicity,
+  including anyone seen from behind, and asking for anime eyes 'in the person's own eye color' (Qwen had turned green eyes blue with
+  'colored irises') fixed both on all photos but one (a Latino chef described as 'dark brown skin').
+- Anime LoRAs on top, without the edit reference (depth r / dE): HaDeS Forge mega LoRA s5250 at 0.5 / 1.0 0.979-0.986 / 24.4-25.2; the
+  realistic / anime slider (ms_Realistic_Anime_silder_xiaowuhen) at -1 / +1 about 0.986 / 25.4; axiomofmind's anime LoRA at 0.7 / 1.0
+  0.985 / 25.6-25.7; a Hassaku minus Base extract (rank 32) 0.985 / 24.9. By eye none changed the look much. bag3labo's ungpt as a
+  second pass (the author's recipe: 50 steps CFG 3, SLG layer 22) 0.953 (min 0.801) / 26.4 and +49 s: it changed beards, hair colour
+  and poses; on the photo itself 0.951 / 13.8. No gain.
+- A general edit LoRA instead of the Anime2Photo one, with the photo as edit reference and the Japanese anime instruction (first pass
+  only): chinoll's Moss-Image-Edit at 1.0 0.990 / 19.0, a real anime look that keeps the scene; akhaliq's armV5 (MOSS-Image-Edit-HQ,
+  Apache 2.0, SHA256 5f17fd0a...5273 checked) at 1.0 0.991 / 12.5 (very faithful, faces half real), at 0.75 0.991 (min 0.977) / 15.9
+  (anime faces like chinoll's, more faithful to the photo), at 0.5 0.988 / 19.3 (backgrounds drift). Adding axiomofmind or the Hassaku
+  extract to chinoll or armV5: no change by eye. ComfyUI loads both files as published (pixel MAE 0.0 against a key-converted copy,
+  no 'lora key not loaded'). armV5's training chain started from chinoll's adapter (akhaliq's card), whose weights state no licence:
+  the example links to armV5 and redistributes nothing.
+- The example 'HaDeS MOSS Suite - Photo to Anime' (examples/advanced/) runs both: A. illustration = U as the user built it; B. manga =
+  armV5 at 0.75 + the Japanese anime instruction with the skin / eye paragraph, no second pass. Built from tools/make_examples.py and
+  run on a clean 8189 (warm-up off the record): 23 of 24 images pixel-identical to the measured ones (MAE 0.0). The one off (U, the cafe
+  photo, seed 1200, MAE 7.9 / 255) was batch 1's first run after the server started; the example gives the same image in a first run
+  and after a warm-up, so the measured image is the odd one (the known first-run difference, see Anime to Photo). Times on an RTX
+  5090, warm, both styles: 19.3-20.0 s a photo (both descriptions written), 12.7-13.3 s when only the seed changes.

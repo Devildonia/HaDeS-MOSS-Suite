@@ -8710,6 +8710,507 @@ async def anime_to_photo(d: Director):
 anime_to_photo.prepare = a7_prepare
 
 
+# ---- advanced workflow #8: Photo to Anime (a lesson) ----
+A8_P2A = Path(r"I:/HaDeS_MOSS/photo2anime")
+A8_SEED = 1200  # measured: the example after a warm-up equals batch 1 (U) and batch 10 (RV75) at seed 1200 (RESULTS, Photo to Anime)
+A8_ARMV5 = "MOSS\\armV5-moss-edit-lora.safetensors"  # akhaliq/MOSS-Image-Edit-HQ (Apache 2.0), the published file
+A8_POS = {"load": (0, 0), "img": (0, 380), "depth": (0, 1100), "map": (0, 1400), "loras": (450, 0), "desc": (900, 0), "text": (900, 760),
+          "enh": (1400, 0), "latent": (1400, 760), "ctrl": (1900, 0), "turbo": (1900, 500), "ks": (2350, 0), "stage1": (2350, 820),
+          "turbo2": (2800, 580), "ks2": (2800, 0), "save": (3250, 0), "tel": (3250, 700), "report": (3700, 700)}
+A8_DY = 1900  # the manga branch is pasted this far below
+A8_BOX = [-60, -120, 4150, 1500]
+A8_ALL = [-60, -120, 4150, 1500 + A8_DY]
+
+A8_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number eight: photo to anime.",
+     'Hola, soy HaDeS, y bienvenido al workflow avanzado número ocho: de foto a anime.'),
+    ("Today you'll learn how to turn a photograph into an anime drawing that keeps the same people, the same pose and the same framing. In two styles at once: an illustration and a manga version.",
+     'Hoy vas a aprender a convertir una fotografía en un dibujo anime que mantiene las mismas personas, la misma pose y el mismo encuadre. En dos estilos a la vez: una ilustración y una versión manga.'),
+    ('As always, we build it together from an empty canvas, everything is free, and all the links are in the description.',
+     'Como siempre, lo montamos juntos desde el lienzo vacío, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ("Here's the idea. It's the anime to photo workflow, turned around. The depth map keeps the pose. Qwen describes the photo as a drawing. The photo goes in as the edit reference. And an edit LoRA decides the style.",
+     'Esta es la idea. Es el workflow de anime a foto, dado la vuelta. El mapa de profundidad mantiene la pose. Qwen describe la foto como un dibujo. La foto entra como referencia de edición. Y un LoRA de edición decide el estilo.',
+     "Here's the idea. It's the anime to photo workflow, turned around. The depth map keeps the pose. Qwen describes the photo as a drawing. The photo goes in as the edit reference. And an edit Lora decides the style."),
+    ("Let's build it. The MOSS Loader, with MOSS-Image SFT.",
+     'Vamos a montarlo. El MOSS Loader, con MOSS-Image SFT.',
+     "Let's build it. The Moss Loader, with Moss Image S F T."),
+    ('A Load Image with our photo: a woman by a window.',
+     'Un Load Image con nuestra foto: una mujer junto a una ventana.'),
+    ('MOSS Depth Map, and a preview. Near is white, far is black. This map is what keeps the pose and the framing.',
+     'MOSS Depth Map, y una vista previa. Lo cerca es blanco, lo lejos es negro. Este mapa es lo que mantiene la pose y el encuadre.',
+     'Moss Depth Map, and a preview. Near is white, far is black. This map is what keeps the pose and the framing.'),
+    ('First style: the illustration. A MOSS Multi-LoRA with the control adapter at one, and our Anime2Photo edit LoRA, at only zero point two five.',
+     'Primer estilo: la ilustración. Un MOSS Multi-LoRA con el adaptador de control a uno, y nuestro LoRA de edición Anime2Photo, a solo cero coma dos cinco.',
+     'First style: the illustration. A Moss Multi Lora with the control adapter at one, and our Anime to Photo edit Lora, at only zero point two five.'),
+    ('Yes, the anime to photo LoRA, used backwards and gently. At low strength it keeps the drawing close to the photo.',
+     'Sí, el LoRA de anime a foto, usado al revés y con suavidad. A poca fuerza mantiene el dibujo cerca de la foto.',
+     'Yes, the anime to photo Lora, used backwards and gently. At low strength it keeps the drawing close to the photo.'),
+    ('The description: a MOSS Prompt Enhancer in detailed mode, with the photo connected. The instruction asks for a hand-drawn 2D anime film still that keeps the people, the pose, the clothes and the light.',
+     'La descripción: un MOSS Prompt Enhancer en modo detailed, con la foto conectada. La instrucción pide un fotograma de película anime 2D dibujado a mano que mantenga las personas, la pose, la ropa y la luz.',
+     'The description: a Moss Prompt Enhancer in detailed mode, with the photo connected. The instruction asks for a hand-drawn two D anime film still that keeps the people, the pose, the clothes and the light.'),
+    ('A Preview Any on its text, so we can read it.',
+     'Un Preview Any en su texto, para leerlo.'),
+    ('A second Prompt Enhancer, "as written": the text goes in as it is, and the photo goes in again as the edit reference, Moss-Image-Edit, zero point seven five megapixels.',
+     'Un segundo Prompt Enhancer, "as written": el texto entra tal cual, y la foto entra otra vez como referencia de edición, Moss-Image-Edit, cero coma siete cinco megapíxeles.',
+     'A second Prompt Enhancer, as written: the text goes in as it is, and the photo goes in again as the edit reference, Moss Image Edit, zero point seven five megapixels.'),
+    ("Its width and height go into the MOSS Latent, so the drawing keeps the photo's shape.",
+     'Su ancho y su alto van al MOSS Latent, para que el dibujo mantenga la forma de la foto.',
+     "Its width and height go into the Moss Latent, so the drawing keeps the photo's shape."),
+    ('MOSS Control with the depth map, depth only.',
+     'MOSS Control con el mapa de profundidad, solo profundidad.',
+     'Moss Control with the depth map, depth only.'),
+    ('A MOSS Turbo LoRA with Turbo Faithful, eight steps, CFG three, into the MOSS KSampler.',
+     'Un MOSS Turbo LoRA con la Turbo Faithful, ocho pasos, CFG tres, al MOSS KSampler.',
+     'A Moss Turbo Lora with Turbo Faithful, eight steps, C F G three, into the Moss K Sampler.'),
+    ('And a short second pass: denoise zero point three, exact mode, two steps with Turbo zero point seven. Then Telemetry and the Image Saver.',
+     'Y una segunda pasada corta: denoise cero coma tres, modo exact, dos pasos con la Turbo cero punto siete. Luego Telemetry y el Image Saver.'),
+    ('Now the second style: manga. I select the whole illustration branch, copy it, and paste it below. Only three things change.',
+     'Ahora el segundo estilo: manga. Selecciono toda la rama de la ilustración, la copio y la pego debajo. Solo cambian tres cosas.'),
+    ("One: the edit LoRA. Instead of ours, armV5 by akhaliq, a general edit LoRA, at zero point seven five. It's built on chinoll's Moss Image Edit. Thank you both!",
+     'Uno: el LoRA de edición. En vez del nuestro, armV5 de akhaliq, un LoRA de edición general, a cero coma siete cinco. Está construido sobre el Moss Image Edit de chinoll. ¡Gracias a los dos!',
+     "One: the edit Lora. Instead of ours, arm V five by ah-ka-leek, a general edit Lora, at zero point seven five. It's built on chee-noll's Moss Image Edit. Thank you both!"),
+    ('Why zero point seven five? At one, the faces stay half real. At zero point five, the background starts to drift.',
+     '¿Por qué cero coma siete cinco? A uno, las caras se quedan medio reales. A cero coma cinco, el fondo empieza a cambiar.'),
+    ('Two: the instruction. Now it asks for a Japanese TV anime screenshot: big anime eyes, cel shading, clean line art.',
+     'Dos: la instrucción. Ahora pide una captura de anime japonés de televisión: ojos anime grandes, sombreado cel, línea limpia.',
+     'Two: the instruction. Now it asks for a Japanese T V anime screenshot: big anime eyes, cel shading, clean line art.'),
+    ("And one paragraph at the end: name each person's skin tone, eye colour and ethnicity as they appear. Without it, Qwen lightened dark skin and turned green eyes blue.",
+     'Y un párrafo al final: di el tono de piel, el color de ojos y el origen de cada persona tal como se ven. Sin él, Qwen aclaraba la piel oscura y volvía azules los ojos verdes.'),
+    ('Three: no second pass. The manga look is cleaner without it.',
+     'Tres: sin segunda pasada. El aspecto manga queda más limpio sin ella.'),
+    ("Let's run it. Both styles from the same photo.",
+     'Lo lanzamos. Los dos estilos de la misma foto.'),
+    ('Here they are. The illustration: soft, painterly, very close to the photo. The manga: anime eyes, clean lines. Same woman, same green eyes, same window.',
+     'Aquí están. La ilustración: suave, pictórica, muy cerca de la foto. El manga: ojos anime, líneas limpias. La misma mujer, los mismos ojos verdes, la misma ventana.'),
+    ("Let's read what Qwen wrote. Always read it: if something is wrong here, it will be wrong in the drawing. Copy, fix the word, run again.",
+     'Vamos a leer lo que escribió Qwen. Léelo siempre: si aquí algo está mal, estará mal en el dibujo. Copia, corrige la palabra y lánzalo otra vez.'),
+    ('A second photo: a woman under neon lights at night. Same workflow, I only change the image.',
+     'Una segunda foto: una mujer bajo luces de neón por la noche. El mismo workflow, solo cambio la imagen.'),
+    ('The red scarf, the bag, the wet street, the neon signs. And her skin tone stays.',
+     'La bufanda roja, el bolso, la calle mojada, los neones. Y su tono de piel se mantiene.'),
+    ("I measured both styles on six photos and two seeds: the drawing's depth matches the photo's with a correlation of zero point nine nine.",
+     'Medí los dos estilos con seis fotos y dos semillas: la profundidad del dibujo coincide con la de la foto con una correlación de cero coma nueve nueve.'),
+    ("I also tried a lot that didn't help: anime LoRAs on top, a realistic to anime slider, an ungpt second pass. None changed the look much, and some changed the people.",
+     'También probé mucho que no sirvió: LoRAs de anime encima, un slider de realista a anime, una segunda pasada con ungpt. Ninguno cambió mucho el aspecto, y alguno cambió a las personas.',
+     "I also tried a lot that didn't help: anime Loras on top, a realistic to anime slider, an un G P T second pass. None changed the look much, and some changed the people."),
+    ("And without the photo as the edit reference? It looks more anime, but it's less faithful, and the skin got lighter. Here it is, side by side.",
+     '¿Y sin la foto como referencia de edición? Parece más anime, pero es menos fiel, y la piel salía más clara. Aquí está, uno al lado del otro.'),
+    ('Now the limits, honestly. Qwen can still get a skin tone wrong: once it called a tanned chef dark brown. Read the description.',
+     'Ahora los límites, siendo honestos. Qwen todavía puede equivocarse con un tono de piel: una vez llamó marrón oscuro a un cocinero moreno. Lee la descripción.'),
+    ('And the illustration stays close to the photo on purpose. If you want more anime, use the manga branch.',
+     'Y la ilustración se queda cerca de la foto a propósito. Si quieres más anime, usa la rama manga.'),
+    ("Let's recap. One: depth only, to keep the pose.",
+     'Repasemos. Uno: solo profundidad, para mantener la pose.'),
+    ("Two: Qwen describes the photo as a drawing. Read it and fix what's wrong.",
+     'Dos: Qwen describe la foto como un dibujo. Léelo y corrige lo que esté mal.'),
+    ('Three: the photo as the edit reference. Our LoRA at zero point two five for the illustration, armV5 at zero point seven five for manga.',
+     'Tres: la foto como referencia de edición. Nuestro LoRA a cero coma dos cinco para la ilustración, armV5 a cero coma siete cinco para el manga.',
+     'Three: the photo as the edit reference. Our Lora at zero point two five for the illustration, arm V five at zero point seven five for manga.'),
+    ('Four: Turbo Faithful, eight steps, CFG three. Both styles in about twenty seconds on an RTX 5090.',
+     'Cuatro: Turbo Faithful, ocho pasos, CFG tres. Los dos estilos en unos veinte segundos en una RTX 5090.',
+     'Four: Turbo Faithful, eight steps, C F G three. Both styles in about twenty seconds on an R T X fifty ninety.'),
+    ('You can download this workflow for free from GitHub. Links to every LoRA are in the description.',
+     'Puedes descargar este workflow gratis desde GitHub. Los enlaces a todos los LoRAs están en la descripción.',
+     'You can download this workflow for free from GitHub. Links to every Lora are in the description.'),
+    ("If this helped you, leave a like and subscribe: it's free and it helps me keep making these. See you in the next one!",
+     'Si te ha servido, deja un like y suscríbete: es gratis y me ayuda a seguir haciendo estos vídeos. ¡Nos vemos en el siguiente!'),
+]
+
+
+def a8_rows(name, variant):
+    rows = json.load(open(A8_P2A / f"results_{name}.json", encoding="utf-8"))["rows"]
+    return {(r["ref"], r["seed"]): r["file"] for r in rows if r["variant"] == variant}
+
+
+def a8_local():
+    import make_examples as mx
+    return {mx.SFT: A7_LOADER["unet_name"], mx.CONTROL_ADAPTER: A7_CTRL, mx.FAITHFUL: A7_FAITHFUL, mx.TURBO_8STEPS: A7_V07,
+            mx.P2A_ARMV5: A8_ARMV5}
+
+
+async def a8_prepare(page):
+    """Off camera: the example once on another photo (the old fisherman), so SFT, the text encoder, the LoRAs, the depth model and the
+    savers' hashes are loaded, and the window photo is not the first run of this ComfyUI (that one can differ, RESULTS)."""
+    import urllib.parse
+    import make_examples as mx
+    for f in ("window_portrait.png", "neon_night.png", "old_fisherman.png"):
+        if not (Path(r"I:/HaDeS_MOSS/videos/comfy_input") / f).exists():
+            raise SystemExit(f"{f} missing from the recording input folder")
+    await page.evaluate("() => window.__hv.app().extensionManager.command.execute('Comfy.RefreshNodeDefinitions')")
+    await asyncio.sleep(0.5)
+    base = urllib.parse.urlsplit(page.url)
+    info = mx.fetch(f"{base.scheme}://{base.netloc}", "/object_info")
+    g = mx.to_api(mx.EXAMPLES["HaDeS MOSS Suite - Photo to Anime"], info, a8_local())
+    g["img"]["inputs"]["image"] = "old_fisherman.png"
+    for k in ("save_i", "save_m"):
+        g[k]["inputs"]["filename_prefix"] = "MOSS/warmup_photo2anime"
+    print("warm-up run:", await page.evaluate(UP_WARM_JS, g), flush=True)
+
+
+async def a8_outputs(d, ids):
+    run = next(iter((await d.js("() => fetch('/history?max_items=1').then(r => r.json())")).values()))
+    out = run["outputs"]
+    view = lambda im: f"/view?filename={im['filename']}&subfolder={im['subfolder']}&type={im['type']}"
+    res = {}
+    for k, v in ids.items():
+        o = out.get(str(v), {})
+        res[k] = (o.get("text") or [""])[0] if k.startswith("text") else view(o["images"][0])
+    return res
+
+
+async def a8_ensure(d, a, out, b, inp):
+    """A wire the paste should have kept; dragged by hand if it is missing."""
+    ok = await d.js("""([a, b, inp]) => { const n = window.__hv.node(b), s = n.inputs.find(s => s.name === inp);
+        const l = s?.link != null ? window.__hv.app().graph.links[s.link] : null; return Boolean(l && String(l.origin_id) === String(a)); }""",
+                    [a, b, inp])
+    if not ok:
+        print(f"paste: {out} -> {inp} missing, wired by hand", flush=True)
+        await basic_link(d, a, out, b, inp, 600)
+
+
+A8_PASTE_JS = r"""
+async ([ids, pos]) => {
+  const a = window.__hv.app(), c = a.canvas, g = a.graph;
+  if (window.LiteGraph) window.LiteGraph.ctrl_shift_v_paste_connect_unselected_outputs = true;
+  const nodes = ids.map(i => g.getNodeById(i));
+  const before = new Set(g._nodes.map(n => n.id));
+  c.copyToClipboard(nodes);
+  c.pasteFromClipboard({connectInputs: true, position: pos});
+  const x0 = Math.min(...nodes.map(n => n.pos[0])), y0 = Math.min(...nodes.map(n => n.pos[1]));
+  const made = g._nodes.filter(n => !before.has(n.id));
+  const map = {};
+  for (const n of nodes) {
+    const dx = n.pos[0] - x0, dy = n.pos[1] - y0;
+    const m = made.find(k => k.type === n.type && Math.abs(k.pos[0] - pos[0] - dx) < 2 && Math.abs(k.pos[1] - pos[1] - dy) < 2);
+    map[n.id] = m ? m.id : null;
+  }
+  c.deselectAll?.(); g.setDirtyCanvas(true, true);
+  return map;
+}
+"""
+
+
+async def photo_to_anime(d: Director):
+    """Advanced workflow #8 as a lesson: the illustration branch built node by node (the user's recipe), copied and pasted for the
+    manga branch with three changes (armV5 at 0.75, the Japanese anime instruction, no second pass), the window and the neon photos,
+    what was measured and what did not help, the limits, a recap."""
+    import make_examples as mx
+    P = A8_POS
+    es = d.language == "es"
+    say_after = d._after_voice
+    U = a8_rows("b1", "U")
+    N = a8_rows("b1", "N")
+    M = a8_rows("b10", "RV75")
+    ref = lambda name: a7_data(A8_P2A / "refs" / f"{name}.png")
+    lab3 = ("la foto", "ilustración", "manga") if es else ("the photo", "illustration", "manga")
+    intro = a7_cols([(ref("old_fisherman"), lab3[0]), (a7_data(U[("old_fisherman", A8_SEED)]), lab3[1]),
+                     (a7_data(M[("old_fisherman", A8_SEED)]), lab3[2])], w=480, top=60)
+    await d.camera({"box": [-60, -80, 1400, 1000]}, 10, pad=60, top=60)
+    await d.move(W * 0.97, H * 0.55, 10)
+
+    # 1. what we'll learn
+    await d.js("(h) => window.__hv.show(h, 10)", intro +
+               '<div style="position:fixed;left:0;right:0;bottom:60px;text-align:center;color:#fff">'
+               '<div style="font:900 64px Segoe UI Black,sans-serif">HaDeS MOSS Suite</div>'
+               f'<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:10px">{"Workflow avanzado n.º 8" if es else "Advanced workflow #8"}'
+               ' · Photo to Anime</div></div>')
+    await d.hold(0.8)
+    for i in range(3):
+        await d.say(i)
+
+    # 2. the idea
+    await say_after(0.25)
+    pieces = (["1 · mapa de profundidad: la pose", "2 · Qwen describe la foto como dibujo", "3 · la foto como referencia de edición",
+               "4 · un LoRA de edición: el estilo"] if es else
+              ["1 · depth map: the pose", "2 · Qwen describes the photo as a drawing", "3 · the photo as the edit reference",
+               "4 · an edit LoRA: the style"])
+    await d.js("(h) => window.__hv.show(h)", ap_card(pieces))
+    await d.say(3)
+    await say_after(0.5)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. models, the photo and its depth
+    load = await ap_add(d, "HaDeSMossLoader", "MOSS Loader", P["load"])
+    await up_set(d, load, A7_LOADER)
+    await d.camera([load], 900, pad=140, top=60)
+    await basic_point(d, load, "unet_name")
+    await d.say(4)
+    await say_after(0.25)
+    await d.camera({"box": [-60, 300, 1400, 1300]}, 900, pad=60, top=60)
+    img = await ap_add(d, "LoadImage", "Load Image", P["img"])
+    await up_set(d, img, {"image": "window_portrait.png"})
+    await d.camera([img], 900, pad=140, top=60)
+    await d.say(5)
+    await say_after(0.25)
+    await d.camera({"box": [-60, 300, 1000, 1800]}, 900, pad=60, top=60)
+    depth = await ap_add(d, "HaDeSMossDepthMap", "MOSS Depth Map", P["depth"])
+    await up_set(d, depth, {"ckpt_name": "depth_anything_v2_vitl_hf.safetensors", "resolution": 1024})
+    mapv = await ap_add(d, "PreviewImage", "Preview Image", P["map"])
+    async with d.fast(1.6):
+        await basic_link(d, img, "IMAGE", depth, "image", 700)
+        await basic_link(d, depth, "depth_map", mapv, "images", 700)
+    await d.camera([depth], 900, pad=160, top=60)
+    await d.say(6)
+    await say_after(0.25)
+    await ts_group(d, "1. The photo and its depth", [-30, -80, 440, 1800], "#335533")
+
+    # 4. illustration: the LoRAs and the description
+    await d.camera({"box": [-60, -120, 1000, 900]}, 900, pad=60, top=60)
+    loras = await ap_add(d, "HaDeSMossMultiLora", "MOSS Multi-LoRA", P["loras"])
+    await up_set(d, loras, {"enabled": True, "loras": json.dumps([{"name": A7_CTRL, "on": True, "strength": 1.0},
+                                                                  {"name": A7_EDIT, "on": True, "strength": 0.25}])})
+    async with d.fast(1.6):
+        await basic_link(d, load, "MODEL", loras, "model", 700)
+    await d.camera([loras], 900, pad=140, top=60)
+    await basic_point(d, loras, "hades_multilora_list")
+    await d.say(7)
+    await say_after(0.25)
+    await d.say(8)
+    await say_after(0.25)
+    await d.camera({"box": [-60, -120, 1400, 1300]}, 900, pad=60, top=60)
+    dsc = await ap_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["desc"])
+    await up_set(d, dsc, {"mode": "detailed", "width": 768, "height": 1024, "temperature": 0.35, "seed": 1013, "max_tokens": 1024,
+                          "negative": mx.P2A_NEG, "edit_format": "off", "edit_megapixels": 0.75, "control_after_generate": "fixed"})
+    async with d.fast(1.6):
+        await basic_link(d, load, "CLIP", dsc, "clip", 700)
+        await basic_link(d, img, "IMAGE", dsc, "image", 700)
+    await ml_zoom(d, dsc, ["mode"])
+    await basic_point(d, dsc, "mode")
+    async with d.fast(2.0):
+        await pe_type(d, dsc, "idea", mx.P2A_ILLUSTRATION, paste=True)
+    await d.camera([dsc], 900, pad=120, top=60)
+    await d.say(9)
+    await say_after(0.25)
+    text = await ap_add(d, "PreviewAny", "Preview Any", P["text"])
+    async with d.fast(1.6):
+        await d.camera({"box": [380, -120, 1400, 1300]}, 600, pad=60, top=60)
+        await basic_link(d, dsc, "prompt", text, "source", 700)
+    await d.say(10)
+    await say_after(0.25)
+
+    # 5. the edit reference and the latent
+    await d.camera({"box": [850, -120, 1900, 1300]}, 900, pad=60, top=60)
+    enh = await ap_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+    await up_set(d, enh, {"mode": "as written", "width": 768, "height": 1024, "temperature": 0.7, "seed": 1013, "max_tokens": 1024,
+                          "negative": mx.P2A_NEG, "edit_format": "Moss-Image-Edit", "edit_megapixels": 0.75, "control_after_generate": "fixed"})
+    async with d.fast(1.6):
+        await d.camera({"box": [-60, -120, 1900, 1300]}, 600, pad=60, top=60)
+        await basic_link(d, load, "CLIP", enh, "clip", 700)
+        await basic_link(d, dsc, "prompt", enh, "idea", 700)
+        await basic_link(d, img, "IMAGE", enh, "image", 700)
+        await basic_link(d, load, "VAE", enh, "vae", 700)
+    await ml_zoom(d, enh, ["mode", "edit_format", "edit_megapixels"])
+    await basic_point(d, enh, "edit_format")
+    await d.say(11)
+    await say_after(0.25)
+    await d.camera({"box": [850, -120, 1900, 1300]}, 900, pad=60, top=60)
+    latent = await ap_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"aspect_ratio": "custom", "megapixels": 1.0, "batch_size": 1, "seed": A8_SEED, "control_after_generate": "fixed"})
+    async with d.fast(1.6):
+        await basic_link(d, enh, "width", latent, "custom_width", 700)
+        await basic_link(d, enh, "height", latent, "custom_height", 700)
+    await d.camera([latent], 900, pad=140, top=60)
+    await d.say(12)
+    await say_after(0.25)
+
+    # 6. control and sampling
+    await d.camera({"box": [-60, -120, 2350, 1800]}, 900, pad=60, top=60)
+    ctrl = await ap_add(d, "HaDeSMossControl", "MOSS Control", P["ctrl"])
+    await up_set(d, ctrl, {"color_mode": "off (depth only)", "colors": 8, "blur": 4.0, "strength": 1.0, "start_percent": 0.0, "end_percent": 1.0})
+    async with d.fast(3.0):
+        for a, out, inp in ((enh, "positive", "positive"), (enh, "negative", "negative"), (load, "VAE", "vae"),
+                            (latent, "latent", "latent"), (depth, "depth_map", "depth_map")):
+            await basic_link(d, a, out, ctrl, inp, 600)
+    await ml_zoom(d, ctrl, ["color_mode"])
+    await basic_point(d, ctrl, "color_mode")
+    await d.say(13)
+    await say_after(0.25)
+    await d.camera({"box": [1850, -120, 2800, 1100]}, 900, pad=60, top=60)
+    turbo = await ap_add(d, "HaDeSMossTurbo", "MOSS Turbo", P["turbo"])
+    await up_set(d, turbo, {"lora_name": A7_FAITHFUL, "strength": 1.0, "steps": 8, "cfg": 3.0, "sampler_name": "euler", "scheduler": "simple",
+                            "enabled": True})
+    ks = await ap_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    await up_set(d, ks, {"denoise": 1.0, "denoise_mode": "steps / denoise (core)", "flow_shift": 0.0, "slg": "off"})
+    s1 = await ap_add(d, "PreviewImage", "Preview Image", P["stage1"])
+    async with d.fast(3.0):
+        await d.camera({"box": [-60, -120, 2800, 1300]}, 600, pad=60, top=60)
+        for a, out, inp in ((loras, "MODEL", "model"), (ctrl, "positive", "positive"), (ctrl, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (load, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, ks, inp, 600)
+        await basic_link(d, ks, "image", s1, "images", 600)
+    await ml_zoom(d, turbo, ["lora_name", "steps", "cfg"])
+    await basic_point(d, turbo, "cfg")
+    await d.say(14)
+    await say_after(0.25)
+
+    # 7. second pass and saving
+    await d.camera({"box": [2300, -120, 3300, 1100]}, 900, pad=60, top=60)
+    turbo2 = await ap_add(d, "HaDeSMossTurbo", "MOSS Turbo", P["turbo2"])
+    await up_set(d, turbo2, {"lora_name": A7_V07, "strength": 1.0, "steps": 2, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple",
+                             "enabled": True})
+    ks2 = await ap_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks2"])
+    await up_set(d, ks2, {"denoise": 0.3, "denoise_mode": "exact", "flow_shift": 0.0, "slg": "off"})
+    save = await ap_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["save"])
+    await up_set(d, save, {"filename_prefix": "MOSS/HaDeS_MOSS_photo_to_anime_illustration_%seed%", "hashes": True, "embed_workflow": True})
+    tel = await ap_add(d, "HaDeSMossSuiteTelemetry", "MOSS Suite Telemetry", P["tel"])
+    await up_set(d, tel, {"report_title": "Photo to Anime - illustration"})
+    rep = await ap_add(d, "PreviewAny", "Preview Any", P["report"])
+    async with d.fast(4.0):
+        await d.camera({"box": [-60, -120, 4150, 1800]}, 600, pad=60, top=60)
+        for a, out, inp in ((loras, "MODEL", "model"), (ctrl, "positive", "positive"), (ctrl, "negative", "negative"),
+                            (ks, "latent", "latent_image"), (latent, "seed", "seed"), (load, "VAE", "vae"), (turbo2, "turbo", "turbo")):
+            await basic_link(d, a, out, ks2, inp, 600)
+        await basic_link(d, ks2, "image", save, "images", 600)
+        for i, a in enumerate((load, loras, depth, dsc, enh, latent, ctrl, ks), 1):
+            await basic_link(d, a, "info", tel, f"info_{i}", 600)
+        await basic_link(d, tel, "json", save, "metadata", 600)
+        await basic_link(d, tel, "report", rep, "source", 600)
+    await d.camera({"box": [2300, -120, 3300, 1100]}, 900, pad=60, top=60)
+    await ml_zoom(d, ks2, ["denoise", "denoise_mode"])
+    await basic_point(d, ks2, "denoise")
+    await d.say(15)
+    await say_after(0.25)
+    await ts_group(d, "A. Illustration (the Anime2Photo edit LoRA at 0.25 + a pass at 0.3)", [420, -80, 3710, 1300], "#334466")
+
+    # 8. manga: copy the branch, paste it below, three changes
+    await d.camera({"box": A8_ALL}, 1200, pad=60, top=60)
+    branch = [loras, dsc, text, enh, latent, ctrl, turbo, ks, save, tel, rep]
+    await d.js("""(ids) => { const a = window.__hv.app(), c = a.canvas; const ns = ids.map(i => a.graph.getNodeById(i));
+        if (c.selectItems) c.selectItems(ns); else ns.forEach(n => c.selectNode(n, true)); a.graph.setDirtyCanvas(true, true); }""", branch)
+    await d.say(16)
+    mp = await d.js(A8_PASTE_JS, [branch, [P["loras"][0], P["loras"][1] + A8_DY]])
+    if not mp or any(v is None for v in mp.values()):
+        raise SystemExit(f"the paste did not give every node: {mp}")
+    m = {k: mp[str(v)] for k, v in zip(("loras", "dsc", "text", "enh", "latent", "ctrl", "turbo", "ks", "save", "tel", "rep"), branch)}
+    async with d.fast(3.0):
+        for a, out, b, inp in ((load, "MODEL", m["loras"], "model"), (load, "CLIP", m["dsc"], "clip"), (img, "IMAGE", m["dsc"], "image"),
+                               (load, "CLIP", m["enh"], "clip"), (img, "IMAGE", m["enh"], "image"), (load, "VAE", m["enh"], "vae"),
+                               (load, "VAE", m["ctrl"], "vae"), (depth, "depth_map", m["ctrl"], "depth_map"), (load, "VAE", m["ks"], "vae"),
+                               (m["dsc"], "prompt", m["enh"], "idea"), (m["latent"], "latent", m["ks"], "latent_image"),
+                               (m["turbo"], "turbo", m["ks"], "turbo"), (m["loras"], "MODEL", m["ks"], "model")):
+            await a8_ensure(d, a, out, b, inp)
+    await up_set(d, m["save"], {"filename_prefix": "MOSS/HaDeS_MOSS_photo_to_anime_manga_%seed%"})
+    await up_set(d, m["tel"], {"report_title": "Photo to Anime - manga"})
+    await d.hold(0.6)
+    await say_after(0.25)
+    # one: armV5
+    await up_set(d, m["loras"], {"loras": json.dumps([{"name": A7_CTRL, "on": True, "strength": 1.0},
+                                                      {"name": A8_ARMV5, "on": True, "strength": 0.75}])})
+    await d.camera([m["loras"]], 900, pad=140, top=60)
+    await basic_point(d, m["loras"], "hades_multilora_list")
+    await d.say(17)
+    await say_after(0.25)
+    await d.say(18)
+    await say_after(0.25)
+    # two: the instruction
+    await d.camera([m["dsc"]], 900, pad=120, top=60)
+    async with d.fast(2.0):
+        await pe_type(d, m["dsc"], "idea", mx.P2A_MANGA, paste=True)
+    await d.say(19)
+    await say_after(0.25)
+    await d.say(20)
+    await say_after(0.25)
+    # three: no second pass
+    await d.camera({"box": [2250, A8_DY - 120, 4150, A8_DY + 1300]}, 900, pad=60, top=60)
+    await basic_link(d, m["ks"], "image", m["save"], "images", 900)
+    await d.say(21)
+    await say_after(0.25)
+    await ts_group(d, "B. Manga (armV5 at 0.75)", [420, A8_DY - 80, 3710, 1300], "#553355")
+
+    # 9. the window photo
+    await d.camera({"box": A8_ALL}, 900, pad=60, top=60)
+    ids = {"save_i": save, "save_m": m["save"], "text_i": text, "text_m": m["text"]}
+    await d.say(22)
+    _, secs = await basic_run(d, save)
+    outs = await a8_outputs(d, ids)
+    a7_check(d.page.url, outs["save_i"], U[("window_portrait", A8_SEED)])
+    a7_check(d.page.url, outs["save_m"], M[("window_portrait", A8_SEED)])
+    await d.move(W * 0.97, H * 0.55)
+    await d.js("(h) => window.__hv.show(h)", ap_card([f'{secs:.1f} s · RTX 5090', ("profundidad + 2 descripciones + 2 dibujos" if es else
+                                                                                   "depth + 2 descriptions + 2 drawings")], top=360))
+    await say_after(1.2)
+    await d.js("(h) => window.__hv.show(h)", a7_cols([(ref("window_portrait"), lab3[0]), (outs["save_i"], lab3[1]),
+                                                       (outs["save_m"], lab3[2])], w=560, top=60))
+    await d.say(23)
+    await say_after(0.8)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([m["text"]], 900, pad=120, top=60)
+    await d.js("(h) => window.__hv.show(h)", a7_text_html(outs["text_m"], "Lo que escribió Qwen (manga)" if es else "What Qwen wrote (manga)"))
+    await d.say(24)
+    await say_after(0.5)
+    await d.js("() => window.__hv.hide()")
+
+    # 10. the neon photo
+    await d.camera([img], 900, pad=140, top=60)
+    await basic_point(d, img, "image", {"image": "neon_night.png"})
+    await d.say(25)
+    await d.camera({"box": A8_ALL}, 900, pad=60, top=60)
+    _, secs2 = await basic_run(d, save)
+    outs2 = await a8_outputs(d, ids)
+    a7_check(d.page.url, outs2["save_i"], U[("neon_night", A8_SEED)])
+    a7_check(d.page.url, outs2["save_m"], M[("neon_night", A8_SEED)])
+    await d.move(W * 0.97, H * 0.55)
+    await d.js("(h) => window.__hv.show(h)", a7_cols([(ref("neon_night"), lab3[0]), (outs2["save_i"], lab3[1]),
+                                                       (outs2["save_m"], lab3[2])], w=560, top=60))
+    await d.say(26)
+    await say_after(0.8)
+
+    # 11. what was measured, what did not help, without the reference
+    await d.js("(h) => window.__hv.show(h)", ap_card([("profundidad dibujo / foto: r = 0,991" if es else "depth, drawing vs photo: r = 0.991"),
+                                                      ("las dos ramas · 6 fotos × 2 semillas" if es else "both styles · 6 photos × 2 seeds")], top=360))
+    await d.say(27)
+    await say_after(0.25)
+    await d.js("(h) => window.__hv.show(h)", ap_card((["LoRAs de anime encima: casi nada", "slider realista ↔ anime: casi nada",
+                                                       "ungpt de segunda pasada: cambia a las personas"] if es else
+                                                      ["anime LoRAs on top: almost nothing", "realistic ↔ anime slider: almost nothing",
+                                                       "ungpt second pass: changes the people"]), top=300))
+    await d.say(28)
+    await say_after(0.25)
+    nolab = ("sin la referencia" if es else "without the reference", "con la referencia" if es else "with the reference")
+    await d.js("(h) => window.__hv.show(h)", a7_cols([(ref("neon_night"), lab3[0]), (a7_data(N[("neon_night", A8_SEED)]), nolab[0]),
+                                                       (a7_data(U[("neon_night", A8_SEED)]), nolab[1])], w=560, top=60))
+    await d.say(29)
+    await say_after(0.8)
+
+    # 12. limits
+    await d.js("(h) => window.__hv.show(h)", ap_card([("un cocinero moreno → «dark brown skin»" if es else "a tanned chef → \"dark brown skin\""),
+                                                      ("lee la descripción" if es else "read the description")], top=360))
+    await d.say(30)
+    await say_after(0.25)
+    await d.js("(h) => window.__hv.show(h)", ap_card([("ilustración: cerca de la foto" if es else "illustration: close to the photo"),
+                                                      ("más anime: la rama manga" if es else "more anime: the manga branch")], top=360))
+    await d.say(31)
+    await say_after(0.8)
+
+    # 13. recap and closing
+    recap = (["1 · solo profundidad: la pose", "2 · Qwen la describe como dibujo: léelo y corrige",
+              "3 · la foto como referencia: LoRA 0,25 / armV5 0,75", "4 · Faithful, 8 pasos, CFG 3"] if es else
+             ["1 · depth only: the pose", "2 · Qwen describes it as a drawing: read it, fix it",
+              "3 · the photo as reference: LoRA 0.25 / armV5 0.75", "4 · Faithful, 8 steps, CFG 3"])
+    for i in range(4):
+        await d.js("(h) => window.__hv.show(h)", ap_card(recap[:i + 1]))
+        await d.say(32 + i)
+        await say_after(0.25)
+    await d.js("() => window.__hv.hide()")
+    await d.camera({"box": A8_ALL}, 1200, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1300px;margin-top:300px">'
+               f'<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">{"Descarga gratis (enlaces en la descripción)" if es else "Free download (links in the description)"}</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">examples/advanced/HaDeS MOSS Suite - Photo to Anime.json</div>'
+               '<div style="font:700 34px Segoe UI,sans-serif;margin-top:18px;color:#ffcc33">huggingface.co/DeVilDoNia/HaDeS-MOSS-Edit · huggingface.co/akhaliq/MOSS-Image-Edit-HQ</div></div>')
+    await d.say(36)
+    await say_after(0.25)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }", intro +
+               '<div style="position:fixed;left:0;right:0;bottom:60px;text-align:center;color:#fff">'
+               '<div style="font:900 64px Segoe UI Black,sans-serif">HaDeS MOSS Suite</div>'
+               f'<div style="font:400 28px Segoe UI,sans-serif;color:#c9c9d1;margin-top:14px">{"Workflow, Suite y modelos: enlaces en la descripción" if es else "Workflow, Suite and models: links in the description"}</div></div>')
+    await d.say(37)
+    await d.end(1.5)
+
+
+photo_to_anime.prepare = a8_prepare
+
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -8731,7 +9232,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_lora_surgery": (LS_FILE, lora_surgery, LS_LINES),
           "adv_fixed_pose": (FP_FILE, fixed_pose, FP_LINES),
           "adv_low_vram": (None, low_vram, LV_LINES),
-          "adv_anime2photo": (None, anime_to_photo, A7_LINES)}
+          "adv_anime2photo": (None, anime_to_photo, A7_LINES),
+          "adv_photo2anime": (None, photo_to_anime, A8_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}

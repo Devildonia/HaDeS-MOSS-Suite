@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Photo to Anime** advanced example (`examples/advanced/`): a photograph to an anime drawing in two styles from one photo, an illustration (the Anime2Photo edit LoRA at 0.25 and a second pass) and a manga version (akhaliq's armV5 edit LoRA at 0.75, Japanese TV anime character design), with MOSS Depth Map, two Prompt Enhancers (a description, then the photo as the edit reference), MOSS Control (depth only) and Turbo Faithful v0.1. Measurements in `tools/RESULTS.md`, "Photo to Anime workflow".
+
 ## [1.0.3] - 2026-12-03
 
 ### Added
