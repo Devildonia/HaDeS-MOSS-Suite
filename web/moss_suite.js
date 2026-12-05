@@ -325,7 +325,7 @@ const GENERIC = {
     HaDeSMossMetadataReader: { title: "METADATA READER · LORA · MODEL" },
     HaDeSMossLayoutCompiler: { title: "LAYOUT COMPILER" },
     HaDeSMossSamplerMetadata: { title: "SAMPLER METADATA" },
-    HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [1, 4] } },
+    HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [1, 6] } },
     HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
