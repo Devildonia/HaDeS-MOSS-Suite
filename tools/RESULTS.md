@@ -3798,3 +3798,42 @@ looked closest to live renders on 2026-11-18, above).
   render (mean difference 0.00). Classic loading keeps the float16 path measured on 2026-11-18.
 - Test: `test_saver_nearest_matches_dynamic_vram_lora_weights` (two stacked LoRAs, the compute dtype forced to bfloat16) checks the file
   against the patches applied in bfloat16; `test_saver_nearest_matches_live_lora_weights` still checks the classic path.
+
+## HaDeS MOSS Sakuga8 v1.0: MossYume + Turbo Faithful + QwenLook (2026-12-05)
+
+The maintainer's anime recipe after hours of tests by eye: MossYume v0.1 by duongve (Hugging Face duongve/MossYume, Apache 2.0, a
+finetune of MOSS-Image-Base; our file's SHA256 8807f1ea...2747b27 = the author's) + Turbo Faithful v0.1 (8 steps, euler / simple, flow
+shift 9 on the KSampler) + QwenLook Base s1000 through MOSS Multi-LoRA. Two open values measured one at a time on a clean ComfyUI, RTX
+5090: 12 anime prompts written for this test (adults only, two with quoted text: "MORI CAFE", "NEON HORIZON") x seeds 1200-1202,
+864 x 1152, prompt as written, empty negative. Checklist: 6 items per prompt written before any image was seen, the first always "an
+anime-style drawing, not a photograph", answered yes / no by MOSS's own text encoder. Blind sheets (letters, order shuffled per prompt,
+key in a file) voted by the maintainer: the best image of each seed row (36 rows; ties split).
+
+QwenLook strength (Faithful CFG 3.5):
+
+| QwenLook | blind best per seed row | checklist yes | 'anime, not a photo' | chroma | sharpness | seed comp. r | text exact |
+|---|---|---|---|---|---|---|---|
+| 0 | 2.5 | 213/216 (99 %) | 35/36 | 18.7 | 441 | 0.47 | 5/6 |
+| 0.35 | 8.5 | 214/216 (99 %) | 34/36 | 20.2 | 570 | 0.48 | 6/6 |
+| 0.45 | 13.0 | 215/216 (100 %) | 36/36 | 20.7 | 620 | 0.50 | 6/6 |
+| 0.60 | 12.0 | 214/216 (99 %) | 34/36 | 21.7 | 687 | 0.54 | 6/6 |
+
+- Overall preference per prompt (12, ties split): 0.60 4.33, 0.35 3.17, 0.45 3.17, 0 1.33. QwenLook is clearly preferred to none; 0.45
+  and 0.60 are not separated by this test (one voter, 12 prompts). The maintainer chose 0.60. The only text miss was without QwenLook
+  ('NEON HORIZON' read as 'NEON' and Chinese characters, one seed). QwenLook raises chroma, sharpness and how alike the seeds' compositions
+  are (r 0.47 -> 0.54). The checklist answered 'anime' for 34-36 of 36 at every strength: it does not see a push towards a photograph.
+
+Faithful CFG (QwenLook 0.60; CFG 3.5 = the 0.60 images above, same graph):
+
+| CFG | blind best per seed row | checklist yes | 'anime, not a photo' | chroma | L* < 2 % | sharpness | seed comp. r | text exact |
+|---|---|---|---|---|---|---|---|---|
+| 3 | 11.0 | 215/216 (100 %) | 35/36 | 21.2 | 8.52 | 647 | 0.53 | 6/6 |
+| 3.5 | 14.0 | 214/216 (99 %) | 34/36 | 21.7 | 8.97 | 687 | 0.54 | 6/6 |
+| 4 | 11.0 | 213/216 (99 %) | 34/36 | 21.9 | 9.83 | 701 | 0.56 | 6/6 |
+
+- No clear separation; 3.5 slightly ahead in the vote, and the maintainer's working value: kept. Time per image 4.9-5.4 s (warm median).
+- Bake: MOSS Model Saver 1.0.4, bfloat16, nearest (Faithful 1.0 + QwenLook 0.60 into MossYume): renders the live recipe pixel for pixel
+  on 12 of 12 prompts (section above). Released as HaDeS MOSS Sakuga8 v1.0 (the same tensors with the final header: title, author,
+  licence and the recipe with credits; 3 of 3 prompts pixel-identical again), SHA256 e1158207fdbd082ed9b34df2b86ea8ba1e33b2f17e1a53e25a4a9b88b095a8db,
+  10,164,656,464 bytes. Sample with 8 steps, CFG 3.5, euler / simple, flow shift 9 and no turbo LoRA.
+- Files: I:/HaDeS_MOSS/mossyume (prompts, checklist, images, report.md, report_cfg.md, votes, blind keys), I:/HaDeS_MOSS/sakuga8_release.

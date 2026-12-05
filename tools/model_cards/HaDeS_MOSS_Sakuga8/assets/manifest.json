@@ -1,0 +1,49 @@
+{
+ "model": "HaDeS_MOSS_Sakuga8_v1.0.safetensors",
+ "note": "rendered with the live recipe (MossYume v0.1 + QwenLook Base 0.60 + Turbo Faithful v0.1 1.0); the released file renders them pixel for pixel",
+ "settings": {
+  "size": "864 x 1152",
+  "steps": 8,
+  "cfg": 3.5,
+  "sampler": "euler",
+  "scheduler": "simple",
+  "flow_shift": 9,
+  "seed": 1200,
+  "negative": "",
+  "text_encoder": "qwen3.5_9b_int8_convrot",
+  "vae": "flux2-vae",
+  "prompt_mode": "as written"
+ },
+ "images": [
+  {
+   "file": "silver_hair_cliff.jpg",
+   "prompt": "An anime illustration of an adult woman in her late twenties with long silver hair and a dark green military coat, standing on a windy cliff above the sea at sunset, her coat and hair blowing to the side, clean line art, cel shading, detailed background.",
+   "png_sha256": "1dd9215589271b35b88351caaafbd423e0ebdb4b70c99cc3891a1c8202fbdf88"
+  },
+  {
+   "file": "rainy_crossing.jpg",
+   "prompt": "A 2D anime film still of a busy Tokyo street crossing on a rainy evening, neon signs reflected on the wet asphalt, people with transparent umbrellas, a red bus in the background, hand-drawn look.",
+   "png_sha256": "e705d6517dd439bb206dbf013cdf01f9e7ed17c0ba27e1a5e9e0fdfb73519243"
+  },
+  {
+   "file": "bamboo_swordswoman.jpg",
+   "prompt": "An anime illustration of an adult female swordswoman in a dark blue kimono drawing a katana in a bamboo forest, falling leaves frozen in mid air, dynamic pose, motion lines, strong contrast.",
+   "png_sha256": "3bd0da2524d57127c7cdc0ecba9f9c2e44ff655d87890cb9a04ac98363745c62"
+  },
+  {
+   "file": "mori_cafe.jpg",
+   "prompt": "An anime illustration of a small wooden cafe at the edge of a forest, morning mist, a hand-painted wooden sign above the door reads \"MORI CAFE\", flower boxes under the windows, no people.",
+   "png_sha256": "2ef9ca5fd30857a31024b878fd823367e32f612257492dbfd05dd8274fdae6a4"
+  },
+  {
+   "file": "neon_horizon_poster.jpg",
+   "prompt": "An anime poster of a futuristic city at night with flying cars and tall towers, a large title at the top reads \"NEON HORIZON\", dramatic perspective from below, vivid colours.",
+   "png_sha256": "5f36f06ce4859968efec5c67a3ea8b82b514081af544e2fd6ef3cfe8eee7e53c"
+  },
+  {
+   "file": "moss_robot.jpg",
+   "prompt": "An anime illustration of a giant friendly robot covered in moss and flowers sitting in a field of tall grass, birds on its shoulders, golden hour light, painterly background.",
+   "png_sha256": "e250e3d49b7751627b97b42877bbff319643f97541bdfddf535e056a3e3ced4a"
+  }
+ ]
+}
