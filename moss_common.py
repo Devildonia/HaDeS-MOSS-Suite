@@ -183,17 +183,32 @@ def key_patches_weight(key_patches, device, key):
     return key_patches_float(key_patches, device, key).to(torch.bfloat16 if isinstance(w, QuantizedTensor) else w.dtype).float()
 
 
-def key_patches_live(key_patches, device, key):
-    """One key_patches() entry patched the way ModelPatcher.patch_weight_to_device does when the model is loaded on `device`:
-    the stored weight cast to the LoRA compute dtype of that device (float16 on most GPUs, float32 on CPU), the patches
-    applied, rounded back to the stored dtype. A model loaded whole in VRAM gets these weights element for element.
-    Quantized weights keep the float32 path of key_patches_weight()."""
+def key_patches_live(key_patches, device, key, dynamic_dtype=None):
+    """One key_patches() entry patched the way ComfyUI patches it when it samples, so a baked file renders like the live LoRAs.
+    Classic loading (ModelPatcher.patch_weight_to_device, a model whole in VRAM): the stored weight cast to the LoRA compute
+    dtype of `device` (float16 on most GPUs, float32 on CPU), the patches applied, rounded back to the stored dtype.
+    Dynamic VRAM loading (ModelPatcherDynamic, `dynamic_dtype` = the dtype the layers compute in): the patches are applied
+    at each forward pass by LowVramPatch, on the weight already cast to that dtype and with it as the intermediate dtype,
+    then rounded to the stored dtype. Quantized weights keep the float32 path of key_patches_weight()."""
     (w, convert), patches = key_patches[0], key_patches[1:]
     if isinstance(w, QuantizedTensor):
         return key_patches_weight(key_patches, device, key)
-    temp = comfy.model_management.cast_to_device(w, device, comfy.model_management.lora_compute_dtype(device), copy=True)
-    out = comfy.lora.calculate_weight(patches, convert(temp, inplace=True), key)
+    if dynamic_dtype is not None:
+        temp = convert(comfy.model_management.cast_to_device(w, device, dynamic_dtype, copy=True), inplace=True)
+        out = comfy.lora.calculate_weight(patches, temp, key, intermediate_dtype=dynamic_dtype)
+    else:
+        temp = comfy.model_management.cast_to_device(w, device, comfy.model_management.lora_compute_dtype(device), copy=True)
+        out = comfy.lora.calculate_weight(patches, convert(temp, inplace=True), key)
     return comfy.float.stochastic_rounding(out, w.dtype, seed=comfy.utils.string_to_seed(key))
+
+
+def dynamic_compute_dtype(model):
+    """The dtype a model's layers compute in when ComfyUI loads it with Dynamic VRAM, or None when it loads it the classic way
+    (or this ComfyUI has no Dynamic VRAM). LoRAs are then applied in this dtype at sampling time (comfy/ops.py, LowVramPatch)."""
+    is_dynamic = getattr(model, "is_dynamic", None)
+    if is_dynamic is None or not is_dynamic():
+        return None
+    return getattr(model.model, "manual_cast_dtype", None) or model.model.get_dtype()
 
 
 def stochastic_round_bf16(x, seed):

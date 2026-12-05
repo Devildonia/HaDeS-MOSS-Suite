@@ -13,7 +13,7 @@ import comfy.utils
 
 from . import moss_hms
 
-from .moss_common import (count_layers, format_info, key_patches, key_patches_float, key_patches_live, key_patches_weight, model_weights,
+from .moss_common import (count_layers, dynamic_compute_dtype, format_info, key_patches, key_patches_float, key_patches_live, key_patches_weight, model_weights,
                           stochastic_round_bf16, reserve_path, reserved, write_atomic)
 
 # The layout of Comfy-Org's moss_image_*_int8_convrot files: the four linears of every layer in int8 with ConvRot,
@@ -103,8 +103,9 @@ class HaDeSMossModelSaver:
                 "rounding": (ROUNDINGS, {"default": ROUNDINGS[0], "tooltip":
                     "bfloat16 output, weights with merge / LoRA patches. stochastic: each one rounded up or down with probability by "
                     "distance (seeded per weight, so the file is reproducible); keeps changes smaller than a bfloat16 step. nearest: "
-                    "the weights ComfyUI uses when it loads the model with these LoRAs whole in VRAM, so the file renders like the live "
-                    "LoRAs; changes smaller than a bfloat16 step are partly lost, as they are live. Measured with two subtle LoRAs baked "
+                    "the weights ComfyUI uses when it samples with these LoRAs (whole in VRAM, or with Dynamic VRAM loading, where it "
+                    "applies them in the compute dtype), so the file renders like the live LoRAs; changes smaller than a bfloat16 step "
+                    "are partly lost, as they are live. Measured with two subtle LoRAs baked "
                     "into a merge: nearest kept about 80-85% of their effect, stochastic all of it (tools/RESULTS.md). When ComfyUI loads "
                     "a model only partly in VRAM it applies LoRAs another way and live renders can differ a little from the file. "
                     "Unpatched weights are copied unchanged either way."}),
@@ -169,13 +170,15 @@ class HaDeSMossModelSaver:
         # float32 output: patched weights computed in float32 here; the core's lazy saving applies patches in the model's own
         # dtype (bfloat16), which would round them before they reach the float32 file
         exact = dtype == torch.float32
-        # bfloat16 nearest: the weights ComfyUI computes when it loads this model whole in VRAM, whatever else is loaded (the
-        # core's lazy saving follows how much of the model is in VRAM and gave a different file inside a busy server, tools/RESULTS.md)
+        # bfloat16 nearest: the weights ComfyUI computes when it samples with these patches: whole in VRAM (classic loading), or
+        # with Dynamic VRAM loading, which applies them at each forward pass in the compute dtype (the core's lazy saving follows
+        # how much of the model is in VRAM and gave a different file inside a busy server, tools/RESULTS.md)
         live = not stochastic and not exact and not int8
+        live_dtype = dynamic_compute_dtype(model) if live else None  # Dynamic VRAM applies LoRAs in the compute dtype
 
         def baked(pk):
             if live:
-                return key_patches_live(key_patches(model, pk), quant_device, pk).to(dtype).cpu().contiguous()
+                return key_patches_live(key_patches(model, pk), quant_device, pk, live_dtype).to(dtype).cpu().contiguous()
             w32 = key_patches_float(key_patches(model, pk), quant_device, pk)
             return (w32 if exact else stochastic_round_bf16(w32, comfy.utils.string_to_seed(pk))).cpu().contiguous()
 

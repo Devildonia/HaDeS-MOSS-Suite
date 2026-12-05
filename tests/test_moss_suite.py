@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from unittest.mock import patch
 
@@ -784,7 +785,21 @@ class TestSaverAndSampler(unittest.TestCase):
         with patch.dict(comfy.model_management.LORA_COMPUTE_DTYPES, {dev: torch.float16}):
             self._saver_nearest_matches_live(dev)
 
-    def _saver_nearest_matches_live(self, dev):
+    def test_saver_nearest_matches_dynamic_vram_lora_weights(self):
+        """With ComfyUI's Dynamic VRAM loading the LoRAs are applied at each forward pass (LowVramPatch) on the weight cast to the
+        compute dtype, in that dtype. The Saver's nearest file then holds those weights element for element (2026-12-05: a
+        MossYume bake with two LoRAs rendered the live images pixel for pixel only with this path)."""
+        dev = comfy.model_management.get_torch_device()
+        with patch.object(saver, "dynamic_compute_dtype", lambda model: torch.bfloat16):
+            self._saver_nearest_matches_live(dev, dynamic=True)
+
+    def test_dynamic_compute_dtype_is_none_for_classic_loading(self):
+        self.assertIsNone(common.dynamic_compute_dtype(types.SimpleNamespace(model=None)))
+        self.assertIsNone(common.dynamic_compute_dtype(types.SimpleNamespace(is_dynamic=lambda: False, model=None)))
+        m = types.SimpleNamespace(is_dynamic=lambda: True, model=types.SimpleNamespace(manual_cast_dtype=None, get_dtype=lambda: torch.bfloat16))
+        self.assertEqual(common.dynamic_compute_dtype(m), torch.bfloat16)
+
+    def _saver_nearest_matches_live(self, dev, dynamic=False):
         sd = tiny_state_dict(10)
         g = torch.Generator().manual_seed(4)
         keys = ("layers.1.proj.ffn_up_gate.weight", "layers.2.proj.qkv.weight")
@@ -798,7 +813,11 @@ class TestSaverAndSampler(unittest.TestCase):
                 lora[f"{base}.alpha"] = torch.tensor(4.0)
             m, _ = comfy.sd.load_lora_for_models(m, None, lora, strength, 0)
         # the weights loading would give, taken before the Saver loads (and so patches) the model
-        live = {key: m.patch_weight_to_device(f"diffusion_model.{key}", device_to=dev, return_weight=True).to("cpu", torch.bfloat16) for key in keys}
+        if dynamic:  # LowVramPatch.__call__ at sampling time: the weight cast to the compute dtype, the patches in that dtype
+            live = {key: comfy.lora.calculate_weight(m.patches[f"diffusion_model.{key}"], common.key_patches(m, f"diffusion_model.{key}")[0][0].to(dev, torch.bfloat16, copy=True),
+                                                     f"diffusion_model.{key}", intermediate_dtype=torch.bfloat16).to("cpu", torch.bfloat16) for key in keys}
+        else:
+            live = {key: m.patch_weight_to_device(f"diffusion_model.{key}", device_to=dev, return_weight=True).to("cpu", torch.bfloat16) for key in keys}
         path = saver.HaDeSMossModelSaver().save(m, "tests/live_nearest", "bfloat16", False, rounding="nearest")["result"][1]
         with safetensors.safe_open(path, "pt") as f:
             for key in keys:

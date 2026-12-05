@@ -3779,3 +3779,22 @@ e817f40c... = Civitai's fp8_scaled file: the only model not in bf16, which may a
 - Sheets: I:/HaDeS_MOSS/finetune_compare/sheets/{1mp,2mp}/ (per prompt: 6 configurations x 3 seeds, and a 512 x 512 centre crop at
   100 %); images, logs, checklist, vlm.json, local.json and report.md in I:/HaDeS_MOSS/finetune_compare/; originals with the workflow
   in I:/HaDeS_MOSS/videos/comfy_output/finetune_compare/.
+
+## Model Saver nearest and Dynamic VRAM (2026-12-05)
+
+ComfyUI v0.46.0 loads models with Dynamic VRAM (log: "prepared for dynamic VRAM loading"). The LoRAs are then not baked into the weights
+when the model loads: `comfy/ops.py` casts each weight to the compute dtype (bfloat16 for MOSS-Image) at every forward pass and
+`LowVramPatch` applies the patches with that dtype as the intermediate dtype. The Saver's `nearest` followed the classic whole-in-VRAM
+path (float16 LoRA compute, rounded once), so its files no longer rendered like the live LoRAs (the bfloat16 on-the-fly path already
+looked closest to live renders on 2026-11-18, above).
+- Test case: MossYume v0.1 + QwenLook Base s1000 x0.60 + Turbo Faithful v0.1 x1.0 (MOSS Multi-LoRA), baked with MOSS Model Saver
+  bfloat16, then the file sampled with the same settings and no LoRAs (8 steps, CFG 3.5, euler / simple, shift 9, 864 x 1152, 12 anime
+  prompts, seed 1200) against the live recipe. Clean ComfyUI on an RTX 5090.
+- The live recipe repeated: 3 of 3 prompts pixel-identical (mean difference 0.00), so ComfyUI is deterministic here.
+- Before the fix, mean pixel difference to the live render (0-255) per prompt: `nearest` 5.1-22.4, `stochastic` 9.2-31.8; same
+  compositions, other details (a sword's angle, the Chinese text of a poster).
+- Fix: when the model is loaded with Dynamic VRAM, `nearest` computes the patched weight the way `LowVramPatch` does (the weight cast to
+  the compute dtype, the patches in that dtype, rounded to the stored dtype). After the fix: 12 of 12 prompts pixel-identical to the live
+  render (mean difference 0.00). Classic loading keeps the float16 path measured on 2026-11-18.
+- Test: `test_saver_nearest_matches_dynamic_vram_lora_weights` (two stacked LoRAs, the compute dtype forced to bfloat16) checks the file
+  against the patches applied in bfloat16; `test_saver_nearest_matches_live_lora_weights` still checks the classic path.
