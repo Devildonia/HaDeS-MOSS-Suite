@@ -3837,3 +3837,8 @@ Faithful CFG (QwenLook 0.60; CFG 3.5 = the 0.60 images above, same graph):
   licence and the recipe with credits; 3 of 3 prompts pixel-identical again), SHA256 e1158207fdbd082ed9b34df2b86ea8ba1e33b2f17e1a53e25a4a9b88b095a8db,
   10,164,656,464 bytes. Sample with 8 steps, CFG 3.5, euler / simple, flow shift 9 and no turbo LoRA.
 - Files: I:/HaDeS_MOSS/mossyume (prompts, checklist, images, report.md, report_cfg.md, votes, blind keys), I:/HaDeS_MOSS/sakuga8_release.
+- The maintainer's observations by eye after about 100 renders at 1344 x 1792 (2026-12-06; not measured, no counts): unlike
+  MOSS-Image Base, the negative prompt matters on Sakuga8; `3D render, realistic` in it reduces the occasional realistic / 3D look
+  (it still appears sometimes); the model recognises many styles, characters and artists by name. The card's and Civitai's samples
+  (seed 1200, 1344 x 1792, negative `worst quality, bad anatomy, jpeg artifacts, 3D render, realistic` on most) are single outcomes
+  chosen by the maintainer, not a success rate.

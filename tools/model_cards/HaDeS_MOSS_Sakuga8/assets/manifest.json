@@ -1,49 +1,84 @@
 {
  "model": "HaDeS_MOSS_Sakuga8_v1.0.safetensors",
- "note": "rendered with the live recipe (MossYume v0.1 + QwenLook Base 0.60 + Turbo Faithful v0.1 1.0); the released file renders them pixel for pixel",
- "settings": {
-  "size": "864 x 1152",
-  "steps": 8,
-  "cfg": 3.5,
-  "sampler": "euler",
-  "scheduler": "simple",
+ "note": "the author's own renders with the released file (no LoRAs), chosen from about 100; single outcomes, not a success rate",
+ "common": {
   "flow_shift": 9,
-  "seed": 1200,
-  "negative": "",
   "text_encoder": "qwen3.5_9b_int8_convrot",
   "vae": "flux2-vae",
-  "prompt_mode": "as written"
+  "prompt_mode": "as written (MOSS Prompt Enhancer)"
  },
  "images": [
   {
-   "file": "silver_hair_cliff.jpg",
-   "prompt": "An anime illustration of an adult woman in her late twenties with long silver hair and a dark green military coat, standing on a windy cliff above the sea at sunset, her coat and hair blowing to the side, clean line art, cel shading, detailed background.",
-   "png_sha256": "1dd9215589271b35b88351caaafbd423e0ebdb4b70c99cc3891a1c8202fbdf88"
+   "file": "sakuga8_cover_poster.jpg",
+   "prompt": "An extraordinary premium Japanese anime promotional poster celebrating the limitless possibilities of artistic imagination, designed as the official cover artwork for an advanced anime and illustration model called \"SAKUGA8\".\n\nAt the center stands a breathtakingly elegant adult Japanese woman in her late twenties, with extraordinarily long flowing silver-white hair, luminous amber eyes and a confident, enigmatic smile. She wears a sophisticated black kimono reimagined as a contemporary fantasy costume, decorated with intricate gold embroidery, crimson spider lilies and delicate Japanese ornamental patterns. A wide vermilion obi accentuates her silhouette.\n\nIn her right hand she holds an oversized traditional Japanese calligraphy brush with a dark lacquered handle and golden fittings. With a sweeping, graceful movement, she paints an enormous circular brushstroke around herself, forming a spectacular figure-eight infinity symbol made of swirling black ink, luminous gold pigment and vivid crimson paint.\n\nThe world around her emerges directly from this magical brushstroke. On the left, expressive black sumi-e mountains, a traditional Japanese pagoda and delicate cherry blossoms dissolve into transparent watercolor washes. On the right, a breathtaking futuristic Japanese metropolis rises from richly saturated gouache strokes, electric cyan highlights and precisely drawn architectural details. Above her, a magnificent Japanese dragon constructed entirely from flowing ink, watercolor pigments and gold leaf coils gracefully through the composition.\n\nThe character herself is rendered with exceptionally refined Japanese anime linework, expressive eyes, elegant anatomical proportions, sophisticated cel shading and beautifully designed fabric folds. Her surroundings seamlessly combine traditional watercolor, opaque gouache, expressive oil-paint impasto, Japanese ink painting and contemporary anime background illustration.\n\nUse a striking yet carefully controlled color palette dominated by warm ivory, deep charcoal black, brilliant vermilion, metallic gold and selective turquoise accents. Delicate paint splashes, floating cherry blossom petals, visible brush textures and luminous particles create a sense of artistic creation unfolding in real time.\n\nThe composition must feel like a prestigious theatrical anime movie poster rather than a generic fantasy illustration. Strong visual hierarchy, dramatic perspective, sophisticated negative space, unmistakable character silhouette and extraordinary attention to artistic craftsmanship.\n\nIn the upper quarter of the poster, prominently display the exact title:\n\n\"SAKUGA8\"\n\nUse exceptionally beautiful, bold custom typography combining contemporary Japanese graphic design with expressive calligraphic brush details. The number 8 is integrated into the title in luminous metallic gold. The title must be perfectly legible, correctly spelled and visually dominant, even when viewed as a small thumbnail.\n\nDirectly below the main title, display the smaller elegant subtitle:\n\n\"ANIME • ILLUSTRATION • FINE ART\"\n\nAt the bottom of the poster, in refined and understated typography, display the exact tagline:\n\n\"EIGHT STEPS. FULL ARTISTIC FREEDOM.\"\n\nBelow the tagline, place a small elegant signature reading exactly:\n\n\"BY HaDeS\"\n\nAll typography must remain clearly separated from the character and the decorative elements. Do not introduce any additional lettering, random Japanese characters, logos or watermarks.\n\nThe final artwork should feel iconic, sophisticated, visually unforgettable and immediately recognizable as the identity of a premium anime illustration model. A celebration of traditional craftsmanship, contemporary Japanese animation and unrestricted artistic expression.",
+   "negative": "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic",
+   "steps": 8,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "cfg": 3.5,
+   "seed": 1200,
+   "size": "1344 x 1792",
+   "png_sha256": "0f6e14001e8aa84f6951760e32dd2a14b3e16950f95a5f6c46ef73f66418c527"
   },
   {
-   "file": "rainy_crossing.jpg",
-   "prompt": "A 2D anime film still of a busy Tokyo street crossing on a rainy evening, neon signs reflected on the wet asphalt, people with transparent umbrellas, a red bus in the background, hand-drawn look.",
-   "png_sha256": "e705d6517dd439bb206dbf013cdf01f9e7ed17c0ba27e1a5e9e0fdfb73519243"
+   "file": "illuminated_manuscript.jpg",
+   "prompt": "An extraordinary medieval illuminated manuscript page created using traditional egg tempera, finely ground mineral pigments, iron gall ink and genuine gold leaf on aged parchment.\n\nThe central miniature depicts an adult female astronomer with long dark hair and an elaborate burgundy gown standing inside a circular observatory beneath a magnificent celestial sky. She holds a brass astrolabe while studying the positions of stars and planets.\n\nHer face is designed with refined anime proportions, but the surrounding artwork follows the decorative conventions of a fifteenth-century illuminated manuscript. Elaborate botanical borders incorporate intertwining acanthus leaves, small birds, stylized dragons, miniature celestial symbols and delicate gold filigree.\n\nThe pigments include deep lapis lazuli blue, vermilion red, malachite green and rich yellow ochre. Gold leaf catches the light with irregular hand-applied textures. Fine parchment fibers and slight age-related discoloration remain visible.\n\nAt the top, an ornamental calligraphic heading reads exactly \"ATLAS STELLARUM\". At the bottom, an elegant decorative ribbon contains the exact words \"LUX IN TENEBRIS\".\n\nUse meticulous miniature painting, flattened medieval perspective, intricate ornamental geometry and authentic material craftsmanship rather than modern digital lighting.",
+   "negative": "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic",
+   "steps": 8,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "cfg": 3.5,
+   "seed": 1200,
+   "size": "1344 x 1792",
+   "png_sha256": "9dbfef3ad076fc646c74be1cfb739fdfedea3c5bd0deb96af31e30cef2ff49ff"
   },
   {
-   "file": "bamboo_swordswoman.jpg",
-   "prompt": "An anime illustration of an adult female swordswoman in a dark blue kimono drawing a katana in a bamboo forest, falling leaves frozen in mid air, dynamic pose, motion lines, strong contrast.",
-   "png_sha256": "3bd0da2524d57127c7cdc0ecba9f9c2e44ff655d87890cb9a04ac98363745c62"
+   "file": "manga_page.jpg",
+   "prompt": "A professionally illustrated black-and-white seinen manga page composed of exactly four rectangular panels arranged in a precise two-by-two grid, separated by clean white gutters.\n\nThe same adult male detective appears in all four panels, maintaining identical short black hair, narrow rectangular glasses, facial scar beneath his left eye, dark trench coat and striped tie.\n\nTop left panel: a wide establishing shot of an empty railway platform at midnight, with the detective standing beneath a solitary overhead lamp.\n\nTop right panel: an extreme close-up of his gloved right hand holding an old brass pocket watch showing twelve o'clock.\n\nBottom left panel: a close-up of his face as he suddenly looks toward something outside the frame, his expression changing from exhaustion to alarm.\n\nBottom right panel: a distant silhouette of another adult wearing a long coat, standing motionless at the opposite end of the fog-covered railway platform.\n\nExecute the entire page with traditional black India ink, G-pen nibs, precise crosshatching, hand-applied screentone patterns and carefully designed negative space. No color, no smooth digital grey gradients and no speech balloons. Use expressive visual storytelling, controlled panel rhythm and dramatic chiaroscuro.\n\nUse meticulous miniature painting, flattened medieval perspective, intricate ornamental geometry and authentic material craftsmanship rather than modern digital lighting.",
+   "negative": "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic",
+   "steps": 8,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "cfg": 3.5,
+   "seed": 1200,
+   "size": "1344 x 1792",
+   "png_sha256": "52436bb6cda9a5ce885c43b22bd3f19ba8bf65849730d3036c5c732379bca769"
   },
   {
-   "file": "mori_cafe.jpg",
-   "prompt": "An anime illustration of a small wooden cafe at the edge of a forest, morning mist, a hand-painted wooden sign above the door reads \"MORI CAFE\", flower boxes under the windows, no people.",
-   "png_sha256": "2ef9ca5fd30857a31024b878fd823367e32f612257492dbfd05dd8274fdae6a4"
+   "file": "four_media.jpg",
+   "prompt": "A museum-quality comparative fine-art illustration presented as four equally sized vertical panels placed side by side, with narrow ivory separators.\n\nEvery panel portrays exactly the same adult woman in her early thirties, with shoulder-length auburn hair, emerald green eyes, subtle freckles, a small beauty mark beneath her left eye and a dark teal Victorian dress. She maintains the same three-quarter portrait pose, head angle, calm expression and simple background in all four panels.\n\nThe first panel is painted in transparent watercolor on rough cotton paper, featuring pigment blooms, soft washes and delicate transparent edges.\n\nThe second panel is painted in traditional oil on canvas, featuring visible impasto, rich layered glazes and expressive brushwork.\n\nThe third panel is drawn using graphite pencils, with sophisticated crosshatching, delicate tonal modeling and visible paper grain. This panel is entirely monochrome.\n\nThe fourth panel is rendered as traditional Japanese anime cel art, using crisp dark outlines, opaque flat colors and precisely defined two-level cel shading.\n\nThe four artistic techniques must remain strictly confined to their respective panels without blending into neighboring areas. Preserve the woman's identity and facial proportions across the entire composition. No titles, captions, text or decorative borders. This is a controlled comparison of four fundamentally different artistic media.",
+   "negative": "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic",
+   "steps": 8,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "cfg": 3.5,
+   "seed": 1200,
+   "size": "1344 x 1792",
+   "png_sha256": "2072c693c83d2e0df63dfdbae55aadc22eb2a4790b5de55fa1654e9bcd8da05f"
   },
   {
-   "file": "neon_horizon_poster.jpg",
-   "prompt": "An anime poster of a futuristic city at night with flying cars and tall towers, a large title at the top reads \"NEON HORIZON\", dramatic perspective from below, vivid colours.",
-   "png_sha256": "5f36f06ce4859968efec5c67a3ea8b82b514081af544e2fd6ef3cfe8eee7e53c"
+   "file": "ukiyoe_storm.jpg",
+   "prompt": "A traditional Japanese ukiyo-e woodblock print depicting an adult female traveler crossing a narrow wooden bridge during a violent coastal storm. She wears a patterned indigo kimono beneath a straw rain cape and carries a circular bamboo hat in one hand.\n\nThe composition uses a dramatic diagonal bridge, stylized ocean waves with curling white foam, distant dark mountains and long parallel lines of rain. The woman's facial features combine recognizable anime elegance with the simplified graphic language of nineteenth-century Japanese printmaking.\n\nUse a strictly limited palette of Prussian blue, muted vermilion, warm ivory, charcoal black and subdued ochre. All forms are defined through carved outlines and separately printed flat color areas. Include delicate woodgrain impressions, slight natural misregistration between color blocks and subtle bokashi gradients in the stormy sky.\n\nThe paper is aged but well preserved, with faint fibers and gently irregular edges. No modern typography, photographic lighting, digital glow or three-dimensional shading. The final artwork should look like a masterfully carved and traditionally printed Japanese woodblock illustration.",
+   "negative": "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic",
+   "steps": 8,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "cfg": 3.5,
+   "seed": 1200,
+   "size": "1344 x 1792",
+   "png_sha256": "76119c2f9d72b6820a88d39834cf785c11e0e826dbedcb20d8358fef4614426d"
   },
   {
-   "file": "moss_robot.jpg",
-   "prompt": "An anime illustration of a giant friendly robot covered in moss and flowers sitting in a field of tall grass, birds on its shoulders, golden hour light, painterly background.",
-   "png_sha256": "e250e3d49b7751627b97b42877bbff319643f97541bdfddf535e056a3e3ced4a"
+   "file": "painters_atelier.jpg",
+   "prompt": "An exceptionally ambitious panoramic anime illustration of an enormous nineteenth-century artists' atelier housed inside a converted railway station, rendered with sophisticated pen-and-ink linework, transparent watercolor and selective opaque gouache.\n\nExactly six adult artists occupy distinct clearly separated areas of the composition.\n\nOn the far left, an elderly white-haired man paints a large maritime oil painting using a palette knife. Thick ridges of blue and white pigment are visible on his canvas.\n\nBeside him, a young adult woman with short auburn hair paints botanical specimens using delicate transparent watercolors. Small glass jars, watercolor brushes and dried flowers occupy her worktable.\n\nAt the center, a middle-aged Black sculptor wearing a leather apron carefully shapes a white marble bust with a hammer and chisel.\n\nTo his right, an adult Japanese woman wearing an indigo kimono creates a large sumi-e painting of bamboo using a long traditional ink brush.\n\nFarther right, an adult man with round glasses and rolled-up shirt sleeves draws a black-and-white manga page using a dip pen and a bottle of black ink.\n\nAt the far right, an elderly woman with silver hair and a dark green dress constructs an intricate stained-glass panel using separate pieces of colored glass.\n\nEvery artist must have the correct individual tools, materials and artwork. Do not duplicate artists, exchange their tools or introduce additional people.\n\nThe atelier features enormous arched iron windows, exposed roof trusses, weathered wooden flooring, hanging plants, worktables, pigment shelves and partially completed artworks. Golden afternoon sunlight enters from the upper left, creating long diagonal shadows and illuminating suspended dust particles.\n\nUse refined architectural perspective, readable silhouettes, sophisticated color harmony, realistic material distinctions and rich environmental storytelling. The composition should reward close inspection without sacrificing clarity or the individuality of the six artists.",
+   "negative": "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic",
+   "steps": 8,
+   "sampler": "euler",
+   "scheduler": "simple",
+   "cfg": 3.5,
+   "seed": 1200,
+   "size": "1344 x 1792",
+   "png_sha256": "7b9c46a7a1226b0998895802f1c6d6fb085533998de0f87a8255bed6cc65355b"
   }
  ]
 }

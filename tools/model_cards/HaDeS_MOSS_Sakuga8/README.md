@@ -23,15 +23,17 @@ This is **only the diffusion model**; it does not contain the MOSS text encoder 
 
 ## Sample images
 
-The author's outputs at 864 × 1152, seed 1200, with the settings below and the prompt as written (one or two sentences each). Full prompts, settings and checksums are in [`assets/manifest.json`](assets/manifest.json). They were rendered with the live recipe (MossYume + the two LoRAs), which the released file renders pixel for pixel. They show individual outcomes, not a measured success rate.
+![SAKUGA8 poster: an adult woman with long silver hair in a black kimono with a giant calligraphy brush, an ink dragon and a city, the title, subtitle and tagline drawn by the model](assets/sakuga8_cover_poster.jpg)
 
-| Cliff at sunset | Rainy crossing | Bamboo forest |
-|---|---|---|
-| ![Woman with long silver hair in a green military coat on a cliff at sunset](assets/silver_hair_cliff.jpg) | ![Tokyo street crossing in the rain with transparent umbrellas](assets/rainy_crossing.jpg) | ![Swordswoman in a dark blue kimono drawing a katana in a bamboo forest](assets/bamboo_swordswoman.jpg) |
+The author's own renders with this file and no LoRAs, chosen from about 100: 8 steps, CFG 3.5, euler / simple, flow shift 9, seed 1200, 1344 x 1792, prompt as written, negative `worst quality, bad anatomy, jpeg artifacts, 3D render, realistic`. All the lettering (the title above, the manuscript's Latin, the manga page number) was drawn by the model in the same pass; nothing was edited afterwards. Full prompts (1,200-3,800 characters each) and settings are in [`assets/manifest.json`](assets/manifest.json). They show individual outcomes, not a success rate.
 
-| "MORI CAFE" | "NEON HORIZON" | Moss robot |
+| Illuminated manuscript | Manga page | One woman, four media |
 |---|---|---|
-| ![Wooden cafe at the edge of a forest with a MORI CAFE sign](assets/mori_cafe.jpg) | ![Futuristic city poster titled NEON HORIZON](assets/neon_horizon_poster.jpg) | ![Giant robot covered in moss sitting in tall grass](assets/moss_robot.jpg) |
+| ![Medieval illuminated manuscript page with an adult female astronomer holding an armillary sphere, titled ATLAS STELLARUM and LUX IN TENEBRIS](assets/illuminated_manuscript.jpg) | ![Black-and-white seinen manga page in four panels with the same adult detective on a night railway platform](assets/manga_page.jpg) | ![The same adult woman in a dark green dress in watercolour, oil, graphite and anime cel shading, side by side](assets/four_media.jpg) |
+
+| Ukiyo-e storm | Painters' atelier |
+|---|---|
+| ![Ukiyo-e woodblock print of an adult woman in a straw rain cape crossing a wooden bridge over storm waves](assets/ukiyoe_storm.jpg) | ![Panoramic anime illustration of painters, a sculptor and an ink painter at work in an atelier inside an old railway station](assets/painters_atelier.jpg) |
 
 ## Use in ComfyUI
 
@@ -46,11 +48,16 @@ The author's outputs at 864 × 1152, seed 1200, with the settings below and the 
 | Sampler / scheduler | Euler / simple |
 | Flow shift | 9 |
 | Size | 864 × 1152 |
-| Negative prompt | empty |
+| Negative prompt | empty in the measurements below; the samples use `worst quality, bad anatomy, jpeg artifacts, 3D render, realistic` |
 
-A ready workflow with these settings: [`HaDeS MOSS Sakuga8 v1.0 - Suite workflow.json`](HaDeS%20MOSS%20Sakuga8%20v1.0%20-%20Suite%20workflow.json) (HaDeS MOSS Suite nodes; with seed 1200 it renders the first sample above pixel for pixel).
+A ready workflow with these settings: [`HaDeS MOSS Sakuga8 v1.0 - Suite workflow.json`](HaDeS%20MOSS%20Sakuga8%20v1.0%20-%20Suite%20workflow.json) (HaDeS MOSS Suite nodes, 864 x 1152, empty negative, one of the 12 test prompts).
 
-Leave any Turbo LoRA off: Faithful is already in this file. CFG above 1 runs the model twice per step (it uses the negative prompt): about 5 s per image at 864 × 1152 on an RTX 5090. **Not measured on this model:** other step counts, other sizes, CFG outside 3-4, other samplers.
+**Prompting notes** (the author's experience over about 100 renders, not measured):
+- Unlike MOSS-Image Base, **the negative prompt matters** here. `3D render, realistic` in it makes the occasional realistic or 3D-looking image rarer; it still appears sometimes.
+- It recognises many styles and media by name (ukiyo-e, sumi-e, watercolour, coloured pencil, oil, manga page, illuminated manuscript, 1990s hand-painted film still), and many characters and artists. The samples use none of them.
+- Long, detailed natural-language prompts work well, including exact text in quotes.
+
+Leave any Turbo LoRA off: Faithful is already in this file. CFG above 1 runs the model twice per step (it uses the negative prompt): about 5 s per image at 864 × 1152 on an RTX 5090. **Not measured on this model:** other step counts, other sizes (the samples above are 1344 x 1792 single outcomes), CFG outside 3-4, other samplers, negative prompts.
 
 ## Construction
 
