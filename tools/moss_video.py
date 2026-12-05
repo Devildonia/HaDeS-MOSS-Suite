@@ -9211,6 +9211,361 @@ async def photo_to_anime(d: Director):
 photo_to_anime.prepare = a8_prepare
 
 
+FC_ASSETS = Path(r"I:/HaDeS_MOSS/videos/finetune_compare/assets")
+FC_PROMPT1 = json.loads(Path(r"I:/HaDeS_MOSS/finetune_compare/prompts.json").read_text(encoding="utf-8"))[0] \
+    if Path(r"I:/HaDeS_MOSS/finetune_compare/prompts.json").exists() else ""
+FC_ARMS = ["shutter8", "juggernaut_author", "juggernaut_8", "kromoss_dmd2", "latentia_dmd2", "latentia_25"]
+FC_NAMES = ["Shutter8", "Juggernaut (author)", "Juggernaut 8 steps", "Kromoss + DMD2", "Latentia + DMD2", "Latentia 25 steps"]
+FC_SHORT = ["Shutter8", "Jugg. author", "Jugg. 8", "Kromoss", "Latentia DMD2", "Latentia 25"]
+FC_RECIPES = ["8 steps · CFG 1 · euler", "6 steps · CFG 1 · euler_a", "8 steps · CFG 1 · euler", "8 steps · CFG 1 · euler (its author's DMD2 LoRA)",
+              "8 steps · CFG 1 · euler (the same DMD2 LoRA)", "25 steps · CFG 3 · euler"]
+# every number below is in tools/RESULTS.md, 'Finetune comparison at 8 steps' (2026-12-05)
+FC_CHECK = {"1mp": [94, 94, 94, 92, 94, 94], "2mp": [94, 94, 94, 93, 95, 93]}
+FC_TIME = {"1mp": [2.9, 2.3, 2.8, 2.8, 2.1, 9.0], "2mp": [6.4, 5.1, 6.4, 6.5, 4.8, 23.8]}
+FC_CHROMA = [8.9, 11.5, 12.4, 12.7, 18.1, 16.6]
+FC_WARM = [3.2, 5.4, 6.1, 3.6, 9.4, 10.1]
+FC_LIGHT = [47.1, 45.0, 45.8, 43.9, 49.7, 43.6]
+FC_CLIP = [3.03, 1.11, 1.55, 2.61, 2.00, 1.08]
+FC_ITEMS = [("a fern leaf", "una hoja de helecho", [5, 1, 0, 0, 0, 0]),
+            ("fallen copper-colored leaves", "hojas cobrizas caídas", [2, 2, 2, 6, 6, 6]),
+            ("the woman looking slightly away", "la mujer mirando ligeramente a otro lado", [0, 3, 5, 6, 5, 2])]
+FC_SP = [("Shutter8", "Shutter eight"), ("DMD2", "D M D two"), ("BF16", "B F sixteen"), ("FP8", "F P eight"), ("LoRA", "Lora"),
+         ("RTX 5090", "R T X fifty ninety"), ("MOSS-Image", "Moss Image"), ("euler ancestral", "oiler ancestral"), ("euler", "oiler")]
+
+
+def fc_lines():
+    """The approved script (GUION.md), its English and Spanish lines, with spoken forms where the written word reads badly aloud."""
+    path = Path(r"I:/HaDeS_MOSS/videos/finetune_compare/GUION.md")
+    if not path.exists():
+        return []
+    text = path.read_text(encoding="utf-8")
+    pairs = re.findall(r"^\d+\. \*\*EN:\*\* (.*)\n\s+\*\*ES:\*\* (.*)$", text, flags=re.M)
+    out = []
+    for en, es in pairs:
+        spoken = en
+        for a, b in FC_SP:
+            spoken = spoken.replace(a, b)
+        out.append((en, es, spoken) if spoken != en else (en, es))
+    return out
+
+
+FC_LINES = fc_lines()
+
+
+def fc_grid(name, hl=None, caption="", height=900, top=10):
+    """A comparison sheet (6 configurations x 3 seeds), uncut; hl frames one configuration's column."""
+    w = height * 1860 / 1335
+    frame = ""
+    if hl is not None:
+        cw = w / 6
+        frame = (f'<div style="position:absolute;left:{hl * cw - 3}px;top:{height * 92 / 1860 - 3}px;'
+                 f'width:{cw + 6}px;height:{height * 1728 / 1860 + 6}px;border:6px solid #ffcc33;border-radius:6px;box-sizing:border-box"></div>')
+    cap = f'<div style="font:700 34px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:10px">{caption}</div>' if caption else ""
+    return (f'<div style="margin-top:{top}px;text-align:center;color:#fff">{cap}<div style="position:relative;width:{w}px;height:{height}px;margin:auto">'
+            f'<img src="{a7_data(FC_ASSETS / name)}" style="width:{w}px;height:{height}px;border-radius:6px">{frame}</div></div>')
+
+
+def fc_card(title, rows, top=200):
+    """A title in yellow and measured rows, big."""
+    body = "".join(f'<div style="font:700 46px Segoe UI,sans-serif;margin:22px 0">{t}</div>' for t in rows)
+    return (f'<div style="color:#fff;text-align:center;margin-top:{top}px"><div style="font:700 40px Segoe UI,sans-serif;color:#ffcc33;'
+            f'margin-bottom:30px">{title}</div>{body}</div>')
+
+
+def fc_table(title, head, rows, hl=None, top=110, note=""):
+    """Configurations as rows, measurements as columns; hl marks one row."""
+    th = "".join(f'<th style="padding:10px 26px;font:600 26px Segoe UI,sans-serif;color:#c9c9d1;text-align:{"left" if i == 0 else "right"}">{h}</th>'
+                 for i, h in enumerate(head))
+    trs = ""
+    for r, row in enumerate(rows):
+        bg = "background:#3a3214;" if r == hl else ""
+        trs += "<tr>" + "".join(f'<td style="{bg}padding:12px 26px;font:{700 if i == 0 else 600} 32px Segoe UI,sans-serif;'
+                                f'text-align:{"left" if i == 0 else "right"}">{c}</td>' for i, c in enumerate(row)) + "</tr>"
+    nt = f'<div style="font:400 24px Segoe UI,sans-serif;color:#9a9aa5;margin-top:22px">{note}</div>' if note else ""
+    return (f'<div style="color:#fff;margin-top:{top}px;text-align:center"><div style="font:700 40px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:26px">'
+            f'{title}</div><table style="margin:auto;border-collapse:collapse">{"<tr>" + th + "</tr>"}{trs}</table>{nt}</div>')
+
+
+def fc_bars(title, values, unit, vmax, labels=None, top=120, fmt="{:.1f}"):
+    """One horizontal bar per configuration."""
+    labels = labels or FC_NAMES
+    rows = "".join(f'<div style="display:flex;align-items:center;gap:20px;margin:16px 0"><div style="width:330px;text-align:right;font:700 30px Segoe UI,sans-serif">'
+                   f'{n}</div><div style="width:{max(6, 980 * v / vmax)}px;height:44px;background:{"#ffcc33" if i == 0 else "#8a8fa3"};border-radius:6px"></div>'
+                   f'<div style="font:700 30px Segoe UI,sans-serif">{fmt.format(v)}{unit}</div></div>' for i, (n, v) in enumerate(zip(labels, values)))
+    return (f'<div style="color:#fff;margin-top:{top}px;display:flex;flex-direction:column;align-items:center"><div style="font:700 40px Segoe UI,sans-serif;'
+            f'color:#ffcc33;margin-bottom:24px">{title}</div><div>{rows}</div></div>')
+
+
+def fc_crops(prompt, es):
+    """The six configurations' 512 x 512 crops at 100 % (512 image px = 512 video px), seed 1200, 2.4 MP: three per row."""
+    side = 512 * 1920 / W
+    cells = "".join(f'<div style="text-align:center"><img src="{a7_data(FC_ASSETS / f"crop_{prompt}_{a}.png")}" style="width:{side}px;height:{side}px;'
+                    f'border-radius:4px"><div style="font:700 24px Segoe UI,sans-serif;margin-top:6px">{n}</div></div>'
+                    for a, n in zip(FC_ARMS, FC_NAMES))
+    cap = "Recortes al 100 % · 2,4 MP · semilla 1200" if es else "100 % crops · 2.4 MP · seed 1200"
+    return (f'<div style="color:#fff;text-align:center;margin-top:0"><div style="font:600 28px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:10px">{cap}</div>'
+            f'<div style="display:grid;grid-template-columns:repeat(3,{side}px);gap:10px 18px;justify-content:center">{cells}</div></div>')
+
+
+def fc_thumbs(names):
+    cells = "".join(f'<div style="text-align:center"><img src="{a7_data(FC_ASSETS / f"thumb_p01_{a}.jpg")}" style="width:280px;height:373px;border-radius:6px">'
+                    f'<div style="font:700 24px Segoe UI,sans-serif;margin-top:8px">{n}</div></div>' for a, n in names)
+    return f'<div style="display:flex;gap:18px;justify-content:center;color:#fff">{cells}</div>'
+
+
+async def finetune_compare(d: Director):
+    """'The best MOSS-Image finetunes right now: an honest comparison': six configurations, 720 images, measured, no ranking.
+    The sheets and the measurements on cards; the Suite graph that rendered every image built on the canvas."""
+    es = d.language == "es"
+    after = d._after_voice
+    show = lambda h: d.js("(h) => window.__hv.show(h)", h)  # noqa: E731
+    HOLD = 6.0  # silent seconds on each sheet, to look at it
+    await d.camera({"box": [-60, -80, 2400, 1300]}, 10, pad=60, top=60)
+    await d.move(W * 0.97, H * 0.55, 10)
+
+    # 1. presentation
+    title = ('<div style="position:fixed;left:0;right:0;bottom:0;padding:40px 0 50px;text-align:center;color:#fff;'
+             'background:linear-gradient(transparent, rgba(10,10,12,0.97) 35%)">'
+             '<div style="font:900 64px Segoe UI Black,sans-serif">The best MOSS-Image finetunes right now</div>'
+             f'<div style="font:600 36px Segoe UI,sans-serif;color:#ffcc33;margin-top:10px">{"Una comparativa honesta" if es else "An honest comparison"}'
+             ' · HaDeS MOSS Suite</div></div>')
+    await d.js("(h) => window.__hv.show(h, 10)", fc_grid("1mp_p01_grid.jpg", height=980, top=-30) + title)
+    await d.hold(0.8)
+    for i in range(3):
+        await d.say(i)
+    await after(0.25)
+    await show(fc_card("Shutter8 = HaDeS (" + ("mío" if es else "mine") + ")",
+                       ["Juggernaut Moss Turbo · Kromoss · Latentia Candid · Shutter8",
+                        ("sin ganador: imágenes y mediciones" if es else "no winner: images and measurements")], top=330))
+    await d.say(3)
+    await d.say(4)
+    await after(0.25)
+
+    # 2. how it was made: the Suite graph that rendered every image
+    await d.js("() => window.__hv.hide()")
+    P = {"ld": (0, 0), "lat": (0, 520), "enh": (520, 0), "ks": (1060, 0), "save": (1520, 0), "tc": (1520, 620), "pv": (1980, 620)}
+    await d.say(5)
+    async with d.fast(3.0):
+        ld = await ap_add(d, "HaDeSMossLoader", "MOSS Loader", P["ld"])
+        await up_set(d, ld, {"unet_name": "HaDeS_MOSS_Shutter8_v1.0.safetensors", "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+                             "vae_name": "flux2-vae.safetensors"})
+        lat = await ap_add(d, "HaDeSMossLatent", "MOSS Latent", P["lat"])
+        await up_set(d, lat, {"aspect_ratio": "custom", "custom_width": 864, "custom_height": 1152, "seed": 1200})
+        enh = await ap_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+        await up_set(d, enh, {"mode": "as written", "idea": FC_PROMPT1, "negative": "", "seed": 1200})
+        ks = await ap_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+        await up_set(d, ks, {"seed": 1200, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "flow_shift": 5.0, "control_after_generate": "fixed"})
+        save = await ap_add(d, "SaveImage", "Save Image", P["save"])
+        tc = await ap_add(d, "HaDeSMossTextCheck", "MOSS Text Check", P["tc"])
+        pv = await ap_add(d, "PreviewAny", "Preview Any", P["pv"])
+        for a, out, b, inp in ((ld, "MODEL", ks, "model"), (ld, "CLIP", enh, "clip"), (ld, "VAE", ks, "vae"), (enh, "positive", ks, "positive"),
+                               (enh, "negative", ks, "negative"), (lat, "latent", ks, "latent_image"), (ks, "image", save, "images"),
+                               (ks, "image", tc, "image"), (ld, "CLIP", tc, "clip"), (tc, "report", pv, "source")):
+            await basic_link(d, a, out, b, inp, 500)
+        await d.js("() => { const c = window.__hv.app().canvas; c.deselectAll?.(); c.setDirty(true, true); }")
+    await d.camera({"box": [-60, -80, 2400, 1300]}, 900, pad=60, top=60)
+    await d.move(W * 0.97, H * 0.55)
+    await after(0.4)
+    await show(fc_card("720 " + ("imágenes" if es else "images"),
+                       [("20 prompts × 3 semillas" if es else "20 prompts × 3 seeds"),
+                        ("× 6 configuraciones" if es else "× 6 configurations"),
+                        "× 864 × 1152 (1.0 MP) " + ("y" if es else "and") + " 1344 × 1792 (2.4 MP)"], top=250))
+    await d.say(6)
+    await after(0.25)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([enh, ks], 900, pad=80, top=60)
+    await basic_point(d, enh, "mode")
+    await d.say(7)
+    await after(0.25)
+    await d.move(W * 0.97, H * 0.55)
+    head = ["", "", ""]
+    rows = [[n, r, ("FP8" if a.startswith("latentia") else "BF16")] for a, n, r in zip(FC_ARMS, FC_NAMES, FC_RECIPES)]
+    await show(fc_table("Las seis configuraciones" if es else "The six configurations", head, rows, hl=1,
+                        note=("mismo codificador de texto y VAE · shift 5 · prompt tal cual" if es else
+                              "same text encoder and VAE · shift 5 · prompt as written")))
+    await d.say(8)
+    await after(0.2)
+    await show(fc_table("Las seis configuraciones" if es else "The six configurations", head, rows, hl=3))
+    await d.say(9)
+    await after(0.2)
+    await show(fc_table("Las seis configuraciones" if es else "The six configurations", head, rows, hl=4))
+    await d.say(10)
+    await after(0.2)
+    await show(fc_card("BF16 · FP8", ["Shutter8 · Juggernaut · Kromoss: BF16",
+                                       ("Latentia Candid: FP8 (el archivo de Civitai)" if es else "Latentia Candid: FP8 (the Civitai file)")], top=330))
+    await d.say(11)
+    await after(0.25)
+
+    # 3. do they follow the prompt?
+    items = ["an old man", "a fishing net", "a doorway", "a navy blue sweater", "the man looking at the camera", "grey stubble on his face"]
+    await show(fc_card(("Prompt 1: seis comprobaciones, escritas antes de ver nada" if es else "Prompt 1: six checks, written before seeing anything"),
+                       [", ".join(items[:3]), ", ".join(items[3:])], top=300))
+    await d.say(12)
+    await after(0.2)
+    await show(fc_card(("El codificador de texto de MOSS (Qwen3.5-9B)" if es else "MOSS's own text encoder (Qwen3.5-9B)"),
+                       ['"Does this photograph show a fishing net?"', ("→ sí / no" if es else "→ yes / no")], top=330))
+    await d.say(13)
+    await after(0.2)
+    await show(fc_table(("Lista de comprobación: «sí»" if es else "Checklist: yes"), ["", "1.0 MP", "2.4 MP"],
+                        [[n, f"{a} %", f"{b} %"] for n, a, b in zip(FC_NAMES, FC_CHECK["1mp"], FC_CHECK["2mp"])],
+                        note=("120 comprobaciones × 3 semillas = 360 respuestas por celda" if es else "120 checks × 3 seeds = 360 answers per cell")))
+    await d.say(14)
+    await after(0.6)
+    await show('<div style="display:flex;flex-direction:column;align-items:center">' +
+               fc_grid("1mp_p17_grid.jpg", caption='"LUNA BAKERY" · "FRESH BREAD 7AM"', height=790, top=-20) +
+               fc_card("", [("Texto exacto: 15–17 de 18, todos" if es else "Exact text: 15–17 of 18, every model")], top=-10) + "</div>")
+    await d.say(15)
+    await after(0.6)
+    await show(fc_table(("Dónde se separan (sí, de 6 imágenes)" if es else "Where they differ (yes, of 6 images)"), [""] + FC_SHORT,
+                        [[es_ if es else en] + [str(v) for v in vs] for en, es_, vs in FC_ITEMS], top=260,
+                        note=("3 semillas × 2 tamaños" if es else "3 seeds × 2 sizes")))
+    await d.say(16)
+    await after(0.8)
+
+    # 4. the look
+    await show(fc_grid("1mp_p03_grid.jpg"))
+    await d.say(17)
+    await after(HOLD)
+    await show(fc_grid("1mp_p01_grid.jpg", hl=0))
+    await d.say(18)
+    await after(HOLD)
+    await show(fc_grid("1mp_p20_grid.jpg", hl=4))
+    await d.say(19)
+    await after(HOLD)
+    await show(fc_table(("Color, de media (1.0 MP)" if es else "Colour, on average (1.0 MP)"),
+                        ["", ("saturación" if es else "chroma"), ("calidez b*" if es else "warmth b*"), ("luminosidad L*" if es else "lightness L*"),
+                         ("luces quemadas" if es else "clipped highlights")],
+                        [[n, f"{c}", f"{b}", f"{l}", f"{k} %"] for n, c, b, l, k in zip(FC_NAMES, FC_CHROMA, FC_WARM, FC_LIGHT, FC_CLIP)],
+                        note=("CIE Lab · luces quemadas = píxeles con L* > 98" if es else "CIE Lab · clipped highlights = pixels above L* 98")))
+    await d.say(20)
+    await after(1.0)
+    await show(fc_grid("1mp_p04_grid.jpg"))
+    await d.say(21)
+    await after(HOLD)
+
+    # 4b. two more measurements
+    await show(fc_card(("Dos medidas más" if es else "Two more measurements"),
+                       [("composición entre semillas (r)" if es else "composition across seeds (r)"),
+                        ("caras entre semillas (ArcFace)" if es else "faces across seeds (ArcFace)")], top=330))
+    await d.say(22)
+    await after(0.25)
+    await show(fc_grid("1mp_p10_grid.jpg", caption=("Mismo prompt, tres semillas: ¿cuánto cambia la composición?" if es else
+                                                     "Same prompt, three seeds: how much does the layout change?"), height=860))
+    await d.say(23)
+    await after(1.5)
+    await show(fc_grid("1mp_p14_grid.jpg", caption=("¿Y la cara?" if es else "And the face?"), height=860))
+    await d.say(24)
+    await after(1.5)
+    await show(fc_card("", [("variedad → explorar" if es else "variety → exploring"), ("constancia → una serie" if es else "consistency → a series")],
+                       top=360))
+    await d.say(25)
+    await after(0.4)
+
+    # 4c. model by model
+    await show(fc_card(("Modelo a modelo" if es else "Model by model"), [("con los números" if es else "with the numbers")], top=400))
+    await d.say(26)
+    await after(0.2)
+    per = [("1mp_p05_grid.jpg", 0, "b* 3.2 · " + ("luces" if es else "highlights") + " 3.03 % · " + ("helecho" if es else "fern") + " 5/6 · r 0.63 · 2.9 s"),
+           ("1mp_p02_grid.jpg", 1, "6 " + ("pasos" if es else "steps") + " · 2.3 s · 2.4 MP: " + ("sombras" if es else "crushed") + " 0.46 % · r 0.71"),
+           ("1mp_p02_grid.jpg", 2, "r 0.53 (1.0 MP) · 0.61 (2.4 MP) " + ("frente a" if es else "vs") + " 0.62 · 0.71"),
+           ("1mp_p07_grid.jpg", 3, "L* 43.9 · " + ("caras" if es else "faces") + " 0.13 · " + ("hojas cobrizas" if es else "copper leaves") + " 6/6 · "
+            + ("mira a otro lado" if es else "looking away") + " 6/6"),
+           ("1mp_p20_grid.jpg", 4, "2.1 s · " + ("saturación" if es else "chroma") + " 18.1 · b* 9.4"),
+           ("1mp_p16_grid.jpg", 5, "b* 10.1 · r 0.45 · 9.0 s / 23.8 s")]
+    for k, (sheet, col, nums) in enumerate(per):
+        await show(fc_grid(sheet, hl=col, caption=f"{FC_NAMES[col]} · {nums}", height=880, top=-10))
+        await d.say(27 + k)
+        await after(3.0)
+
+    # 4d. more sheets, by eye
+    await show(fc_card(("Más hojas" if es else "More sheets"), [("a ojo" if es else "by eye")], top=400))
+    await d.say(33)
+    await after(0.3)
+    await show(fc_grid("1mp_p06_grid.jpg"))
+    await d.say(34)
+    await after(0.3)
+    await d.say(35)
+    await after(HOLD)
+    await show(fc_grid("1mp_p15_grid.jpg"))
+    await d.say(36)
+    await after(HOLD)
+    await show(fc_grid("1mp_p13_grid.jpg", caption=("«la tortuga vista desde abajo»" if es else '"the turtle seen from below"'), height=880, top=-10))
+    await d.say(37)
+    await after(HOLD)
+    await d.say(38)
+    await after(0.4)
+    await show(fc_grid("1mp_p18_grid.jpg"))
+    await d.say(39)
+    await after(HOLD + 2.0)
+
+    # 5. two sizes and 100 %
+    await show(fc_grid("2mp_p01_grid.jpg", caption="1344 × 1792 (2.4 MP)", height=880, top=-10))
+    await d.say(40)
+    await after(HOLD)
+    await show(fc_crops("p01", es))
+    await d.say(41)
+    await after(HOLD)
+    await show(fc_crops("p17", es))
+    await d.hold(HOLD)
+
+    # 6. speed
+    await show(fc_bars(("Segundos por imagen · 1.0 MP · RTX 5090" if es else "Seconds per image · 1.0 MP · RTX 5090"), FC_TIME["1mp"], " s", 24.0))
+    await d.say(42)
+    await after(0.4)
+    await show(fc_bars(("Segundos por imagen · 2.4 MP · RTX 5090" if es else "Seconds per image · 2.4 MP · RTX 5090"), FC_TIME["2mp"], " s", 24.0))
+    await d.say(43)
+    await after(0.2)
+    await d.say(44)
+    await after(1.0)
+
+    # 7. a shared miss
+    await show(fc_grid("1mp_p19_grid.jpg", caption=("«exactamente seis compañeros de trabajo»" if es else '"exactly six coworkers"'), height=880, top=-10))
+    await d.say(45)
+    await after(HOLD)
+    await show(fc_grid("2mp_p19_grid.jpg", caption="2.4 MP", height=880, top=-10))
+    await d.say(46)
+    await after(HOLD)
+
+    # 7b. do it yourself
+    await d.js("() => window.__hv.hide()")
+    await d.camera({"box": [-60, -80, 2400, 1300]}, 900, pad=60, top=60)
+    await d.say(47)
+    await after(0.2)
+    await d.camera([ld], 900, pad=140, top=60)
+    await basic_point(d, ld, "unet_name")
+    await d.say(48)
+    await after(0.4)
+    await d.move(W * 0.97, H * 0.55)
+    await show(fc_card(("Tutorial" if es else "Tutorial"), ["HaDeS MOSS Suite - Compare models and LoRAs", "MOSS Compare Sampler"], top=360))
+    await d.say(49)
+    await after(0.4)
+
+    # 8. your turn
+    await show('<div style="display:flex;flex-direction:column;align-items:center">' +
+               fc_card(("¿Cuál te gusta más?" if es else "Which one do you like?"), [], top=120) +
+               fc_thumbs([(a, n) for a, n in zip(FC_ARMS, FC_NAMES)]) + "</div>")
+    await d.say(50)
+    await after(0.3)
+    await d.say(51)
+    await after(0.3)
+    await show(fc_card(("En el artículo (enlace en la descripción)" if es else "In the article (link in the description)"),
+                       [("las 80 hojas, a 1.0 y 2.4 MP" if es else "all 80 sheets, at 1.0 and 2.4 MP"),
+                        ("todas las mediciones y el método" if es else "every measurement and the method")], top=330))
+    await d.say(52)
+    await after(0.3)
+
+    # 9. closing
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               fc_grid("1mp_p01_grid.jpg", height=980, top=-30) +
+               '<div style="position:fixed;left:0;right:0;bottom:0;padding:40px 0 50px;text-align:center;color:#fff;'
+               'background:linear-gradient(transparent, rgba(10,10,12,0.97) 35%)">'
+               '<div style="font:900 64px Segoe UI Black,sans-serif">HaDeS MOSS Suite</div>'
+               f'<div style="font:400 28px Segoe UI,sans-serif;color:#c9c9d1;margin-top:14px">{"Artículo, Suite y modelos: enlaces en la descripción" if es else "Article, Suite and models: links in the description"}</div></div>')
+    await d.say(53)
+    await d.say(54)
+    await d.end(1.5)
+
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -9233,7 +9588,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_fixed_pose": (FP_FILE, fixed_pose, FP_LINES),
           "adv_low_vram": (None, low_vram, LV_LINES),
           "adv_anime2photo": (None, anime_to_photo, A7_LINES),
-          "adv_photo2anime": (None, photo_to_anime, A8_LINES)}
+          "adv_photo2anime": (None, photo_to_anime, A8_LINES),
+          "finetune_compare": (None, finetune_compare, FC_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}

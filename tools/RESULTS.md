@@ -3722,3 +3722,60 @@ LoRA re-applied on every run (the variants alternate), so a draft that keeps its
   photo, seed 1200, MAE 7.9 / 255) was batch 1's first run after the server started; the example gives the same image in a first run
   and after a warm-up, so the measured image is the odd one (the known first-run difference, see Anime to Photo). Times on an RTX
   5090, warm, both styles: 19.3-20.0 s a photo (both descriptions written), 12.7-13.3 s when only the seed changes.
+
+## Finetune comparison at 8 steps: Shutter8, Juggernaut Moss Turbo, Kromoss, Latentia Candid (2026-12-05)
+
+Descriptive, no ranking. Shutter8 is ours (HaDeS); the others are community models. Files and hashes (SHA256 checked against the
+author's repository or Civitai page): HaDeS MOSS Shutter8 v1.0 Turbo 614dd117... (bf16), Juggernaut Moss Turbo v1 bc004c55... (bf16,
+Kandoo's Hugging Face = Civitai), Kromoss 54c863b9... (bf16, lodestones' Hugging Face; the Civitai upload by another user is a
+different file, not used), Kromoss 8-steps DMD2 LoRA 7683fe1f... (lodestones, distilled from MOSS-Image Base), Latentia Candid v1.0
+e817f40c... = Civitai's fp8_scaled file: the only model not in bf16, which may affect its fine texture.
+- Setup: same text encoder (qwen3.5 9b int8 convrot), VAE (flux2-vae), flow shift 5 and empty negative for all; prompt as written
+  (HaDeS MOSS Prompt Enhancer, mode 'as written'); 20 prompts (15 from the Shutter blind test + 5 new: diner, bakery sign, guitar hands,
+  six coworkers, rainy neon street) x seeds 1200-1202, at 864 x 1152 (1.0 MP) and 1344 x 1792 (2.4 MP): 720 images, rendered with HaDeS
+  MOSS Suite nodes (Loader, Latent, Prompt Enhancer, KSampler; Text Check on the quoted text) on a clean ComfyUI, RTX 5090.
+- Six configurations: Shutter8 8 steps CFG 1 euler / simple; Juggernaut at its author's recipe (6 steps CFG 1 euler_ancestral) and at
+  8 steps CFG 1 euler; Kromoss + its DMD2 LoRA 8 steps CFG 1 euler; Latentia (no turbo of its own) + the same neutral DMD2 LoRA,
+  8 steps CFG 1 euler, and at 25 steps CFG 3 euler as a non-turbo reference.
+- Checklist: 6 items per prompt written before any image was seen; MOSS's own text encoder (Qwen3.5-9B, core TextGenerate, no
+  sampling) answers yes / no per image. Colour in CIE Lab, every image resized to 864 x 1152 first; sharpness = variance of the
+  Laplacian (it also rises with noise and grain, so it is not 'more detail'); seed composition r = correlation of 24 x 32 grey
+  thumbnails between the 3 seeds (higher = composition changes less with the seed); seed face cos = ArcFace buffalo_l cosine between
+  the seeds' main faces on the 11 people prompts (higher = more alike faces across seeds).
+
+| 1.0 MP | checklist yes | s / image | L* | chroma | b* (warm +) | L* > 98 % | L* < 2 % | sharpness | seed comp. r | seed face cos |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Shutter8 | 338/360 (94 %) | 2.9 | 47.1 | 8.9 | 3.2 | 3.03 | 4.17 | 628 | 0.63 | 0.25 |
+| Juggernaut, author 6 steps | 340/360 (94 %) | 2.3 | 45.0 | 11.5 | 5.4 | 1.11 | 2.13 | 266 | 0.62 | 0.29 |
+| Juggernaut, 8 steps | 339/360 (94 %) | 2.8 | 45.8 | 12.4 | 6.1 | 1.55 | 1.84 | 442 | 0.53 | 0.20 |
+| Kromoss + DMD2 | 333/360 (92 %) | 2.8 | 43.9 | 12.7 | 3.6 | 2.61 | 3.96 | 270 | 0.54 | 0.13 |
+| Latentia (fp8) + DMD2 | 339/360 (94 %) | 2.1 | 49.7 | 18.1 | 9.4 | 2.00 | 1.98 | 396 | 0.54 | 0.17 |
+| Latentia (fp8), 25 steps CFG 3 | 337/360 (94 %) | 9.0 | 43.6 | 16.6 | 10.1 | 1.08 | 3.02 | 587 | 0.45 | 0.16 |
+
+| 2.4 MP | checklist yes | s / image | L* | chroma | b* (warm +) | L* > 98 % | L* < 2 % | sharpness | seed comp. r | seed face cos |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Shutter8 | 338/360 (94 %) | 6.4 | 50.1 | 9.2 | 3.5 | 2.35 | 2.94 | 694 | 0.69 | 0.34 |
+| Juggernaut, author 6 steps | 337/360 (94 %) | 5.1 | 47.5 | 11.7 | 6.0 | 0.80 | 0.46 | 203 | 0.71 | 0.32 |
+| Juggernaut, 8 steps | 340/360 (94 %) | 6.4 | 48.5 | 12.3 | 5.6 | 0.95 | 2.24 | 383 | 0.61 | 0.21 |
+| Kromoss + DMD2 | 334/360 (93 %) | 6.5 | 44.7 | 13.9 | 2.5 | 1.90 | 4.07 | 200 | 0.60 | 0.14 |
+| Latentia (fp8) + DMD2 | 342/360 (95 %) | 4.8 | 50.7 | 18.2 | 8.8 | 2.09 | 2.43 | 291 | 0.61 | 0.22 |
+| Latentia (fp8), 25 steps CFG 3 | 336/360 (93 %) | 23.8 | 44.2 | 16.8 | 10.5 | 0.55 | 2.81 | 387 | 0.45 | 0.14 |
+
+- Times: median seconds per image, warm (the first image of each model, with the load, left out), RTX 5090.
+- The checklist does not separate the models: 92-95 % for all six at both sizes, a 1-3 point spread (out of 360 answers per cell)
+  that is within what one or two items change. Where they differ, item by item (yes out of 6 = 3 seeds x 2 sizes): 'a fern leaf'
+  Shutter8 5, Juggernaut author 1, the rest 0; 'fallen copper-colored leaves' Kromoss and both Latentia 6, Shutter8 and both Juggernaut 2;
+  'the woman looking slightly away from the camera' Shutter8 0, Juggernaut author 3, Juggernaut 8 steps 5, Kromoss 6, Latentia DMD2 5,
+  Latentia 25 2; 'a visible breath cloud' Shutter8 2, Latentia 25 1, the rest 0.
+- Limits of the checklist: 'five fingers on each visible hand' got 0/6 from every model (the reader does not count fingers; not a
+  verdict on the hands); 'exactly six people' got 0-4/6 while by eye most images of prompt 19 show more than six people at all six
+  configurations (counting groups is a shared MOSS weakness here, and the reader's yes is not reliable for counts).
+- Text (HaDeS MOSS Text Check, prompts 8, 15, 17, 6 quoted strings x 3 seeds = 18 per cell, exact reads): 1.0 MP 15-17/18, 2.4 MP
+  15-17/18 for every configuration; the misses are small ('N°' for 'Nº', a dropped word).
+- Colour, by measurement and by eye on the sheets: Shutter8 has the lowest chroma (8.9 / 9.2) and a near-neutral balance (b* 3.2 / 3.5)
+  and the most clipped highlights of all six (3.03 / 2.35 % of pixels above L* 98); Latentia the highest chroma (16.6-18.2) and the
+  warmest balance (b* 8.8-10.5); Juggernaut and Kromoss in between (chroma 11.5-13.9). Darkest: Kromoss and Latentia at 25 steps (L* 43.6-44.7).
+- Faces found by ArcFace on the 33 people images per cell: 30-33 at 1.0 MP, 28-33 at 2.4 MP.
+- Sheets: I:/HaDeS_MOSS/finetune_compare/sheets/{1mp,2mp}/ (per prompt: 6 configurations x 3 seeds, and a 512 x 512 centre crop at
+  100 %); images, logs, checklist, vlm.json, local.json and report.md in I:/HaDeS_MOSS/finetune_compare/; originals with the workflow
+  in I:/HaDeS_MOSS/videos/comfy_output/finetune_compare/.
