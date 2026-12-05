@@ -237,12 +237,13 @@ class HaDeSMossTurbo:
                                              "at 8 for them). Other counts run, their quality is untested (tools/RESULTS.md)."}),
             },
             "optional": {
-                "cfg": ("FLOAT", {"default": TURBO_SETTINGS["cfg"], "min": 1.0, "max": 4.0, "step": 0.05, "round": 0.01,
+                "cfg": ("FLOAT", {"default": TURBO_SETTINGS["cfg"], "min": 1.0, "max": 6.0, "step": 0.05, "round": 0.01,
                                   "tooltip": "1.0 is what the turbo LoRAs were trained at. Above 1 the negative prompt takes part and each step runs "
                                              "the model twice (about 1.9x the time). Measured with one seed per prompt: Turbo 8-steps at 1.5 rendered "
                                              "10 hard prompts on SFT and Base without burning; on a merge with a turbo baked in, 1.25-1.5 brought back "
                                              "prompt details lost at 1.0, saturation rose with every step and 2.5 looked overdone; texture-heavy "
-                                             "prompts looked better at 1.0-1.2 (tools/RESULTS.md, \"Turbo LoRAs above CFG 1\")."}),
+                                             "prompts looked better at 1.0-1.2 (tools/RESULTS.md, \"Turbo LoRAs above CFG 1\"). Up to 6 for LoRAs made for CFG "
+                                             "above 1, such as Turbo Faithful (its recipe is CFG 2, the advanced examples use 3); above 3 is untested."}),
                 "sampler_name": (comfy.samplers.KSampler.SAMPLERS, {"default": TURBO_SETTINGS["sampler_name"],
                                                                     "tooltip": "euler: what the turbo LoRAs were trained and measured with; er_sde was used in the CFG runs above."}),
                 "scheduler": (comfy.samplers.KSampler.SCHEDULERS, {"default": TURBO_SETTINGS["scheduler"],
