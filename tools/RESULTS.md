@@ -3768,8 +3768,13 @@ e817f40c... = Civitai's fp8_scaled file: the only model not in bf16, which may a
   'the woman looking slightly away from the camera' Shutter8 0, Juggernaut author 3, Juggernaut 8 steps 5, Kromoss 6, Latentia DMD2 5,
   Latentia 25 2; 'a visible breath cloud' Shutter8 2, Latentia 25 1, the rest 0.
 - Limits of the checklist: 'five fingers on each visible hand' got 0/6 from every model (the reader does not count fingers; not a
-  verdict on the hands); 'exactly six people' got 0-4/6 while by eye most images of prompt 19 show more than six people at all six
-  configurations (counting groups is a shared MOSS weakness here, and the reader's yes is not reliable for counts).
+  verdict on the hands); 'exactly six people' got 0-4/6 and does not match a count by eye (the reader's yes is not reliable for counts).
+- Prompt 19 people counted by eye on all 36 images (2026-12-06, after a reader's comment; the first write-up said no configuration
+  drew six, which was wrong): exactly six in Juggernaut 8 steps 5/6 (1.0 MP 6 / 6 / 6, 2.4 MP 6 / 6 / 8), Juggernaut author recipe 1/6
+  (7 / 6 / 7, 7 / 7 / 7), Latentia 25 steps 1/6 (7 / 6 / 7, 7 / 7 / 7), Shutter8 0/6 (9 / 8 / 8, 8 / 8 / 8), Kromoss 0/6
+  (7 / 8 / 7, 8 / 7 / 7), Latentia + DMD2 0/6 (7 / 7 / 7, 7 / 8 / 7); seeds 1200 / 1201 / 1202. Partly hidden people can make a
+  count off by one; the three images counted six in the closest look (Juggernaut 8 steps 1.0 MP s1200 and 2.4 MP s1201, Latentia
+  25 1.0 MP s1201) were checked at full size. Sheets in I:/HaDeS_MOSS/finetune_compare/check_p19.
 - Text (HaDeS MOSS Text Check, prompts 8, 15, 17, 6 quoted strings x 3 seeds = 18 per cell, exact reads): 1.0 MP 15-17/18, 2.4 MP
   15-17/18 for every configuration; the misses are small ('N°' for 'Nº', a dropped word).
 - Colour, by measurement and by eye on the sheets: Shutter8 has the lowest chroma (8.9 / 9.2) and a near-neutral balance (b* 3.2 / 3.5)
