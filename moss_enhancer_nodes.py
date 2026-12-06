@@ -17,6 +17,7 @@ import node_helpers
 
 from .moss_common import format_info
 from .moss_pipeline_nodes import compile_layout, snap16
+from .moss_styles import STYLES
 
 VISION_BLOCK = "<|vision_start|><|image_pad|><|vision_end|>"
 MODES = ["caption", "detailed", "layout", "as written"]
@@ -133,6 +134,34 @@ specific, unexpected scene there, not the most obvious one. Vary the people: dif
 ethnicities and builds; no lone young woman posing for the camera unless the subject area is a portrait."""
 
 
+# Style selector: 295 style names measured as recognised by MOSS-Image models (moss_styles.py, tools/RESULTS.md). The
+# prompt gets the measured form "<Style>. <prompt>"; franchise / brand entries read "In a style inspired by <name>".
+STYLE_OFF, STYLE_RANDOM = "off", "random"
+STYLE_CHOICES = [STYLE_OFF, STYLE_RANDOM] + [label for _, label, _ in STYLES]
+_STYLE_BY_LABEL = {label: (label, inspired) for _, label, inspired in STYLES}
+
+
+def pick_style(style, seed):
+    """-> (label, words for the prompt), or None when off. random: the seed picks one, the same seed the same style."""
+    if not style or style == STYLE_OFF:
+        return None
+    if style == STYLE_RANDOM:
+        _, label, inspired = random.Random(f"style:{seed}").choice(STYLES)
+    elif style in _STYLE_BY_LABEL:
+        label, inspired = _STYLE_BY_LABEL[style]
+    else:
+        raise ValueError(f"MOSS Prompt Enhancer: style '{style}' is not in this version's list")
+    return label, (f"In a style inspired by {inspired}" if inspired else label)
+
+
+def with_style(prompt, words):
+    """The measured form: '<Style>. <prompt>' (left as is when the prompt already starts with it)."""
+    prompt = prompt.strip()
+    if prompt.lower().startswith(words.lower()):
+        return prompt
+    return f"{words}. {prompt}"
+
+
 def surprise_brief(seed):
     rng = random.Random(seed)
     return rng.choice(SURPRISE_MEDIA), rng.choice(SURPRISE_SUBJECTS), rng.choice(SURPRISE_PLACES)
@@ -143,11 +172,14 @@ def instructions(mode, has_image, surprise=False):
             + (_SURPRISE if surprise else ""))
 
 
-def user_message(idea, mode, width, height, negative, brief=None):
+def user_message(idea, mode, width, height, negative, brief=None, style=None):
     if brief:
         parts = ["No idea: invent one.\nMedium: {}\nSubject area: {}\nPlace and time: {}".format(*brief)]
     else:
         parts = [f"Idea:\n{idea.strip()}" if idea.strip() else "No written idea: use the image."]
+    if style:
+        parts.append(f"Style, chosen by the user: {style}. Describe everything in this style; it replaces any medium or style "
+                     "the idea or the image has. Describe its look in your own words.")
     if negative.strip():
         parts.append(f"Keep out of the image:\n{negative.strip()}")
     if mode == "layout":
@@ -385,6 +417,14 @@ class HaDeSMossPromptEnhancer:
                 "edit_megapixels": ("FLOAT", {"default": 1.0, "min": 0.25, "max": 4.0, "step": 0.05, "tooltip":
                     "Edit mode: the reference is resized to this area with its aspect kept (16 px grid); width / height out are that size, "
                     "so link them to the MOSS Latent's custom_width / custom_height to generate at the reference's size."}),
+                "style": (STYLE_CHOICES, {"default": STYLE_OFF, "tooltip":
+                    "Puts a style in front of the prompt as '<Style>. <prompt>', in every mode; with caption, detailed or layout the "
+                    "model also writes the description in that style, and it replaces any medium the idea names. random: the seed "
+                    "picks one of the list. The 295 names are styles MOSS-Image models recognise (measured on SFT, Base and Sakuga8, "
+                    "tools/RESULTS.md); how strongly each shows depends on the model and the subject. Some entries are written as "
+                    "'in a style inspired by' a franchise, studio, game or brand the model already knows: the Suite is not affiliated "
+                    "with them, and what you generate and publish is your responsibility. Names of artists are not in the list; type "
+                    "them in the idea if you want one."}),
             },
         }
 
@@ -401,8 +441,15 @@ class HaDeSMossPromptEnhancer:
                    "sampler and the text.")
 
     def enhance(self, clip, idea, mode, width, height, temperature, seed, max_tokens, image=None, negative="", edit_format=EDIT_OFF, vae=None,
-                edit_megapixels=1.0):
+                edit_megapixels=1.0, style=STYLE_OFF):
         width, height = snap16(width), snap16(height)
+        picked = pick_style(style, seed)
+        words = picked[1] if picked else None
+        # the model is told only our own label: a franchise / brand name it sees ends up in the description without
+        # "inspired by" (2 of 3 captions on 2026-12-06); the name goes only into the "In a style inspired by" prefix
+        told = picked[0] if picked else None
+        style_info = (f" | style{' (random)' if style == STYLE_RANDOM else ''}: {picked[0]}" if picked else "")
+        style_meta = {"style": picked[0] if picked else None, "style_prompt": words, "style_random": style == STYLE_RANDOM}
         negative = negative or ""
         neg_text = negative.strip() or DEFAULT_NEGATIVE
         editing = edit_format != EDIT_OFF
@@ -427,20 +474,23 @@ class HaDeSMossPromptEnhancer:
         if mode == "as written":
             if not idea.strip():
                 raise ValueError("MOSS Prompt Enhancer: as written needs an idea to encode")
-            prompt = idea
+            prompt = with_style(idea, words) if words else idea
             info = format_info("HaDeS MOSS Prompt Enhancer | as written (no generation)"
-                               + (f" | edit {edit_format}, reference {width}x{height}" if editing else (" | image ignored" if image is not None else "")),
+                               + (f" | edit {edit_format}, reference {width}x{height}" if editing else (" | image ignored" if image is not None else ""))
+                               + style_info,
                                "prompt_enhancer", mode=mode, width=width, height=height, image=editing, decode_fallback=False, notes=[],
-                               prompt=prompt, negative=neg_text, edit_format=edit_format)
+                               prompt=prompt, negative=neg_text, edit_format=edit_format, **style_meta)
             return {"ui": {"text": [prompt]}, "result": (*outputs(prompt), prompt,
                                                          json.dumps({"caption": prompt, "width": width, "height": height}, ensure_ascii=False), width, height, info)}
         brief = surprise_brief(seed) if mode == "detailed" and not idea.strip() and image is None else None
+        if brief and told:  # the chosen style takes the drawn medium's place
+            brief = (told,) + brief[1:]
         if not idea.strip() and image is None and brief is None:
             raise ValueError("MOSS Prompt Enhancer: write an idea, connect an image, or both (or use detailed mode with both empty for a random prompt)")
         if not hasattr(clip, "generate"):
             raise ValueError("MOSS Prompt Enhancer: this CLIP cannot generate text; use MOSS-Image's text encoder (type moss_image)")
         images = [fit_image(image)] if image is not None else []
-        text = chat(instructions(mode, bool(images), surprise=bool(brief)), user_message(idea, mode, width, height, negative, brief), len(images))
+        text = chat(instructions(mode, bool(images), surprise=bool(brief)), user_message(idea, mode, width, height, negative, brief, told), len(images))
         tokens = clip.tokenize(text, images=images) if images else clip.tokenize(text)
         with decode_fallback() as state:
             ids = clip.generate(tokens, do_sample=temperature > 0, max_length=max_tokens, temperature=max(temperature, 0.01),
@@ -454,6 +504,8 @@ class HaDeSMossPromptEnhancer:
             if not prompt:
                 raise ValueError("MOSS Prompt Enhancer: the answer has no caption (raise max_tokens if it was cut, or try another seed). "
                                  "Answer starts: " + answer[:400])
+            if words:
+                prompt = with_style(prompt, words)
             draft = json.dumps({"caption": prompt, "width": width, "height": height}, ensure_ascii=False)
         else:
             obj = first_json(answer)
@@ -461,6 +513,8 @@ class HaDeSMossPromptEnhancer:
                 raise ValueError("MOSS Prompt Enhancer: no JSON layout in the answer (raise max_tokens if it was cut). Answer starts: "
                                  + answer[:400])
             draft_obj, notes = fit_draft(obj, width, height)
+            if words:
+                draft_obj["summary"]["caption"] = with_style(draft_obj["summary"]["caption"], words)
             draft = json.dumps(draft_obj, ensure_ascii=False, indent=2)
             if draft_obj["items"]:
                 prompt = compile_layout(draft_obj)[0]
@@ -470,12 +524,12 @@ class HaDeSMossPromptEnhancer:
                              "draft's dropped list for the Layout Editor (IMPORT, then PLACE)")
         info = format_info(f"HaDeS MOSS Prompt Enhancer | {mode}" + (f" | {width}x{height}" if mode == "layout" else "")
                            + (" | image" if images else "") + (f" | edit {edit_format}, reference {width}x{height}" if editing else "")
-                           + (" | random: {} / {} / {}".format(*brief) if brief else "")
+                           + (" | random: {} / {} / {}".format(*brief) if brief else "") + style_info
                            + f" | {len(prompt)} chars"
                            + (" | torch decode fallback" if fallback else "") + "".join(f"\nnote: {n}" for n in notes),
                            "prompt_enhancer", mode=mode, width=width, height=height, image=bool(images), decode_fallback=fallback, notes=notes,
                            prompt=prompt, negative=neg_text, edit_format=edit_format,
-                           random_brief=list(brief) if brief else None)
+                           random_brief=list(brief) if brief else None, **style_meta)
         return {"ui": {"text": [prompt]}, "result": (*outputs(prompt), prompt, draft, width, height, info)}
 
 

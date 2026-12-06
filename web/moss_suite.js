@@ -266,16 +266,20 @@ const INSTALLERS = {
                 const m = mode();
                 const fmt = widget(node, "edit_format")?.value;
                 const edit = fmt && fmt !== "off" ? ` · EDIT ${fmt}` : "";
-                if (m === "as written") return `AS WRITTEN · plain prompt box, no generation${edit}`;
+                const st = widget(node, "style")?.value;
+                const style = !st || st === "off" ? "" : st === "random" ? " · random style from the seed" : ` · ${st}`;
+                if (m === "as written") return `AS WRITTEN · plain prompt box, no generation${style}${edit}`;
                 const ideaEmpty = !String(widget(node, "idea")?.value ?? "").trim();
                 const what = m === "layout" ? `LAYOUT · ${num(node, "width")} × ${num(node, "height")}`
                     : m === "detailed" ? (ideaEmpty && !imageLinked() ? "DETAILED · random prompt from the seed" : "DETAILED") : "CAPTION";
-                return `${what} · temp ${num(node, "temperature").toFixed(2)}${imageLinked() ? " · + image" : ""}${edit} · MOSS text encoder`;
+                return `${what} · temp ${num(node, "temperature").toFixed(2)}${imageLinked() ? " · + image" : ""}${style}${edit} · MOSS text encoder`;
             },
         });
         styleWidgets(node, {
             sliders: { temperature: [0, 1.5], edit_megapixels: [0.25, 4] },
-            dimmed: (name) => (UNUSED[mode()]?.has(name) ?? false) || (name === "edit_megapixels" && (widget(node, "edit_format")?.value ?? "off") === "off"),
+            // a random style reads the seed, even in "as written"
+            dimmed: (name) => ((UNUSED[mode()]?.has(name) ?? false) && !(name === "seed" && widget(node, "style")?.value === "random"))
+                || (name === "edit_megapixels" && (widget(node, "edit_format")?.value ?? "off") === "off"),
         });
     },
     HaDeSMossLatent(node) {

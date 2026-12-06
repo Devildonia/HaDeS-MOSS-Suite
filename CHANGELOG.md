@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **MOSS Prompt Enhancer:** a `style` list with 295 styles that MOSS-Image models recognise, plus `off` and `random` (the seed picks one). The style goes in front of the prompt as `<Style>. <prompt>` in every mode; in `caption`, `detailed` and `layout` the model also writes the description in that style. Franchise, studio, game and brand entries have a generic name of our own and are prompted as "In a style inspired by <name>"; the README says the Suite is not affiliated with them. There are no names of artists or other people. Each style was measured on SFT, Base and Sakuga8 (4 subjects each) and kept after a review by eye; see `tools/RESULTS.md`, "Prompt Enhancer style list".
+
 ## [1.0.4] - 2026-12-05
 
 ### Added

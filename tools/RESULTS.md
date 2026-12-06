@@ -3877,3 +3877,80 @@ negative; one seed per prompt):
   1344 x 1792 sample prompts, speed against BF16 on the same run.
 - Files: I:/models/diffusion_models/compare (the three Sakuga8 files, nowhere else), I:/HaDeS_MOSS/sakuga8_release/quant (scripts,
   renders, measure.json, sheets).
+
+## Prompt Enhancer style list: which style names MOSS recognises (2026-12-06)
+
+The question was which style names to offer in the Prompt Enhancer's style selector. Scripts and every image are in `I:/HaDeS_MOSS/style_injector` (`render.py`, `judge.py`, `sheets.py`, `fox_sheets.py`).
+
+**Candidates (296).** Style names are taken from the wildcard lists of lumenastrum/clio-style-preview. Only the names are used, never its descriptions. Added to them:
+
+- the Suite's surprise media;
+- 17 styles removed from a first cut and put back by the maintainer, because the model is uncensored and the list should not censor it either;
+- 90 franchise, studio, game or brand styles.
+
+Two groups are left out entirely: person names (painters, photographers, illustrators, even public-domain ones) and anything sexual. A user can still type a name by hand. Each franchise entry is shown under a generic name of our own and prompted as "In a style inspired by <name>."
+
+**Render.**
+
+- Prompt: "<Style>. <subject>" in "as written" mode, empty negative, seed 1200, 864 x 1152.
+- Text encoder qwen3.5 9b int8 convrot, flux2-vae.
+- Subjects:
+  - an elderly fisherman on a dock;
+  - a mountain lake with a cabin;
+  - a red fox in a snowy forest;
+  - an adult woman in a long coat on a city sidewalk.
+- Each style ran on four subjects in each of three models, plus one baseline per model and subject with no style, for 3,564 images.
+
+| Model | LoRA | CFG | Shift | Median time per image |
+|---|---|---:|---:|---:|
+| SFT | Turbo SFT v1.0 | 1 | 5 | 2.7 s |
+| Base | Turbo Base v2.0 | 1 | 5 | 2.7 s |
+| Sakuga8 | none | 3.5 | 9 | 4.7 s |
+
+All three ran 8 steps, euler / simple.
+
+**Automatic filter.** MOSS's own text encoder (Qwen3.5-9B through TextGenerate, no sampling) answered "Is this image in the style of: <style>? Answer only yes or no." for each styled image and for the baseline. A style counts as recognised on a subject when the styled image gets yes and the baseline gets no. For franchise entries, the question names the franchise.
+
+Styles recognised on at least 2 of the 4 subjects:
+
+| Section | Styles | SFT | Base | Sakuga8 |
+|---|---:|---:|---:|---:|
+| Anime and manga | 15 | 10 | 12 | 13 |
+| Cartoon | 4 | 3 | 3 | 3 |
+| Comics | 11 | 7 | 10 | 8 |
+| Drawing | 20 | 13 | 14 | 13 |
+| Photography | 36 | 18 | 18 | 21 |
+| Design and print | 25 | 11 | 14 | 13 |
+| 3D, craft and sculpture | 20 | 10 | 12 | 11 |
+| Digital painting and illustration | 16 | 10 | 10 | 12 |
+| Painting | 24 | 11 | 12 | 13 |
+| Suite surprise media | 18 | 12 | 12 | 12 |
+| Put back (no censorship) | 17 | 8 | 8 | 13 |
+| Inspired by (franchise / brand) | 90 | 26 | 48 | 37 |
+| **All** | **296** | **139** | **173** | **169** |
+
+- 208 of the 296 reach 2 of 4 subjects on at least one model.
+- 37 reach no subject on any model.
+- Baseline images that already got a yes: SFT 49, Base 33, Sakuga8 38, out of 1,184 questions each.
+
+**The filter is not reliable; the maintainer's eye decided.**
+
+- It misses styles that are tied to a kind of subject. "1950s pin-up illustration" was recognised only on the woman, while the fox comes out as a clearly 1950s painted calendar illustration on all three models. "1930s rubber hose cartoon" scores 0/0/1 and is one of the clearest changes.
+- It also says yes to franchise entries for costume details (straps, hair colour, black robes) even where the line work changes little.
+- By eye, franchise entries take the line work of the show. No recognisable character appears unless the prompt names or describes one.
+- The fox turned out to be the best subject for seeing a style, and fox-only sheets were made for the review.
+- After reviewing the sheets (the 88 styles the filter rejects, and the fox sheets of all 296), the maintainer kept **all 296**, noting how many Base recognises, even where only partly. One was then taken out as a person's name: "Symmetrical pastel comedy film still", inspired by Wes Anderson films. The list in the node has **295**.
+
+The per-model numbers above are Qwen's, not a ranking of the styles.
+
+**The selector in the node.**
+
+- **Same image as the measurement:** the Prompt Enhancer with the `style` widget gives the measured image. Checked on three cases: Base pin-up fox, Base Ghibli-inspired fox, and Sakuga8 rubber hose fisherman. The mean difference against the measured JPEG q90 files is 1.6–3.0 / 255, which is the JPEG loss.
+- **The franchise name in caption mode:** the first version told the model the style as written, "In a style inspired by <name>". The model then repeated the name in the description without "inspired by" in 2 of 3 captions, for example "rendered in the gritty, high-contrast style of Attack on Titan".
+  - Asking it not to repeat the name did not fix it.
+  - Now the model is told only our own label, and the name appears only in the prefix. Result: 0 of 12 captions with the name in the description (6 franchise styles, fox and woman, seeds 1 and 2).
+- **UI (frontend 1.59.6, clean 8189 instance):** the list (298 entries with `off` and `random`) and its filter, the status line and execution were checked in all three views:
+  - classic canvas with HaDeS widgets: `as written` with pin-up;
+  - classic canvas with standard widgets: `caption` with a franchise style;
+  - Nodes 2.0 / Vue: `caption` with `random`, seed 1234.
+- **Workflow:** the chosen style is kept after a page reload. With `random`, the seed row stays active in `as written`, because the seed picks the style.

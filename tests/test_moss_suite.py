@@ -2147,6 +2147,60 @@ class TestPromptEnhancer(unittest.TestCase):
         enhancer.HaDeSMossPromptEnhancer().enhance(clip2, "a fox", "detailed", 1024, 1024, 0.7, 7, 256)
         self.assertNotIn("No idea is given", clip2.seen[0])
 
+    def test_style_selector(self):
+        """2026-12-06: 295 measured style names (296 measured, Wes Anderson films removed: a person); the prompt gets the measured form '<Style>. <prompt>', franchise / brand
+        entries read 'In a style inspired by <name>', random is decided by the seed, and the widget is the last input."""
+        moss_styles = importlib.import_module(f"{PACK}.moss_styles")
+        labels = [label for _, label, _ in moss_styles.STYLES]
+        self.assertEqual(len(labels), 295)
+        self.assertEqual(len(set(labels)), 295)
+        self.assertEqual(enhancer.STYLE_CHOICES[:2], ["off", "random"])
+        self.assertEqual(list(enhancer.HaDeSMossPromptEnhancer.INPUT_TYPES()["optional"])[-1], "style")
+        node = enhancer.HaDeSMossPromptEnhancer()
+        # off and the default leave the prompt alone
+        self.assertEqual(node.enhance(FakeClip("x"), "a red fox", "as written", 1024, 1024, 0.7, 0, 256)["result"][2], "a red fox")
+        # as written: the measured form
+        out = node.enhance(FakeClip("x"), "a red fox", "as written", 1024, 1024, 0.7, 0, 256, style="1950s pin-up illustration")["result"]
+        self.assertEqual(out[2], "1950s pin-up illustration. a red fox")
+        self.assertEqual(out[0], [["cond", out[2]]])
+        meta = common.parse_info_meta(out[6])
+        self.assertEqual((meta["style"], meta["style_prompt"], meta["style_random"]), ("1950s pin-up illustration", "1950s pin-up illustration", False))
+        # franchise / brand: generic label in the list, always "inspired by" in the prompt
+        ghibli = next(label for _, label, ins in moss_styles.STYLES if ins == "Studio Ghibli films")
+        out = node.enhance(FakeClip("x"), "a red fox", "as written", 1024, 1024, 0.7, 0, 256, style=ghibli)["result"]
+        self.assertEqual(out[2], "In a style inspired by Studio Ghibli films. a red fox")
+        self.assertNotIn("Ghibli", ghibli)
+        # caption: the model is told the style, and the caption gets the prefix once
+        clip = FakeClip('{"caption": "A red fox sits in deep snow."}')
+        out = node.enhance(clip, "a fox", "caption", 1024, 1024, 0.7, 0, 256, style="Cel shading")["result"]
+        self.assertEqual(out[2], "Cel shading. A red fox sits in deep snow.")
+        self.assertIn("Style, chosen by the user: Cel shading.", clip.seen[0])
+        # franchise / brand: the model sees only our label, the name is only in the prefix
+        clip = FakeClip('{"caption": "A fox in a pastoral painted scene."}')
+        out = node.enhance(clip, "a fox", "caption", 1024, 1024, 0.7, 0, 256, style=ghibli)["result"]
+        self.assertNotIn("Ghibli", clip.seen[0])
+        self.assertIn(f"Style, chosen by the user: {ghibli}.", clip.seen[0])
+        self.assertEqual(out[2], "In a style inspired by Studio Ghibli films. A fox in a pastoral painted scene.")
+        self.assertEqual(json.loads(out[3])["caption"], out[2])
+        clip = FakeClip('{"caption": "Cel shading. A fox."}')
+        self.assertEqual(node.enhance(clip, "a fox", "caption", 1024, 1024, 0.7, 0, 256, style="Cel shading")["result"][2], "Cel shading. A fox.")
+        # random: the same seed the same style, seeds spread over the list
+        picks = [node.enhance(FakeClip("x"), "a fox", "as written", 1024, 1024, 0.7, s, 256, style="random")["result"] for s in (3, 3, 4)]
+        self.assertEqual(picks[0][2], picks[1][2])
+        self.assertTrue(common.parse_info_meta(picks[0][6])["style_random"])
+        self.assertGreater(len({enhancer.pick_style("random", s)[0] for s in range(60)}), 40)
+        # surprise (detailed, empty idea): the style takes the drawn medium's place
+        clip = FakeClip('{"caption": "An invented scene."}')
+        node.enhance(clip, "", "detailed", 1024, 1024, 0.7, 7, 256, style="Cel shading")
+        self.assertIn("Medium: Cel shading", clip.seen[0])
+        # layout: the summary caption starts with the style
+        answer = ('{"width": 512, "height": 512, "summary": {"caption": "A poster.", "canvas": "single"},'
+                  '"items": [{"label": "text", "caption": "Bold title.", "text": "HELLO", "bbox": [100, 20, 900, 200]}]}')
+        draft = json.loads(node.enhance(FakeClip(answer), "a poster", "layout", 1024, 768, 0.0, 1, 512, style="Cel shading")["result"][3])
+        self.assertEqual(draft["summary"]["caption"], "Cel shading. A poster.")
+        with self.assertRaisesRegex(ValueError, "not in this version's list"):
+            node.enhance(FakeClip("x"), "a fox", "as written", 1024, 1024, 0.7, 0, 256, style="no such style")
+
     def test_decode_fallback_only_on_stride_errors(self):
         try:
             import comfy_kitchen
