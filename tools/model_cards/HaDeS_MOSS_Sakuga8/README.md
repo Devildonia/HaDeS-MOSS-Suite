@@ -18,8 +18,15 @@ An eight-step anime model for MOSS-Image in ComfyUI, in one file. It starts from
 | File | Precision | Size | SHA-256 |
 |---|---|---|---|
 | `HaDeS_MOSS_Sakuga8_v1.0.safetensors` | BF16 | 10.16 GB (9.47 GiB) | `e1158207fdbd082ed9b34df2b86ea8ba1e33b2f17e1a53e25a4a9b88b095a8db` |
+| `HaDeS_MOSS_Sakuga8_v1.0_int8_convrot.safetensors` | int8 ConvRot | 5.41 GB | `b1267d9e4f5f7778085f2b98f439af79a9b2622ebe7b3bf46db21f09062b91a7` |
+| `HaDeS_MOSS_Sakuga8_v1.0_HMS_v1.safetensors` | HMS v1 | 3.96 GB | `1380d89fcad6538046ebdc17cc544578aa2ebbd74ef716d1803b2734e43b19d3` |
 
-This is **only the diffusion model**; it does not contain the MOSS text encoder or VAE.
+These are **only the diffusion model**; they do not contain the MOSS text encoder or VAE.
+
+**Smaller files**, made from the BF16 file with the HaDeS MOSS Suite's MOSS Model Saver and loaded the same way, with the same settings:
+- **int8 ConvRot** (the layout of Comfy-Org's `*_int8_convrot` files): very close to BF16. On the 12 test prompts below, mean pixel difference 7.7 / 255 (2.1 % at thumbnail size), the same compositions, both quoted texts right.
+- **HMS v1** (the Suite's own W4A8 / W6A8 quantization, calibrated at 8 steps, CFG 3.5, euler / simple): for less VRAM. Same compositions, more details change (12.2 / 255, 3.5 %); one of the two quoted texts lost a letter.
+- Both about 3 s per image at 864 x 1152 on an RTX 5090. One seed per prompt; details in [`tools/RESULTS.md`](https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md), "HaDeS MOSS Sakuga8 v1.0 int8 ConvRot and HMS v1".
 
 ## Sample images
 

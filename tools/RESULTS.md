@@ -3842,3 +3842,33 @@ Faithful CFG (QwenLook 0.60; CFG 3.5 = the 0.60 images above, same graph):
   (it still appears sometimes); the model recognises many styles, characters and artists by name. The card's and Civitai's samples
   (seed 1200, 1344 x 1792, negative `worst quality, bad anatomy, jpeg artifacts, 3D render, realistic` on most) are single outcomes
   chosen by the maintainer, not a success rate.
+
+## HaDeS MOSS Sakuga8 v1.0 int8 ConvRot and HMS v1 (2026-12-06)
+
+Both made from the released BF16 file with MOSS Model Saver (Suite 1.0.4) on a clean ComfyUI, RTX 5090: int8 ConvRot (Comfy-Org layout,
+14 s) and HMS v1 calibrated at the model's own settings (8 steps, CFG 3.5, euler / simple; the Saver calibrates at the model's default
+flow shift 5, not the 9 used to sample; 328 s). Header: title, author, licence apache-2.0 and the BF16 recipe with credits (tensor bytes
+unchanged by the header rewrite).
+
+| File | Size | SHA256 |
+|---|---|---|
+| `HaDeS_MOSS_Sakuga8_v1.0_int8_convrot.safetensors` | 5,413,699,774 bytes (5.41 GB) | `b1267d9e4f5f7778085f2b98f439af79a9b2622ebe7b3bf46db21f09062b91a7` |
+| `HaDeS_MOSS_Sakuga8_v1.0_HMS_v1.safetensors` | 3,955,670,948 bytes (3.96 GB) | `1380d89fcad6538046ebdc17cc544578aa2ebbd74ef716d1803b2734e43b19d3` |
+
+Against the BF16 file on the 12 anime test prompts above (seed 1200, 864 x 1152, 8 steps, CFG 3.5, euler / simple, shift 9, empty
+negative; one seed per prompt):
+
+| Measure | int8 ConvRot | HMS v1 |
+|---|---|---|
+| Mean absolute difference, full size (0-255), mean (min-max) | 7.7 (3.1-14.0) | 12.2 (6.6-26.6) |
+| Same at 48 x 64 px (composition), % | 2.10 (0.84-3.64) | 3.48 (1.92-7.27) |
+| Laplacian variance, mean (BF16 772) | 754 | 772 |
+| Quoted text exact ("MORI CAFE", "NEON HORIZON") | 2 / 2 | 1 / 2 |
+
+- Same compositions in 12 / 12 for both. int8 is very close to BF16 (smaller differences than the HaDeS MOSS v1.0 Turbo int8 above:
+  12.5 / 255 and 2.87 %). HMS changes more details: the swordswoman's sword and hands (the largest difference, 26.6), a sleeve, the
+  robot's mouth; on the poster the title moved behind the Chinese line and "NEON" lost its first letter.
+- Time per image (warm, including decode and save) about 3 s for both at 864 x 1152. Not measured: other seeds and sizes, the
+  1344 x 1792 sample prompts, speed against BF16 on the same run.
+- Files: I:/models/diffusion_models/compare (the three Sakuga8 files, nowhere else), I:/HaDeS_MOSS/sakuga8_release/quant (scripts,
+  renders, measure.json, sheets).
