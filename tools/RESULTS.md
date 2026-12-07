@@ -3967,3 +3967,30 @@ An outside audit of HEAD 2ebe001 reported 19 findings. Each one was checked agai
 - **Not checked:** the package ZIP was not rebuilt (comfy-cli is not installed here; CI builds its own). The training and pair tools (`--grad-check` in every `--ref-checkpoint` mode, plan recipe seal, wait deadlines) compile and the guard has tests, but no training run was made with them.
 
 - **Two UI fixes reported by the user (same day):** with HaDeS Anima Suite installed, MOSS tooltips stayed on screen after a menu was opened (both suites set `window._hadesTooltipGlobalInit`; Anima loads first, so the MOSS hide listeners were never added); and the style list opened at the top. Checked on a clean 8189 instance with the Suite and HaDeS Anima Suite (frontend 1.59.6) in the classic HaDeS view and Nodes 2.0: MOSS Latent's AFTER RUN menu opened, an option picked, the pointer moved away: no tooltip left; the style list opens centred on the chosen style (Bright platformer game, near the end), marked. The classic standard view uses ComfyUI's own widgets, unchanged. Still seen: on AFTER RUN, ComfyUI's own tooltip shows next to the HaDeS one after a short hover.
+
+## Style list on Sakuga8: long prompt against short prompt (2026-12-07)
+
+Renders for the styles video (Basic tutorial 12) on a clean 8189, RTX 5090: Sakuga8 BF16, 1344 x 1792, 8 steps, CFG 3.5, euler / simple,
+shift 9, Prompt Enhancer "as written", negative `worst quality, bad anatomy, jpeg artifacts, 3D render, realistic`. Scripts and images in
+I:/HaDeS_MOSS/videos/sakuga8_intro (`render_jobs.py`, `renders/`, sheets).
+
+- **Time:** 10.5 s per image (10.47-10.59 s over six seeds, models loaded, from `/history`); with `random` 11.0 s; `caption` with a
+  style 12.7-15.7 s (the text encoder writes the description first).
+- **Long prompt** (76 words: the woman, red coat, white sweater, jeans, boots, coffee, shop windows, bicycle, leaves), seed 1202,
+  24 styles: by eye, many styles barely change the image (Paper cutout, Low poly 3D, Constructivist propaganda poster, Art Deco,
+  Stop-motion animation still, Claymation, 8-bit pixel art); clear changes only for a few (Black and white manga page, Ukiyo-e woodblock
+  print, Watercolor painting, Vintage 1950s comics, Cinematic film still).
+- **Short prompt** ("An adult woman in a long red coat holding a cup of coffee on a city street at sunset.", 19 words), seeds 1200 and
+  1202, 16 styles: by eye, most styles change the image clearly (the manga page becomes a full page with panels and balloons, ukiyo-e turns
+  the clothes into a kimono, rubber hose, 1950s comics, chibi and the constructivist poster are unmistakable). Still weak with this
+  negative: Claymation, Paper cutout, Low poly 3D, Art Deco.
+- Reading: a long, precise description leaves little room for the style; with the subject and place only, the style decides more.
+  Seen by eye on one subject and two seeds on Sakuga8; not measured on other models, subjects or prompt lengths. Whether the negative's
+  `3D render, realistic` holds back the 3D and clay styles was not tested.
+- Colours the prompt names stay: with "Charcoal drawing" the street turns to charcoal while the red coat and the sunset keep their colour.
+- `random` with the Prompt Enhancer's seed 1-12: seeds 3, 5, 6, 7 and 8 pick franchise-inspired styles; 9-12 give Editorial
+  illustration, Commercial illustration, Security camera still and Thick brushstroke painting.
+- Caption mode with a style writes the style's own vocabulary into the description (Watercolor painting: "soft wet-on-wet edges,
+  translucent washes, and gentle color bleeding").
+- Suite Telemetry prints its shift note ("5.0 measured clean") for Sakuga8, whose recipe is shift 9: the note does not know a model's
+  own recommended shift.

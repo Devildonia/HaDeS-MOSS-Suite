@@ -33,6 +33,7 @@ HADES_V10 = "HaDeS_MOSS_v1.0_Turbo.safetensors"  # Base with Turbo 8-steps v1.0 
 HF_TURBO = "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main"
 TE_W4A8 = "qwen3.5_9b_w4a8_gptq.safetensors"  # the smaller text encoder (7.3 GB)
 HMS_BASE = "MOSS-Image_Base_HMS_v1.safetensors"  # Base in HMS v1 (3.96 GB), DeVilDoNia/MOSS-Image-HMS
+SAKUGA8 = "HaDeS_MOSS_Sakuga8_v1.0.safetensors"  # MossYume (duongve) + Turbo Faithful v0.1 + QwenLook, 8 steps, CFG 3.5, shift 9
 DEPTH = "depth_anything_v2_vitl_hf.safetensors"  # model.safetensors of depth-anything/Depth-Anything-V2-Large-hf (1.34 GB)
 # file -> (models folder, download URL)
 MODEL_FILES = {SFT: ("diffusion_models", f"{HF}/diffusion_models/{SFT}"), BASE: ("diffusion_models", f"{HF}/diffusion_models/{BASE}"),
@@ -45,6 +46,7 @@ MODEL_FILES = {SFT: ("diffusion_models", f"{HF}/diffusion_models/{SFT}"), BASE: 
                HADES_V10: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/HaDeS-MOSS-v1.0-Turbo/resolve/main/{HADES_V10}"),
                TE_W4A8: ("text_encoders", f"{HF}/text_encoders/{TE_W4A8}"),
                HMS_BASE: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/MOSS-Image-HMS/resolve/main/{HMS_BASE}"),
+               SAKUGA8: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Sakuga8/resolve/main/{SAKUGA8}"),
                DEPTH: ("depth_anything", "https://huggingface.co/depth-anything/Depth-Anything-V2-Large-hf/resolve/main/model.safetensors")}
 LORA = "moss_lora.safetensors"
 CONTROL_ADAPTER = "moss-color-depth-control.safetensors"  # darask0/MOSS-Image-color-depth-control (Hugging Face), trained on Base
@@ -1267,6 +1269,44 @@ EXAMPLES["HaDeS MOSS Suite - Photo to Anime"] = {
 }
 
 DEV_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Dev Tools", "HaDeS MOSS Suite - Stage Metadata (Dev)"}
+EXAMPLES["HaDeS MOSS Suite - Styles"] = {
+    # the twelfth video tutorial (tools/moss_video.py styles_video): the Prompt Enhancer's style list on Sakuga8, the video's short prompt,
+    # seed 1200, 1344 x 1792; tools/RESULTS.md, "Style list on Sakuga8: long prompt against short prompt"
+    **loader(SAKUGA8),
+    "enh": prompt("An adult woman in a long red coat holding a cup of coffee on a city street at sunset.", seed=1,
+                  negative="worst quality, bad anatomy, jpeg artifacts, 3D render, realistic", style="Ukiyo-e woodblock print"),
+    "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1344, "custom_height": 1792, "batch_size": 1,
+                                   "seed": 1200}),
+    "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "steps": 8, "cfg": 3.5,
+                                 "sampler_name": "euler", "scheduler": "simple", "flow_shift": 9.0}),
+    "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_styles_%seed%", "hashes": True,
+                                     "embed_workflow": True}),
+    "text": ("PreviewAny", {"source": ("enh", 2)}),
+    "tel": ("HaDeSMossSuiteTelemetry", {"report_title": "HaDeS MOSS Suite Telemetry", "info_1": ("load", 3), "info_2": ("enh", 6),
+                                        "info_3": ("latent", 3), "info_4": ("ks", 2)}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Styles (the twelfth video tutorial)\n\n"
+                              "MOSS Prompt Enhancer's style list (Suite 1.0.5): 295 styles, plus off and random.\n"
+                              "  - the style goes in front of your prompt as its first sentence: '<Style>. <your prompt>', in every mode;\n"
+                              "    a prompt that already starts with it is left as is\n"
+                              "  - caption, detailed and layout also write the whole description in that style\n"
+                              "  - random: the Prompt Enhancer's seed picks the style (same seed, same style); the info output names it\n"
+                              "  - the choice is saved with the workflow; the Image Saver keeps the full prompt in the PNG\n"
+                              "Click the style row and type to filter the list (e.g. 'anime').\n\n"
+                              "Short prompt, strong style: with a long, precise prompt many styles barely changed the image on\n"
+                              "Sakuga8; with this short one the same styles showed. Seen by eye on one subject: a starting point.\n\n"
+                              "Model: HaDeS MOSS Sakuga8 v1.0 (MossYume by duongve + two HaDeS LoRAs), in models/diffusion_models\n"
+                              "   (huggingface.co/DeVilDoNia/HaDeS-MOSS-Sakuga8). It runs in 8 steps by itself: leave the turbo input empty.\n"
+                              "   8 steps, CFG 3.5, euler / simple, flow shift 9. About 10.5 s at 1344 x 1792 on an RTX 5090.\n"
+                              "   The styles work on any MOSS-Image model; they were tested on SFT and Base too.\n"
+                              "Suite Telemetry feeds the Image Saver's metadata. Its shift note compares with the official models'\n"
+                              "   measurements; Sakuga8 is made for shift 9.\n\n"
+                              "Seed 1200 in MOSS Latent is the video's; set its after run to randomize for new images.\n"
+                              "Measurements: tools/RESULTS.md in the HaDeS MOSS Suite."}),
+    "_layout": {"note": (0, 560), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "ks": (1380, 0), "save": (1820, 0),
+                "text": (440, 760), "tel": (1820, 760)},
+}
+
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
                            "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime"}

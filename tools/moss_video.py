@@ -1458,6 +1458,7 @@ UP_D40 = "/view?filename=s3_d40_seed1013_00001_.png&subfolder=upscale_measure&ty
 UP_WARM_JS = r"""
 async (g) => {
   const r = await (await fetch('/prompt', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt: g})})).json();
+  if (!r.prompt_id) return 'rejected: ' + JSON.stringify(r.node_errors || r.error || r).slice(0, 400);  // an invalid graph: say so, never wait
   for (;;) { const h = await (await fetch('/history/' + r.prompt_id)).json(); if (h[r.prompt_id]?.status?.completed !== undefined) return h[r.prompt_id].status.status_str; await new Promise(f => setTimeout(f, 500)); }
 }
 """
@@ -9566,6 +9567,450 @@ async def finetune_compare(d: Director):
     await d.end(1.5)
 
 
+ST_DIR = Path(r"I:/HaDeS_MOSS/videos/sakuga8_intro")
+ST_SP = [("MossYume", "Moss Yume"), ("Sakuga8", "Sakuga eight"), ("MOSS-Image", "Moss Image"), ("RTX 5090", "R T X fifty ninety"),
+         ("LoRAs", "Loras"), ("PNG", "P N G"), ("Ukiyo-e", "Ukiyo-eh")]
+
+
+def st_lines():
+    """The approved script (sakuga8_intro/GUION.md): lines 1-56 with 38a-38e in between, 61 in all."""
+    path = ST_DIR / "GUION.md"
+    if not path.exists():
+        return []
+    pairs = re.findall(r"^\d+[a-e]?\. \*\*EN:\*\* (.*)\n\s+\*\*ES:\*\* (.*)$", path.read_text(encoding="utf-8"), flags=re.M)
+    out = []
+    for en, es in pairs:
+        spoken = en
+        for a, b in ST_SP:
+            spoken = spoken.replace(a, b)
+        out.append((en, es, spoken) if spoken != en else (en, es))
+    return out
+
+
+STYLES_LINES = st_lines()
+ST_MODEL = "compare\\HaDeS_MOSS_Sakuga8_v1.0.safetensors"  # its folder on the recording instance; the list is never opened
+ST_LOADER = {"unet_name": ST_MODEL, "clip_name": "qwen3.5_9b_int8_convrot.safetensors", "vae_name": "flux2-vae.safetensors"}
+ST_PROMPT = "An adult woman in a long red coat holding a cup of coffee on a city street at sunset."
+ST_NEG = "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic"
+ST_SEED = 1200
+ST_POS = {"loader": (0, 0), "enhancer": (440, 0), "latent": (940, 0), "sampler": (1380, 0), "saver": (1820, 0), "telemetry": (1820, 760),
+          "preview": (440, 760)}
+ST_BOX = [-260, -60, 2300, 1300]
+# the ten styles of the video (checked on the 8189, renders/short1200_*), by the line that presents each
+ST_STYLES = [(26, "1980s anime"), (27, "Chibi anime"), (28, "Black and white manga page"), (30, "1930s rubber hose cartoon"),
+             (31, "Vintage 1950s comics"), (32, "Ukiyo-e woodblock print"), (33, "Watercolor painting"), (34, "Charcoal drawing"),
+             (35, "Constructivist propaganda poster"), (36, "Cinematic film still")]
+ST_RANDOM = {9: "Editorial illustration", 10: "Commercial illustration", 11: "Security camera still", 12: "Thick brushstroke painting"}
+ST_FOX = Path(r"I:/HaDeS_MOSS/style_injector/images/sakuga8")
+ST_POSTER = Path(r"I:/HaDeS_MOSS/sakuga8_release/hf/assets/sakuga8_cover_poster.jpg")
+ST_GRID = ["1980s_anime", "chibi_anime", "black_and_white_manga_page", "1930s_rubber_hose_cartoon", "vintage_1950s_comics",
+           "ukiyo-e_woodblock_print", "watercolor_painting", "charcoal_drawing", "constructivist_propaganda_poster", "cinematic_film_still"]
+
+
+def st_style_pick(seed):
+    """The style 'random' picks for a Prompt Enhancer seed (the node's own rule); (label, franchise?)."""
+    import random
+    sys.path.insert(0, str(ROOT))
+    from moss_styles import STYLES
+    _, label, inspired = random.Random(f"style:{seed}").choice(STYLES)
+    return label, bool(inspired)
+
+
+def st_img(src, label, h=820, frame=False):
+    border = "outline:6px solid #ffcc33;" if frame else ""
+    return (f'<div style="text-align:center;width:{h * 3 / 4:.0f}px"><img src="{src}" style="height:{h}px;border-radius:6px;{border}">'
+            f'<div style="color:#ffcc33;font:600 28px Segoe UI,sans-serif;margin-top:12px">{label}</div></div>')
+
+
+def st_pair(a, la, b, lb, h=820, top=0, note=""):
+    nt = f'<div style="color:#9a9aa5;font:400 24px Segoe UI,sans-serif;margin-top:6px;text-align:center">{note}</div>' if note else ""
+    return (f'<div style="margin-top:{top}px"><div style="display:flex;gap:48px;justify-content:center">{st_img(a, la, h)}{st_img(b, lb, h)}'
+            f'</div>{nt}</div>')
+
+
+def st_grid(cells, cols=6, w=285, label=True, top=40):
+    """cells: (src, label, framed)."""
+    h = w * 4 / 3
+    body = "".join(f'<div style="text-align:center"><img src="{s}" style="width:{w}px;height:{h}px;border-radius:4px;'
+                   f'{"outline:5px solid #ffcc33;" if f else ""}">'
+                   + (f'<div style="color:{"#ffcc33" if f else "#fff"};font:600 18px Segoe UI,sans-serif;margin-top:4px">{t}</div>' if label else "")
+                   + "</div>" for s, t, f in cells)
+    return f'<div style="margin-top:{top}px;display:grid;grid-template-columns:repeat({cols},{w}px);gap:14px 14px;justify-content:center">{body}</div>'
+
+
+def st_background():
+    """The opening grid: the video's prompt in ten styles (the 8189 renders), dimmed behind the title."""
+    cells = [(a7_data(ST_DIR / "renders" / f"short1200_{n}.png"), "", False) for n in ST_GRID]
+    return f'<div style="opacity:0.55">{st_grid(cells, cols=5, w=330, label=False, top=0)}</div>'
+
+
+async def st_run(d, saver, preview):
+    """Run; returns (image url, seconds, the prompt the Prompt Enhancer sent)."""
+    url, t = await basic_run(d, saver)
+    await d.move(W * 0.5, H * 0.92)
+    run = next(iter((await d.js("() => fetch('/history?max_items=1').then(r => r.json())")).values()))
+    text = (run["outputs"].get(str(preview), {}).get("text") or [""])[0]
+    return url, t, text
+
+
+async def st_menu(d):
+    """The open list's box, or None."""
+    return await d.js("() => { const m = [...document.querySelectorAll('.litecontextmenu')].filter(e => e.getBoundingClientRect().width > 0).pop();"
+                      " if (!m) return null; const r = m.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }")
+
+
+async def st_filter_focused(d):
+    """True when the open list's filter box has the focus (only then is anything typed: a key on the canvas can open a panel)."""
+    return await d.js("() => { const a = document.activeElement; if (!a || a.tagName !== 'INPUT') return false;"
+                      " if (a.closest('.comfy-vue-node-search-container, [role=dialog], .p-dialog')) return false;"
+                      " return Boolean(a.closest('.litecontextmenu') || a.classList.contains('comfy-context-menu-filter')); }")
+
+
+async def st_close_menu(d):
+    if await st_filter_focused(d):
+        await d.page.keyboard.press("Escape")
+        await d.hold(0.4)
+    if await st_menu(d):
+        await d.js("() => window.LiteGraph?.closeAllContextMenus?.()")
+        await d.hold(0.3)
+    if await st_menu(d):
+        raise SystemExit("the style list did not close")
+
+
+async def st_open_list(d, enhancer):
+    await basic_point(d, enhancer, "style")
+    await d.hold(0.3)
+    await d.click(*d.pos)
+    await d.hold(1.0)
+    box = await st_menu(d)
+    if not box:
+        raise SystemExit("the style list did not open")
+    return box
+
+
+async def styles_video(d: Director):
+    """Basic tutorial 12, 'Styles in one click': the Suite 1.0.5, Sakuga8 in two sentences, the workflow from an empty canvas, the style
+    list opened on camera, ten styles live, short against long prompt, the subject, random and the other modes. Never on screen: the
+    model list, a franchise style's final prompt, any info output, Telemetry's report (its shift note does not know Sakuga8's recipe)."""
+    P = ST_POS
+    after = d._after_voice
+    show = lambda h: d.js("(h) => window.__hv.show(h)", h)  # noqa: E731
+    swap = lambda h: d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }", h)  # noqa: E731
+    await d.camera({"box": ST_BOX}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55, 10)
+
+    # 1. presentation, over the video's prompt in ten styles
+    await show(st_background())
+    d.title("295 styles in one click", "HaDeS MOSS Suite 1.0.5", 7.0)
+    for i in range(5):
+        await d.say(i)
+    await after(0.3)
+
+    # 2. what 1.0.5 brings
+    await swap(fc_card("HaDeS MOSS Suite 1.0.5", ["Prompt Enhancer style list: 295 styles", "Lists open on your choice",
+                                                  "19 fixes from an outside audit"], top=260))
+    await d.say(5)
+    await d.say(6)
+    await after(0.3)
+
+    # 3. today's model
+    await swap(f'<div style="display:flex;gap:70px;align-items:center;margin-top:40px"><img src="{a7_data(ST_POSTER)}" '
+               'style="height:900px;border-radius:8px"><div style="color:#fff;text-align:left">'
+               '<div style="font:900 64px Segoe UI Black,sans-serif">HaDeS MOSS Sakuga8</div>'
+               '<div style="font:600 36px Segoe UI,sans-serif;color:#ffcc33;margin-top:18px">MossYume by duongve<br>+ two HaDeS LoRAs</div>'
+               '<div style="font:400 30px Segoe UI,sans-serif;color:#c9c9d1;margin-top:40px">Hugging Face · Civitai<br>links in the description</div>'
+               '</div></div>')
+    for i in (7, 8, 9):
+        await d.say(i)
+    await after(0.3)
+    await pe_hide(d)
+
+    # 4. the workflow from an empty canvas, the camera close on each new node
+    await d.camera({"box": [-200, -60, 1500, 760]}, 10, pad=40, top=60)
+    await d.say(10)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await d.camera([loader], 900, pad=120, top=60)
+    await after(0.1)
+    await d.say(11)
+    await basic_point(d, loader, "unet_name", ST_LOADER)
+    await d.hold(0.6)
+    for w in ("clip_name", "vae_name"):
+        await basic_point(d, loader, w)
+        await d.hold(0.6)
+    await after(0.1)
+    await d.say(12)
+    await d.camera({"box": [-100, -60, 1500, 760]}, 900, pad=40, top=60)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await d.camera([latent], 900, pad=120, top=60)
+    await up_set(d, latent, {"aspect_ratio": "custom", "megapixels": 1.0, "seed": ST_SEED, "control_after_generate": "fixed"})
+    await up_set(d, latent, {"custom_width": 1344, "custom_height": 1792})
+    for w in ("aspect_ratio", "custom_width", "custom_height"):
+        await basic_point(d, latent, w)
+        await d.hold(0.5)
+    await after(0.1)
+    await d.say(13)
+    await d.camera([loader, latent], 900, pad=60, top=60)
+    enhancer = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enhancer"])
+    await up_set(d, enhancer, {"mode": "as written", "idea": "", "seed": 1, "temperature": 0.7, "style": "off"})
+    async with d.fast(2.0):
+        await basic_link(d, loader, "CLIP", enhancer, "clip", 700)
+    await d.camera([enhancer], 900, pad=80, top=60)
+    await basic_point(d, enhancer, "mode")
+    await d.hold(0.4)
+    await pe_type(d, enhancer, "idea", ST_PROMPT)
+    await after(0.1)
+    await d.say(14)
+    await pe_type(d, enhancer, "negative", ST_NEG)
+    await after(0.1)
+    await d.say(15)
+    await d.camera({"box": [440, -60, 2000, 760]}, 900, pad=40, top=60)
+    sampler = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["sampler"])
+    await up_set(d, sampler, {"steps": 8, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple", "flow_shift": 9.0})
+    async with d.fast(4.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enhancer, "positive", "positive"), (enhancer, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae")):
+            await basic_link(d, a, out, sampler, inp, 700)
+    await d.camera([sampler], 900, pad=100, top=60)
+    for w in ("steps", "cfg", "sampler_name", "flow_shift"):
+        await basic_point(d, sampler, w)
+        await d.hold(0.5)
+    await after(0.1)
+    await d.say(16)
+    await d.move(*(await d.js("([id]) => window.__hv.slot(id, 'turbo', false)", [sampler])))
+    await after(0.1)
+    await d.say(17)
+    await d.camera({"box": ST_BOX}, 900, pad=40, top=60)
+    async with d.fast(5.0):
+        saver = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["saver"])
+        await up_set(d, saver, {"filename_prefix": "MOSS/styles_video/HaDeS_MOSS_styles"})
+        await basic_link(d, sampler, "image", saver, "images", 700)
+        tel = await basic_add(d, "HaDeSMossSuiteTelemetry", "MOSS Suite Telemetry", P["telemetry"])
+        for i, (a, out) in enumerate(((loader, "info"), (enhancer, "info"), (latent, "info"), (sampler, "info")), 1):
+            await basic_link(d, a, out, tel, f"info_{i}", 600)
+        await basic_link(d, tel, "json", saver, "metadata", 700)
+        # Telemetry's report stays closed: its shift note reads Sakuga8's shift 9 against the base model's measurements
+        await d.js("(id) => { const n = window.__hv.node(id); if (!n.flags?.collapsed) n.collapse(); n.setDirtyCanvas(true, true); }", tel)
+        preview = await basic_add(d, "PreviewAny", "Preview as Text", P["preview"])
+        await d.js("(id) => { const n = window.__hv.node(id); n.setSize([560, 520]); n.setDirtyCanvas(true, true); }", preview)
+        await basic_link(d, enhancer, "prompt", preview, "source", 700)
+    await after(0.1)
+    await d.say(18)
+    url_ref, t_ref, _ = await st_run(d, saver, preview)
+    await show(st_img(url_ref, "no style", 900))
+    await d.say(19)
+    await after(0.8)
+    await pe_hide(d)
+
+    # 5. the style list
+    await d.camera([enhancer], 1100, pad=60, top=60)
+    await d.say(20)
+    await basic_point(d, enhancer, "style")
+    await after(0.1)
+    await d.say(21)
+    box = await st_open_list(d, enhancer)
+    await d.move(box[0] + box[2] * 0.5, box[1] + min(box[3] * 0.55, H * 0.6))
+    for _ in range(6):
+        await d.page.mouse.wheel(0, 260)
+        await d.hold(0.35)
+    await after(0.1)
+    await d.say(22)
+    if await st_filter_focused(d):
+        await d.page.keyboard.type("anime", delay=110)
+        await d.hold(2.2)
+    else:
+        print("WARNING: the list's filter box has no focus; 'anime' not typed", flush=True)
+        await d.hold(1.5)
+    await after(0.4)
+    await st_close_menu(d)
+
+    # 5a. what a style does
+    await basic_point(d, enhancer, "style", {"style": ST_STYLES[0][1]})
+    await d.hold(0.5)
+    await show('<div style="color:#fff;text-align:center;margin-top:330px;max-width:1500px">'
+               '<div style="font:700 40px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:44px">What a style does</div>'
+               f'<div style="font:600 40px Segoe UI,sans-serif;line-height:1.4"><span style="color:#ffcc33">{ST_STYLES[0][1]}.</span> {ST_PROMPT}</div></div>')
+    await d.say(23)
+    await d.say(24)
+    await d.say(25)
+    await after(0.3)
+    await pe_hide(d)
+
+    # 5b. one style per family, live, next to the reference
+    await d.camera([enhancer, preview], 1100, pad=40, top=60)
+    urls = {}
+    for line, style in ST_STYLES:
+        await basic_point(d, enhancer, "style", {"style": style})
+        await d.hold(0.3)
+        url, t, text = await st_run(d, saver, preview)
+        if not text.startswith(style + "."):
+            raise SystemExit(f"{style}: the prompt does not start with the style: {text[:120]!r}")
+        urls[style] = url
+        await show(st_pair(url_ref, "no style", url, style))
+        await d.say(line)
+        if line == 28:
+            await d.say(29)
+        await after(1.2)
+        await pe_hide(d)
+    cells = [(url_ref, "no style", True)] + [(urls[s], s, False) for _, s in ST_STYLES]
+    await show(st_grid(cells, cols=6, w=285, top=10))
+    await d.hold(5.0)
+    await d.say(37)
+    await after(0.6)
+
+    # 5b2. short prompt, strong style (the 8189 renders, seed 1202)
+    long_prompt = (ST_DIR / "prompt.txt").read_text(encoding="utf-8").strip()
+    await swap('<div style="color:#fff;text-align:center;margin-top:120px;max-width:1500px">'
+               '<div style="font:700 40px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:24px">My first prompt</div>'
+               f'<div style="font:400 30px Segoe UI,sans-serif;line-height:1.45;text-align:left">{long_prompt}</div>'
+               '<div style="font:700 40px Segoe UI,sans-serif;color:#ffcc33;margin:50px 0 24px">The short one</div>'
+               f'<div style="font:400 30px Segoe UI,sans-serif">{ST_PROMPT}</div></div>')
+    await d.say(38)
+    await d.say(39)
+    await after(0.2)
+    r = ST_DIR / "renders"
+    await swap(st_pair(a7_data(r / "st_black_and_white_manga_page.png"), "long prompt", a7_data(r / "short1202_black_and_white_manga_page.png"),
+                       "short prompt", note="Black and white manga page · seed 1202"))
+    await d.say(40)
+    await after(1.0)
+    await swap(st_pair(a7_data(r / "st_ukiyo-e_woodblock_print.png"), "long prompt", a7_data(r / "short1202_ukiyo-e_woodblock_print.png"),
+                       "short prompt", note="Ukiyo-e woodblock print · seed 1202"))
+    await d.say(41)
+    await d.say(42)
+    await after(0.6)
+
+    # 5c. the subject counts too (the style test's own sheet: Sakuga8, no negative prompt)
+    await swap(fc_card("Some styles depend on the subject", [], top=380))
+    await d.say(43)
+    await after(0.2)
+    await swap(st_pair(a7_data(ST_FOX / "none_fox.jpg"), "no style", a7_data(ST_FOX / "st169_fox.jpg"), "1950s pin-up illustration",
+                       note="From the style test: Sakuga8, no negative prompt"))
+    await d.say(44)
+    await d.say(45)
+    await after(0.6)
+    await pe_hide(d)
+
+    # 5d. random: the list's first entries, then the Prompt Enhancer's seed picks
+    for seed, label in ST_RANDOM.items():
+        picked, franchise = st_style_pick(seed)
+        if franchise or picked != label:
+            raise SystemExit(f"seed {seed} picks {'a franchise style' if franchise else picked!r}, not {label!r}")
+    await d.camera([enhancer], 1100, pad=60, top=60)
+    await d.say(46)
+    await st_open_list(d, enhancer)
+    if await st_filter_focused(d):
+        await d.page.keyboard.type("random", delay=110)
+        await d.hold(0.8)
+    else:
+        await d.js("() => { const m = [...document.querySelectorAll('.litecontextmenu')].pop(); m.scrollTop = 0; }")
+        await d.hold(0.5)
+    entry = await d.js("() => { const m = [...document.querySelectorAll('.litecontextmenu')].pop();"
+                       " const e = [...m.querySelectorAll('.litemenu-entry')].find(e => e.textContent === 'random' && e.offsetParent);"
+                       " if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + Math.min(60, r.width / 2), r.top + r.height / 2]; }")
+    if not entry:
+        raise SystemExit("'random' is not visible in the style list")
+    await d.click(*entry)
+    await d.hold(0.4)
+    if await st_menu(d):
+        await st_close_menu(d)
+    if await d.js("([id]) => window.__hv.widget(id, 'style').value", [enhancer]) != "random":
+        raise SystemExit("the style is not 'random' after the click")
+    await basic_point(d, enhancer, "seed", {"seed": 9})
+    await after(0.1)
+    rnd = []
+    url, _, text = await st_run(d, saver, preview)
+    rnd.append((url, text.split(". ")[0]))
+    await d.camera([preview], 1100, pad=40, top=60)
+    await d.say(47)
+    await d.hold(1.5)
+    await show(st_img(url, f"random · seed 9 · {rnd[0][1]}", 860))
+    await after(0.4)
+    await pe_hide(d)
+    await d.camera([enhancer, preview], 1100, pad=40, top=60)
+    async with d.fast(4.0):
+        for seed in (10, 11, 12):
+            await basic_point(d, enhancer, "seed", {"seed": seed})
+            url, _, text = await st_run(d, saver, preview)
+            rnd.append((url, text.split(". ")[0]))
+    for (u, lab), (seed, label) in zip(rnd, ST_RANDOM.items()):
+        if lab != label:
+            raise SystemExit(f"random seed {seed} drew {lab!r}, measured {label!r}")
+    await show('<div style="display:flex;gap:20px;justify-content:center;margin-top:100px">' + "".join(
+        st_img(u, f"seed {s} · {lab}", 560) for (u, lab), s in zip(rnd, ST_RANDOM)) + "</div>")
+    await d.say(48)
+    await after(0.8)
+    await pe_hide(d)
+
+    # 5e. the other modes: caption with Watercolor painting
+    await d.camera([enhancer, preview], 1100, pad=40, top=60)
+    await d.say(49)
+    await basic_point(d, enhancer, "mode")
+    await after(0.1)
+    await basic_point(d, enhancer, "mode", {"mode": "caption", "seed": 1})
+    await d.hold(0.3)
+    await basic_point(d, enhancer, "style", {"style": "Watercolor painting"})
+    url_cap, _, text_cap = await st_run(d, saver, preview)
+    if not text_cap.startswith("Watercolor painting."):
+        raise SystemExit(f"caption: the prompt does not start with the style: {text_cap[:120]!r}")
+    await d.camera([preview], 1100, pad=40, top=60)
+    await d.say(50)
+    await d.hold(3.0)
+    await show(st_img(url_cap, f"caption · Watercolor painting · {len(text_cap.split())} words", 860))
+    await after(0.6)
+    await pe_hide(d)
+    await d.camera([enhancer], 1100, pad=60, top=60)
+    await d.say(51)
+    await basic_point(d, enhancer, "mode")
+    await after(0.1)
+    await d.say(52)
+    await basic_point(d, enhancer, "style")
+    await after(0.3)
+
+    # 6. how the styles were chosen
+    await show(fc_card("How the styles were chosen", ["4 subjects · 3 models", "3,564 images", "final call by eye, sheet by sheet",
+                                                      "no artists or real people"], top=220))
+    for i in (53, 54, 55, 56):
+        await d.say(i)
+    await after(0.4)
+
+    # 7. goodbye
+    await swap(st_background() + '<div style="position:fixed;left:0;right:0;bottom:0;padding:40px 0 50px;text-align:center;color:#fff;'
+               'background:linear-gradient(transparent, rgba(10,10,12,0.97) 35%)">'
+               '<div style="font:900 64px Segoe UI Black,sans-serif">HaDeS MOSS Suite 1.0.5</div>'
+               '<div style="font:600 32px Segoe UI,sans-serif;color:#ffcc33;margin-top:10px">ComfyUI Registry · Sakuga8 on Hugging Face and Civitai</div>'
+               '<div style="font:400 28px Segoe UI,sans-serif;color:#c9c9d1;margin-top:14px">Workflow and links in the description</div></div>')
+    for i in (57, 58, 59, 60):
+        await d.say(i)
+    await d.end(1.5)
+
+
+async def st_prepare(page):
+    """Off camera: one run of the video's graph on another seed loads Sakuga8, the text encoder and the VAE, so the times on screen are
+    the runs' (10.5 s measured with the models loaded)."""
+    import urllib.parse
+    import make_examples as mx
+    base = urllib.parse.urlsplit(page.url)
+    info = mx.fetch(f"{base.scheme}://{base.netloc}", "/object_info")
+    g = {**mx.loader("HaDeS_MOSS_Sakuga8_v1.0.safetensors"),
+         "enh": mx.prompt(ST_PROMPT, mode="as written", seed=1, negative=ST_NEG, style="off"),
+         "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1344, "custom_height": 1792,
+                                        "batch_size": 1, "seed": 7}),
+         "ks": ("HaDeSMossKSampler", {**mx.ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "steps": 8, "cfg": 3.5,
+                                      "sampler_name": "euler", "scheduler": "simple", "flow_shift": 9.0}),
+         "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/styles_video/warmup",
+                                          "hashes": True, "embed_workflow": True}),
+         # with Telemetry's metadata, as on camera: the saver then signs the model file once here, not in the first run on screen
+         "tel": ("HaDeSMossSuiteTelemetry", {"report_title": "HaDeS MOSS Suite Telemetry", "info_1": ("load", 3), "info_2": ("enh", 6),
+                                             "info_3": ("latent", 3), "info_4": ("ks", 2)})}
+    api = mx.to_api(g, info, {"HaDeS_MOSS_Sakuga8_v1.0.safetensors": ST_MODEL})
+    status = await page.evaluate(UP_WARM_JS, api)
+    print("warm-up run:", status, flush=True)
+    if status != "success":
+        raise SystemExit(f"the warm-up did not run: {status}")
+
+
+styles_video.prepare = st_prepare
+
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -9589,7 +10034,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_low_vram": (None, low_vram, LV_LINES),
           "adv_anime2photo": (None, anime_to_photo, A7_LINES),
           "adv_photo2anime": (None, photo_to_anime, A8_LINES),
-          "finetune_compare": (None, finetune_compare, FC_LINES)}
+          "finetune_compare": (None, finetune_compare, FC_LINES),
+          "styles_video": (None, styles_video, STYLES_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}

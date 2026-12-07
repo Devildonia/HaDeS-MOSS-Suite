@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Examples:** `HaDeS MOSS Suite - Styles`, the twelfth video tutorial's workflow: the Prompt Enhancer's style list on HaDeS MOSS Sakuga8 (`Ukiyo-e woodblock print` on the video's short prompt, seed 1200, 1344 x 1792, 8 steps, CFG 3.5, flow shift 9), with a note on the styles, `random` and short prompts. Run on a clean ComfyUI it gives the video's image pixel for pixel.
+
 ## [1.0.5] - 2026-12-07
 
 ### Added
