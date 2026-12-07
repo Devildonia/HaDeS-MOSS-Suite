@@ -74,6 +74,12 @@ def _read_header(path):
                 and all(isinstance(o, int) and not isinstance(o, bool) for o in offsets) and 0 <= offsets[0] <= offsets[1]):
             raise ValueError(f"HaDeS MOSS Metadata Reader: '{os.path.basename(path)}' has an invalid safetensors header "
                              f"(tensor {str(k)[:80]!r} lacks a valid dtype, shape or data_offsets).")
+    # the tensors the header announces must fit in the file: a cut download has a whole header and missing weights (audit 1.0.4 B3)
+    end = 8 + n + max((t["data_offsets"][1] for t in header.values()), default=0)
+    size = os.path.getsize(path)
+    if end > size:
+        raise ValueError(f"HaDeS MOSS Metadata Reader: '{os.path.basename(path)}' is truncated: its header announces {end} bytes, the "
+                         f"file has {size} (an interrupted download or copy). Its weights cannot be loaded.")
     return {str(k): str(v) for k, v in meta.items()}, header, 8 + n
 
 

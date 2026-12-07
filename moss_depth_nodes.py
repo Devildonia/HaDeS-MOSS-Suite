@@ -1,3 +1,4 @@
+import json
 import math
 import os
 import time
@@ -9,7 +10,7 @@ import comfy.model_management
 import comfy.utils
 import folder_paths
 
-from .moss_common import format_info
+from .moss_common import file_sig, format_info
 
 DEFAULT = "depth_anything_v2_vitl_hf.safetensors"
 # DINOv2 width -> heads, layers, the four layers the head reads (1-based stages), DPT neck channels, fusion channels, name
@@ -113,7 +114,12 @@ def depth_map(model, img, resolution, device):
     x = (x - torch.tensor(MEAN, device=device)[:, None, None]) / torch.tensor(STD, device=device)[:, None, None]
     depth = model(pixel_values=x).predicted_depth
     depth = F.interpolate(depth[:, None], (h, w), mode="bilinear", align_corners=True)[0, 0]
-    depth = ((depth - depth.min()) / (depth.max() - depth.min()) * 255.0).floor()
+    if not torch.isfinite(depth).all():
+        raise ValueError("HaDeS MOSS Depth Map: the depth model returned values that are not numbers (NaN / inf); check the "
+                         "checkpoint and the image")
+    span = depth.max() - depth.min()
+    # a flat prediction has no near or far: a neutral mid-grey map instead of 0 / 0 (audit 1.0.4 M4)
+    depth = torch.full_like(depth, 128.0) if span <= 0 else ((depth - depth.min()) / span * 255.0).floor()
     k = float(resolution) / float(min(h, w))
     th, tw = int(round(h * k)), int(round(w * k))
     if (th, tw) != (h, w):
@@ -145,6 +151,11 @@ class HaDeSMossDepthMap:
     DESCRIPTION = ("A depth map for MOSS Control (near is white) with Depth Anything V2, its attention scaled once (comfyui_controlnet_aux "
                    "1.1.6's own node scales it twice and gives a blur with no outline on this install). transformers' model (installed "
                    "with ComfyUI) with the safetensors weights in models/depth_anything; nothing is downloaded.")
+
+    @classmethod
+    def IS_CHANGED(cls, ckpt_name=None, **kwargs):
+        """The checkpoint's [size, mtime]: a file replaced under the same name makes the map again (audit 1.0.4 M5)."""
+        return json.dumps(file_sig("depth_anything", ckpt_name) if isinstance(ckpt_name, str) else None)
 
     def make(self, image, ckpt_name, resolution):
         path = folder_paths.get_full_path("depth_anything", ckpt_name) if str(ckpt_name).lower().endswith(".safetensors") else None

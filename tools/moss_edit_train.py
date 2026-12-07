@@ -7,7 +7,11 @@ Edit and in the MOSS Prompt Enhancer's edit mode without changes:
     the text start, are run at t = 0 and attend only to each other; the target attends to them;
   - the instruction is encoded as plain text (this format gives the text encoder no image);
   - the loss is flow matching on the target only (the model returns only the target's tokens), in v-space as
-    tools/moss_dmd_train.py; noise level u ~ U(0, 1) through the model's shift (5), as at inference;
+    tools/moss_dmd_train.py; noise level u ~ U(0, 1) through the model's shift (5), as at inference, or with
+    --t-sampling logit_normal sigma = sigmoid(N(--t-mean, --t-std)) without a shift (the layout of chinoll's train.json);
+  - --mask-weight W > 1 weights the tokens where reference and target differ (pixel-exact A != B, pooled to the latent grid and
+    grown by one token) W times more than the unchanged ones; the loss is the weighted mean, so it stays on the same scale.
+    In the removal pairs the change covers about 5 % of the image: without it the loss is mostly "copy the reference";
   - the LoRA is a forward hook on every block's linears, so it also acts on the reference pass, as the published edit LoRAs do.
 A share of the steps (--identity) trains reference A + an empty instruction -> A itself, so "no instruction" means "copy the
 reference" and CFG has a direction to push away from. None of the values below are measured yet; the defaults are first tries.
@@ -45,6 +49,7 @@ import comfy.model_management  # noqa: E402
 import comfy.samplers  # noqa: E402
 import comfy.sd  # noqa: E402
 import comfy.utils  # noqa: E402
+import comfy.ldm.moss_image.model as moss_model  # noqa: E402
 import folder_paths  # noqa: E402
 from moss_train_guard import run_lock, save_torch_atomic, seal_run  # noqa: E402
 
@@ -132,20 +137,39 @@ def main():
     p.add_argument("--grad-check", action="store_true")
     p.add_argument("--hold-out-objects", type=int, default=0, help="keep this many whole objects out of training (no pair removes or keeps them); the previews show up to --hold-out of them")
     p.add_argument("--vary-instruction", action="store_true", help="draw each removal instruction from several phrasings (Remove / Erase / Get rid of ...)")
+    p.add_argument("--t-sampling", choices=("shift", "logit_normal"), default="shift", help="noise level: u ~ U(0, 1) through the model's shift, or sigmoid of a normal")
+    p.add_argument("--t-mean", type=float, default=0.0, help="logit_normal: mean of the normal")
+    p.add_argument("--t-std", type=float, default=1.0, help="logit_normal: standard deviation of the normal")
+    p.add_argument("--mask-weight", type=float, default=1.0, help="weight of the changed tokens against the unchanged ones (1 = plain mean)")
     p.add_argument("--t2i", action="store_true", help="plain text-to-image LoRA: target b with its instruction as caption, no reference, no identity samples")
+    p.add_argument("--ref-checkpoint", choices=("block", "whole"), default="block",
+                   help="gradient checkpointing of the reference pass: per block (fits 768+) or as a whole (the pre-2026-12-04 path)")
+    p.add_argument("--vram-fraction", type=float, default=0.0,
+                   help="cap the CUDA allocator at this share of the card (e.g. 0.85 at 1024 on 32 GB); 0 = no cap")
+    p.add_argument("--init-lora", default="", help="start from this trained LoRA (same --layers, --rank, --alpha); a resume from ckpt.pt wins")
     p.add_argument("--out", required=True)
     args = p.parse_args(ARGV)
     os.makedirs(args.out, exist_ok=True)
     # one run per folder, and only the run it was started with (audit 0.9.6 F01 / F09: tools/moss_train_guard.py)
     with run_lock(args.out):
         seal_run(args.out, args, {"unet": folder_paths.get_full_path_or_raise("diffusion_models", args.unet), "clip": folder_paths.get_full_path_or_raise("text_encoders", args.clip),
-                                  "vae": folder_paths.get_full_path_or_raise("vae", args.vae), **{f"pairs_{i}": d for i, d in enumerate(args.pairs)}})
+                                  "vae": folder_paths.get_full_path_or_raise("vae", args.vae), **{f"pairs_{i}": d for i, d in enumerate(args.pairs)}, "init_lora": args.init_lora})
         train(args)
 
 
 def build_cache(args, pairs):
     path = os.path.join(args.out, f"cache_{args.size}.pt")
     cache = torch.load(path) if os.path.exists(path) else {"lat": {}, "txt": {}}
+    cache.setdefault("mask", {})
+    if args.mask_weight != 1.0 and not args.t2i:
+        todo = [p for p in pairs if f"{p['_dir']}/{p['a']}|{p['b']}" not in cache["mask"]]
+        for p in todo:
+            a = np.asarray(Image.open(os.path.join(p["_dir"], "pairs", p["a"])).convert("RGB"), np.int16)
+            b = np.asarray(Image.open(os.path.join(p["_dir"], "pairs", p["b"])).convert("RGB"), np.int16)
+            cache["mask"][f"{p['_dir']}/{p['a']}|{p['b']}"] = torch.from_numpy((np.abs(a - b).max(-1) > 0).astype(np.uint8))
+        if todo:
+            print(f"change masks for {len(todo)} pairs", flush=True)
+            save_torch_atomic(cache, path)
     texts = sorted({t for p in pairs for t in instructions(p, args.vary_instruction)} | {"", NEG})
     imgs = sorted({(p["_dir"], p["a"]) for p in pairs} | {(p["_dir"], p["b"]) for p in pairs})
     if all(t in cache["txt"] for t in texts) and all(f"{d}/{n}" in cache["lat"] for d, n in imgs):
@@ -238,6 +262,20 @@ def train(args):
         return fn
 
     handles = [comfy.utils.get_attr(dm, n).register_forward_hook(hook(n)) for n in lora.names]
+    if args.vram_fraction:  # keep the allocator inside the card (Windows spills to system RAM instead of failing)
+        torch.cuda.set_per_process_memory_fraction(args.vram_fraction)
+    if args.init_lora:  # start from a trained LoRA (same layers, rank and alpha); the optimizer starts fresh
+        sd = safetensors.torch.load_file(args.init_lora)
+        with torch.no_grad():
+            for n in lora.names:
+                up, down = lora.factors(n)
+                u, d = sd.get(f"diffusion_model.{n}.lora_up.weight"), sd.get(f"diffusion_model.{n}.lora_down.weight")
+                a = sd.get(f"diffusion_model.{n}.alpha")
+                if u is None or d is None or u.shape != up.shape or d.shape != down.shape or a is None or float(a) != float(lora.alpha):
+                    raise SystemExit(f"--init-lora {args.init_lora}: {n} missing or not rank {args.rank} / alpha {args.alpha}")
+                up.copy_(u.to(up))
+                down.copy_(d.to(down))
+        print(f"initialized from {args.init_lora}", flush=True)
     opt = torch.optim.AdamW(lora.parameters(), lr=args.lr, weight_decay=0.0)
     noise_gen = torch.Generator(device=device).manual_seed(args.seed + 1)
     log, start = [], 1
@@ -257,15 +295,56 @@ def train(args):
     def txt(t):
         return cache["txt"][t].to(device)
 
+    def weights(p, shape):
+        """Per-token loss weights: --mask-weight where A and B differ (the pixel mask pooled to the latent grid, one token grown)."""
+        m = cache["mask"][f"{p['_dir']}/{p['a']}|{p['b']}"].to(device).float()[None, None]
+        m = torch.nn.functional.adaptive_max_pool2d(m, shape[-2:])
+        m = torch.nn.functional.max_pool2d(m, 3, stride=1, padding=1)
+        return 1 + (args.mask_weight - 1) * m
+
     # gradient checkpointing: the reference pass as a whole (only its keys / values are kept), the target pass per block. The
     # block replacement calls dm.layers[i] itself with this pass's reference keys / values: the core's original_block closure
     # reads its loop variables late, which a recompute in backward would see as the last block.
     orig_refs = dm.preprocess_refs
     kv_now = {}
+    kv_watch = []  # --grad-check: called with the keys / values handed to the target pass (audit 1.0.4 M8)
+
+    def refs_blockwise(refs, transformer_options):
+        """The core's preprocess_refs with one checkpoint per block (no prefetch: the model is resident while training)."""
+        batch = max(r.shape[0] for r in refs)
+        x = torch.cat([dm.video_embedder(comfy.utils.repeat_to_batch_size(r, batch).flatten(2).transpose(1, 2)) for r in refs], dim=1)
+        pe = dm.rope(0, 0, 0, x.device, transformer_options, [r.shape[-2:] for r in refs])
+        vec = dm.time_embedding(moss_model.timestep_embedding(torch.zeros(1, device=x.device), 256).to(x.dtype))
+        mod = dm.shared_block_modulation(vec).unflatten(-1, (6, -1)).unsqueeze(2).unbind(1)
+        on, kvs = state["on"], []
+        for block in dm.layers:
+            def run(h, block=block):
+                old, state["on"] = state["on"], on
+                try:
+                    kv_i = h.new_empty((h.shape[0], 2) + h.shape[1:])
+                    return block(h, mod, pe, transformer_options, kv_out=kv_i), kv_i
+                finally:
+                    state["on"] = old
+            x, kv_i = torch.utils.checkpoint.checkpoint(run, x, use_reentrant=False)
+            kvs.append(kv_i)
+        return torch.stack(kvs, dim=1)
 
     def refs_ckpt(refs, transformer_options={}):
-        kv = torch.utils.checkpoint.checkpoint(lambda *r: orig_refs(list(r), transformer_options), *refs, use_reentrant=False)             if torch.is_grad_enabled() else orig_refs(refs, transformer_options)
+        if not torch.is_grad_enabled():
+            kv = orig_refs(refs, transformer_options)
+        elif args.ref_checkpoint == "block":
+            kv = refs_blockwise(refs, transformer_options)
+        else:
+            kv = torch.utils.checkpoint.checkpoint(lambda *r: orig_refs(list(r), transformer_options), *refs, use_reentrant=False)
         kv_now["kv"] = kv
+        for fn in kv_watch:
+            fn(kv)
+        return kv
+
+    def refs_watched(refs, transformer_options={}):
+        kv = orig_refs(refs, transformer_options)
+        for fn in kv_watch:
+            fn(kv)
         return kv
 
     def ckpt_block(i):
@@ -294,6 +373,8 @@ def train(args):
         if not args.no_checkpoint and torch.is_grad_enabled():
             dm.preprocess_refs = refs_ckpt
             options = ckpt_options
+        elif kv_watch and torch.is_grad_enabled():  # --grad-check with --no-checkpoint: the core's pass, watched
+            dm.preprocess_refs = refs_watched
         try:
             return bm.apply_model(x, sigma.view(1), c_crossattn=context, ref_latents=[ref], ref_latents_method=METHOD,
                                   transformer_options=options).float()
@@ -314,27 +395,37 @@ def train(args):
         context = txt("" if ident else rng.choice(instructions(p, args.vary_instruction)))
         if args.t2i:
             ref = None
-        u = rng.random()
-        sigma = torch.tensor(min(max(shift * u / (1 + (shift - 1) * u), 0.02), 0.999), device=device)
+        if args.t_sampling == "logit_normal":
+            s = 1 / (1 + math.exp(-rng.gauss(args.t_mean, args.t_std)))
+        else:
+            u = rng.random()
+            s = shift * u / (1 + (shift - 1) * u)
+        sigma = torch.tensor(min(max(s, 0.02), 0.999), device=device)
         eps = torch.randn(x0.shape, device=device, generator=noise_gen)
         x_t = (1 - sigma) * x0 + sigma * eps
         den = denoise(x_t, sigma, context, ref)
-        return ((den - x0) / sigma).square().mean(), float(sigma), ident
+        err = ((den - x0) / sigma).square()
+        if args.mask_weight != 1.0 and not args.t2i and not ident:
+            w = weights(p, x0.shape)
+            return (err * w).sum() / (w.sum() * err.shape[1]), float(sigma), ident
+        return err.mean(), float(sigma), ident
 
     if args.grad_check:
-        seen = {}
-        inner = orig_refs
+        seen = {"observed": False}
 
-        def spy(refs, transformer_options={}):
-            kv = inner(refs, transformer_options)
+        def watch(kv):
+            # the tensor the target pass reads, whichever --ref-checkpoint built it (block, whole, or none)
+            seen["observed"] = True
             seen["requires_grad"] = kv.requires_grad
             if kv.requires_grad:
                 kv.register_hook(lambda g: seen.__setitem__("kv_grad_norm", float(g.float().norm())))
-            return kv
-        orig_refs = spy  # noqa: F841 (read by refs_ckpt / denoise through the closure)
+        kv_watch.append(watch)
         with_grad(lambda: sample_loss(train_pairs[0])[0].backward())
         up_grad = sum(float(q.grad.norm()) ** 2 for q in lora.up.values() if q.grad is not None) ** 0.5
-        print(json.dumps({"ref_kv_requires_grad": seen.get("requires_grad"), "ref_kv_grad_norm": seen.get("kv_grad_norm"),
+        # ref_kv_grad_norm: null = no gradient reached the reference keys / values (observed and cut), 0.0 = reached and zero;
+        # ref_kv_observed false = the reference pass never ran (no reference image). lora_up_grad_norm counts the target's share too.
+        print(json.dumps({"ref_checkpoint": args.ref_checkpoint, "ref_kv_observed": seen["observed"],
+                          "ref_kv_requires_grad": seen.get("requires_grad"), "ref_kv_grad_norm": seen.get("kv_grad_norm"),
                           "lora_up_grad_norm": up_grad, "peak_gb": round(torch.cuda.max_memory_allocated() / 2**30, 1)}), flush=True)
         for h in handles:
             h.remove()
@@ -391,6 +482,7 @@ def train(args):
             d.text((2, i * (t + 18) + 2), f"{'HELD OUT ' if p in held else ''}{p['pair_id']}: {p['instruction']}  (reference | target | step {step})", fill=(230, 230, 230))
         sheet.save(os.path.join(args.out, f"preview_s{step:05d}.jpg"), quality=88)
         comfy.model_management.load_models_gpu([patcher], force_full_load=True)
+        torch.cuda.empty_cache()  # the decode leaves GBs reserved; on Windows that spills the training into system RAM
 
     if start == 1:
         state["on"] = False
@@ -421,7 +513,8 @@ def train(args):
         if step % 10 == 0 or step == start:
             el = time.time() - t0
             print(f"s{step}: loss {np.mean([e['loss'] for e in log[-10:]]):.4f} grad_norm {log[-1]['grad_norm']:.3g} "
-                  f"({el / (step - start + 1):.1f} s/step, {torch.cuda.max_memory_allocated() / 2**30:.1f} GB peak)", flush=True)
+                  f"({el / (step - start + 1):.1f} s/step, {torch.cuda.max_memory_allocated() / 2**30:.1f} GB peak, "
+                  f"{torch.cuda.memory_reserved() / 2**30:.1f} GB reserved)", flush=True)
         if step % args.save_every == 0 or step == args.steps:
             save_ckpt(step)
         if step % args.sample_every == 0 or step == args.steps:

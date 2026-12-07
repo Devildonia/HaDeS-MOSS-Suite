@@ -30,7 +30,9 @@ const GROUP_WEIGHT = { min: -2, max: 3, step: 0.05 };
 const fewStepCache = new Map();
 const FEW_STEP_TTL = 60000, FEW_STEP_RETRY = 10000;
 const STEPS_RE = /^\s*(\d+)\s+steps?\b/i;
-const CFG1_RE = /\bCFG 1(\.0+)?(?![.\d])/;
+// the first CFG the settings name ("CFG 1 (or 1.5)" is CFG 1); at most FEW_STEPS_MAX steps, as moss_lora_nodes.few_step_settings
+const CFG_RE = /\bCFG (\d+(?:\.\d+)?)(?![.\d])/;
+const FEW_STEPS_MAX = 12;
 // LoRA names come from the workflow's JSON, which may be someone else's: never insert them into the tooltip as HTML
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -48,11 +50,18 @@ export function fewStepSteps(name, node) {
         .then((meta) => {
             const settings = String(meta?.settings ?? "");
             const m = settings.match(STEPS_RE);
-            fewStepCache.set(name, { v: m && CFG1_RE.test(settings) ? Number(m[1]) : null, t: Date.now() });
+            const c = settings.match(CFG_RE);
+            const few = m && c && Number(m[1]) <= FEW_STEPS_MAX;
+            fewStepCache.set(name, { v: few ? Number(m[1]) : null, cfg: few ? Number(c[1]) : null, t: Date.now() });
             node.setDirtyCanvas(true, true);
         })
         .catch(() => fewStepCache.set(name, { v: null, t: Date.now(), failed: true }));
     return hit?.v ?? null;
+}
+
+// The CFG a few-step LoRA's metadata names (read with fewStepSteps), or 1 when not read yet.
+export function fewStepCfg(name) {
+    return fewStepCache.get(name)?.cfg ?? 1;
 }
 
 // ---- searchable LoRA picker (DOM) ----
@@ -501,7 +510,10 @@ export function multiLoraStatus(node, backing, isEnabled) {
     const on = rows.filter((r) => r.on !== false && Number(r.strength ?? 1) !== 0);
     const turbo = on.map((r) => fewStepSteps(r.name, node)).filter(Boolean);
     const parts = [`${on.length} of ${rows.length} on`];
-    if (turbo.length === 1) parts.push(`few-step LoRA · ${turbo[0]} steps, CFG 1`);
+    if (turbo.length === 1) {
+        const row = on.find((r) => fewStepSteps(r.name, node));
+        parts.push(`few-step LoRA · ${turbo[0]} steps, CFG ${fewStepCfg(row.name)}`);
+    }
     else if (turbo.length > 1) parts.push(`${turbo.length} few-step LoRAs stacked`);
     return parts.join(" · ");
 }

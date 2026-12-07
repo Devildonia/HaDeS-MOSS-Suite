@@ -171,6 +171,15 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True):
                 hashes[f"lora:{stem(name)}"] = short
     if ks and ks.get("denoise", 1.0) < 1.0:
         fields.append(("Denoising strength", f"{ks['denoise']:g}"))
+        # two schedules can share denoise and shift: the mode, the first sigma and the steps run tell them apart (audit 1.0.4 B5)
+        sched = [ks.get("denoise_mode", "core")]
+        if ks.get("start_sigma") is not None:
+            sched.append(f"start sigma {ks['start_sigma']:g}")
+        if ks.get("steps_run") is not None:
+            sched.append(f"{ks['steps_run']} steps run")
+        fields.append(("Denoise schedule", '"' + ", ".join(sched) + '"'))
+    elif ks and ks.get("steps_run") is not None:  # e.g. beta merged repeated sigmas: fewer steps ran than asked for
+        fields.append(("Steps run", ks["steps_run"]))
     if ks:
         fields.append(("Shift", f"{ks['flow_shift']:g}"))
     if loader:

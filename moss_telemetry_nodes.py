@@ -121,11 +121,13 @@ def diagnose(metas):
                     if k["steps"] != t["steps"]:
                         out.append(("warning", f"Multi-LoRA: {t['name']} was trained for {t['steps']} steps (file metadata); "
                                                f"the KSampler runs {k['steps']}."))
-                    if k["cfg"] > 1.0 + 1e-6:
+                    trained = float(t.get("cfg", 1.0))  # the CFG the file's metadata names (entries written before 1.0.5: CFG 1)
+                    if trained == 1.0 and k["cfg"] > 1.0 + 1e-6:
                         out.append(("note", f"Multi-LoRA: {t['name']} was trained at CFG 1; the KSampler runs CFG {k['cfg']:g}. Measured with one "
                                             "seed per prompt: 1.25-1.5 brought back prompt details, 2.5 looked overdone (tools/RESULTS.md)."))
-                    elif k["cfg"] < 1.0 - 1e-6:
-                        out.append(("warning", f"Multi-LoRA: {t['name']} was trained at CFG 1; the KSampler runs CFG {k['cfg']:g}."))
+                    elif abs(k["cfg"] - trained) > 1e-6:
+                        out.append(("warning" if k["cfg"] < trained else "note",
+                                    f"Multi-LoRA: {t['name']} was made for CFG {trained:g} (file metadata); the KSampler runs CFG {k['cfg']:g}."))
 
     for m in by_node.get("control", []):
         if abs(m.get("strength", 1.0) - 1.0) > 1e-6:

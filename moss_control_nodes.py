@@ -83,14 +83,20 @@ class HaDeSMossControl:
         color = fit_maps(color_map, w, h) if use_color else None
         if color is not None and color_mode == "flat regions":
             color = flat_regions(color, colors, blur)
-        encoded = [vae.encode(m) if m is not None else None for m in (color, depth)]
-        ref = next(e for e in encoded if e is not None)
-        batch = max(e.shape[0] for e in encoded if e is not None)
-        # [color | depth]; a missing map is a zero latent, which is no control (the embedder is linear)
-        control = torch.cat([comfy.utils.resize_to_batch_size(torch.zeros_like(ref) if e is None else e, batch) for e in encoded], dim=1) * strength
-        values = {"concat_latent_image": control}
-        pos = node_helpers.conditioning_set_values_with_timestep_range(positive, values, start_percent, end_percent)
-        neg = node_helpers.conditioning_set_values_with_timestep_range(negative, values, start_percent, end_percent)
+        if strength == 0.0:
+            # no control: the conditioning passes unchanged, so no adapter is needed, and a model that has one gets the core's own
+            # zeros for its control channels (audit 1.0.4 M3); the maps are still made for the preview
+            pos, neg = positive, negative
+            batch = max(m.shape[0] for m in (color, depth) if m is not None)
+        else:
+            encoded = [vae.encode(m) if m is not None else None for m in (color, depth)]
+            ref = next(e for e in encoded if e is not None)
+            batch = max(e.shape[0] for e in encoded if e is not None)
+            # [color | depth]; a missing map is a zero latent, which is no control (the embedder is linear)
+            control = torch.cat([comfy.utils.resize_to_batch_size(torch.zeros_like(ref) if e is None else e, batch) for e in encoded], dim=1) * strength
+            values = {"concat_latent_image": control}
+            pos = node_helpers.conditioning_set_values_with_timestep_range(positive, values, start_percent, end_percent)
+            neg = node_helpers.conditioning_set_values_with_timestep_range(negative, values, start_percent, end_percent)
 
         preview = [m for m in (color, depth) if m is not None]
         maps = torch.cat([comfy.utils.resize_to_batch_size(m, batch) for m in preview], dim=0)

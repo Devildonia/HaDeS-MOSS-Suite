@@ -16,7 +16,7 @@ from comfy.cli_args import args
 import comfy.samplers
 
 from .moss_common import format_info, parse_info_meta, save_png
-from .moss_sampler_nodes import DENOISE_CORE, SLG_MODES, HaDeSMossKSampler, model_files, model_loras
+from .moss_sampler_nodes import DENOISE_CORE, SLG_MODES, HaDeSMossKSampler, anchor_sigs, model_files, model_loras
 
 SLOTS = "ABCD"
 GAP, PAD = 16, 12
@@ -439,7 +439,7 @@ class HaDeSMossCompareSampler:
             loras, model_name, base = recipe_chain(model.get_attachment("hades_moss_recipe"))
             # the files this branch's cable comes from (core loaders, through LoRA nodes and mergers), kept on the branch's KSampler
             # entry as a MOSS KSampler records them, so Telemetry and scripts read which model each branch ran (audit 0.9.6 F02)
-            files = model_files(prompt, unique_id, f"model_{s}")
+            files = anchor_sigs(model, model_files(prompt, unique_id, f"model_{s}"))
             if not model_name:  # a core loader (Load Diffusion Model ...)
                 model_name = files_label(files)
             if not model_name and not (kw.get(f"label_{s}") or "").strip():

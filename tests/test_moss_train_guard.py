@@ -53,6 +53,42 @@ class TestTrainGuard(unittest.TestCase):
             f.write(b"x")
         self.assertNotEqual(first, guard.file_identity(d))
 
+    def test_a_file_replaced_by_one_of_the_same_size_changes_the_folder(self):
+        """Audit 1.0.4 A4: the listing held paths and sizes only, so a pairs.json or an image swapped for another of the same
+        size kept the identity and a resume mixed the old latents with the new pairs."""
+        d = tempfile.mkdtemp(prefix="hades_pairs_")
+        with open(os.path.join(d, "pairs.json"), "w", encoding="utf-8") as f:
+            json.dump([{"a": "1.png"}], f)
+        with open(os.path.join(d, "1.png"), "wb") as f:
+            f.write(b"aaaa")
+        first = guard.file_identity(d)
+        with open(os.path.join(d, "pairs.json"), "w", encoding="utf-8") as f:
+            json.dump([{"a": "2.png"}], f)  # same length
+        self.assertNotEqual(first, guard.file_identity(d))
+        second = guard.file_identity(d)
+        st = os.stat(os.path.join(d, "1.png"))
+        with open(os.path.join(d, "1.png"), "wb") as f:
+            f.write(b"bbbb")
+        os.utime(os.path.join(d, "1.png"), ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+        self.assertNotEqual(second, guard.file_identity(d))
+
+    def test_an_identity_written_by_the_older_guard_is_upgraded_when_it_matches(self):
+        d = tempfile.mkdtemp(prefix="hades_pairs_")
+        with open(os.path.join(d, "pairs.json"), "w", encoding="utf-8") as f:
+            json.dump([1], f)
+        old = guard.run_identity(args(), {"pairs_0": d})
+        old.pop("identity")
+        old["files"] = {"pairs_0": guard.file_identity(d, legacy=True)}
+        with open(os.path.join(self.out, "run_identity.json"), "w", encoding="utf-8") as f:
+            json.dump(old, f)
+        guard.seal_run(self.out, args(), {"pairs_0": d})  # the same folder: accepted and stored with the new identity
+        with open(os.path.join(self.out, "run_identity.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["identity"], 2)
+        with open(os.path.join(d, "pairs.json"), "w", encoding="utf-8") as f:
+            json.dump([2], f)
+        with self.assertRaisesRegex(SystemExit, "files.pairs_0"):
+            guard.seal_run(self.out, args(), {"pairs_0": d})
+
     def test_per_index_cache_keys_follow_the_prompt(self):
         self.assertNotEqual(guard.prompt_tag("a cat"), guard.prompt_tag("a dog"))
         self.assertEqual(guard.prompt_tag("a cat"), guard.prompt_tag("a cat"))

@@ -19,7 +19,19 @@ OPERATIONAL = {"out", "updates", "steps", "save_every", "sample_every", "checkpo
 SMALL = 256 * 1024 * 1024  # files below this are identified by their SHA-256; larger ones (models) by name and size
 
 
-def file_identity(path):
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def file_identity(path, legacy=False):
+    """Folders: every file's relative path, size and modification time, and the content hash of its manifests (.json), so an image
+    or a pairs.json replaced by another of the same size changes the identity (audit 1.0.4 A4). Files: the SHA-256 below SMALL;
+    larger ones (models) by name, size and modification time. legacy=True gives the identity of the guard before 1.0.4 (paths and
+    sizes; models by name and size), only to recognise run_identity.json files written by it."""
     if path is None:
         return None
     if os.path.isdir(path):
@@ -27,16 +39,18 @@ def file_identity(path):
         for root, _, names in sorted(os.walk(path)):
             for n in sorted(names):
                 p = os.path.join(root, n)
-                h.update(f"{os.path.relpath(p, path)}|{os.path.getsize(p)}\n".encode("utf-8"))
+                st = os.stat(p)
+                line = f"{os.path.relpath(p, path)}|{st.st_size}"
+                if not legacy:
+                    line += f"|{st.st_mtime_ns}" + (f"|{_sha256(p)}" if n.lower().endswith(".json") else "")
+                h.update(f"{line}\n".encode("utf-8"))
         return {"folder": os.path.basename(os.path.normpath(path)), "listing_sha256": h.hexdigest()}
     st = os.stat(path)
     ident = {"name": os.path.basename(path), "size": st.st_size}
     if st.st_size < SMALL:
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
-        ident["sha256"] = h.hexdigest()
+        ident["sha256"] = _sha256(path)
+    elif not legacy:
+        ident["mtime_ns"] = st.st_mtime_ns
     return ident
 
 
@@ -63,7 +77,7 @@ def run_identity(args, files, structural=()):
     operational = OPERATIONAL - set(structural)
     structural = {k: v for k, v in sorted(vars(args).items()) if k not in operational}
     return {"args": json.loads(json.dumps(structural, default=str)),
-            "files": {k: file_identity(p) for k, p in sorted(files.items()) if p}}
+            "files": {k: file_identity(p) for k, p in sorted(files.items()) if p}, "identity": 2}
 
 
 def seal_run(out, args, files, structural=()):
@@ -74,6 +88,12 @@ def seal_run(out, args, files, structural=()):
     if os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
+        upgraded = old.get("identity") != ident["identity"]
+        if upgraded:
+            # written by the guard before 1.0.4: compare its files with the old identities, then store the new ones
+            legacy = {k: file_identity(p, legacy=True) for k, p in sorted(files.items()) if p}
+            if old.get("files", {}) == legacy:
+                old["files"], old["identity"] = ident["files"], ident["identity"]
         diffs, added = [], []
         for part in ("args", "files"):
             for k in sorted(set(old.get(part, {})) | set(ident[part])):
@@ -85,6 +105,13 @@ def seal_run(out, args, files, structural=()):
         if diffs:
             raise SystemExit(f"{out} holds a run with another recipe; its checkpoint and caches would be mixed with this one. "
                              "Use a new --out. Differences:\n  " + "\n  ".join(diffs))
+        if upgraded and not added:
+            print(f"note: {out}'s run_identity.json was written by an older guard (file paths and sizes); sealed now with "
+                  "modification times and manifest hashes", flush=True)
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(old, f, indent=1, ensure_ascii=False)
+            os.replace(tmp, path)
         if added:
             print(f"note: {out}'s run_identity.json did not seal {', '.join(added)} (an older guard); sealed now as "
                   + ", ".join(f"{k}={ident['args'][k]!r}" for k in added) + ": make sure the checkpoint was trained with it", flush=True)

@@ -306,7 +306,8 @@
     1024,
     "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
     "off",
-    0.75
+    0.75,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"
@@ -439,7 +440,8 @@
     1024,
     "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
     "Moss-Image-Edit",
-    0.75
+    0.75,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"
@@ -1271,7 +1273,8 @@
     1024,
     "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
     "off",
-    0.75
+    0.75,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"
@@ -1404,7 +1407,8 @@
     1024,
     "photorealistic, live action, CGI, 3D render, plastic skin, heavy photographic grain, airbrushed shading, extra fingers, watermark",
     "Moss-Image-Edit",
-    0.75
+    0.75,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"

@@ -3954,3 +3954,14 @@ The per-model numbers above are Qwen's, not a ranking of the styles.
   - classic canvas with standard widgets: `caption` with a franchise style;
   - Nodes 2.0 / Vue: `caption` with `random`, seed 1234.
 - **Workflow:** the chosen style is kept after a page reload. With `random`, the seed row stays active in `as written`, because the seed picks the style.
+
+## Audit fixes after 1.0.4 (2026-12-07)
+
+An outside audit of HEAD 2ebe001 reported 19 findings. Each one was checked against the code before fixing; all were real. These are checks of behaviour, not image measurements.
+
+- **Examples and the style widget:** 29 Prompt Enhancer nodes in 22 example workflows had 11 widget values, the node declares 12. GitHub's CI failed on 2ebe001 for this. After adding `off`, `tests/check_package.py server` passes the 23 shipped examples (clean 8189 instance; its only failures were the Dev Tools, which the repository folder loads and the package leaves out). A new test counts the widgets of every example without a server.
+- **Old workflows (frontend 1.59.6, core 0.46.0, clean 8189 instance):** the Prompt Enhancer example as it was before the fix (11 values) was loaded, saved and loaded again in all three views (classic canvas with HaDeS widgets, classic canvas with standard widgets, Nodes 2.0 / Vue). Each time `style` was `off` and the saved node had 12 values.
+- **beta at high step counts:** with MOSS-Image's flow sampling at shift 5, ComfyUI's beta schedule has 26 sigmas at 25 steps and 101 at 100, but 150 at 150 steps and 200 at 200 (repeated sigmas merged). The KSampler's report asked for sigma 151 and stopped the node after sampling. The report now takes the slice the core runs: 150 steps report 149 steps run.
+- **Multi-LoRA banner with Turbo Faithful:** the classic HaDeS view shows the `8 STEPS` tag and "few-step LoRA · 8 steps, CFG 2" for HaDeS-MOSS-Turbo-Faithful-8steps-v0.1 (its metadata: "8 steps, euler / simple, CFG 2, shift 9"). Before, it showed no tag. The standard and Vue views have no banner; nothing changed there.
+- **Tests:** 168 tests in `test_moss_suite.py` (2 skipped by default) pass with the installed transformers and with transformers 5.24.1 (as in CI); `test_moss_train_guard.py` 9, Dev Tools 15, edit eval 4, pair check 7, widgets 12.
+- **Not checked:** the package ZIP was not rebuilt (comfy-cli is not installed here; CI builds its own). The training and pair tools (`--grad-check` in every `--ref-checkpoint` mode, plan recipe seal, wait deadlines) compile and the guard has tests, but no training run was made with them.

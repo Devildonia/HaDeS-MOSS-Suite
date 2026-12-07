@@ -3,6 +3,7 @@
 Run from a ComfyUI checkout with this pack in custom_nodes:
     python custom_nodes/<this pack>/tests/test_moss_suite.py
 """
+import glob
 import importlib
 import json
 import os
@@ -404,11 +405,14 @@ class TestLoras(unittest.TestCase):
         safetensors.torch.save_file(self.fused, os.path.join(TMP, "turbo.safetensors"), metadata=meta)
         self.assertEqual(loras.few_step_settings(meta)[0], 4)
         self.assertIsNone(loras.few_step_settings({"settings": "30 steps, CFG 4"}))
-        self.assertIsNone(loras.few_step_settings({"settings": "6 steps, CFG 1.5, euler"}))
+        self.assertEqual(loras.few_step_settings({"settings": "6 steps, CFG 1.5, euler"})[::2], (6, 1.5))
+        # audit 1.0.4 B4: a few-step LoRA made for CFG above 1 (Turbo Faithful's metadata) is detected with its CFG
+        self.assertEqual(loras.few_step_settings({"settings": "8 steps, euler / simple, CFG 2, shift 9, strength 1.0"})[::2], (8, 2.0))
+        self.assertEqual(loras.few_step_settings({"settings": "8 steps (or 4-8), CFG 1 (or 1.5), euler / simple"})[::2], (8, 1.0))
         self.assertEqual(loras.few_step_settings({"settings": "8 steps, CFG 1.0, euler"})[0], 8)
         rows = [{"name": "turbo.safetensors", "strength": 1.0}, {"name": "fused.safetensors", "strength": 0.5}]
         info = loras.HaDeSMossMultiLora().apply(self.model, True, json.dumps(rows))[1]
-        self.assertEqual(common.parse_info_meta(info)["turbo"], [{"name": "turbo.safetensors", "steps": 4, "strength": 1.0}])
+        self.assertEqual(common.parse_info_meta(info)["turbo"], [{"name": "turbo.safetensors", "steps": 4, "cfg": 1.0, "strength": 1.0}])
         sampler_info = common.format_info("x", "ksampler", width=1024, height=1024, steps=30, cfg=4.0, flow_shift=5.0, slg="off")
         findings = json.loads(telemetry.HaDeSMossSuiteTelemetry().audit("T", info_1=info, info_2=sampler_info)["result"][1])["findings"]
         self.assertTrue(any("trained for 4 steps" in f["message"] for f in findings))
@@ -2692,6 +2696,199 @@ class TestAudit099(unittest.TestCase):
         self.assertIsNone(sampler.start_sigma(ms, "euler", "simple", 200, 0.001, sampler.DENOISE_CORE))
         self.assertLess(time.time() - t0, 1.0)
         self.assertIsNotNone(sampler.start_sigma(ms, "euler", "simple", 20, 0.5, sampler.DENOISE_CORE))
+
+
+class TestAudit104(unittest.TestCase):
+    """Audit 1.0.4 (2026-12-07): the findings fixed in the Suite's nodes, each with the case the audit reproduced."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sampler = importlib.import_module(f"{PACK}.moss_sampler_nodes")
+        cls.tc = importlib.import_module(f"{PACK}.moss_textcheck_nodes")
+        cls.isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")
+        import comfy.model_sampling as cms
+
+        class FlowSampling(cms.ModelSamplingDiscreteFlow, cms.CONST):
+            pass
+        cls.ms = FlowSampling()
+        cls.ms.set_parameters(shift=5.0)
+
+    def test_a3_every_shipped_example_has_the_widget_count_its_nodes_declare(self):
+        """The style list added a widget to the Prompt Enhancer and 29 nodes of 22 examples kept the old count: the package
+        check of CI failed. This counts widgets as the CI check does, from each node's INPUT_TYPES, with no server."""
+        pack = importlib.import_module(PACK)
+        scalar = {"INT", "FLOAT", "STRING", "BOOLEAN", "COMBO"}
+        bad = []
+        for path in sorted(glob.glob(os.path.join(PACK_DIR, "examples", "**", "*.json"), recursive=True)):
+            for node in json.load(open(path, encoding="utf-8"))["nodes"]:
+                cls = pack.NODE_CLASS_MAPPINGS.get(node["type"])
+                if cls is None:
+                    continue
+                n = 0
+                spec = cls.INPUT_TYPES()
+                for section in ("required", "optional"):
+                    for _, s in spec.get(section, {}).items():
+                        opts = s[1] if len(s) > 1 else {}
+                        if (isinstance(s[0], list) or s[0] in scalar) and not opts.get("forceInput"):
+                            n += 1 + bool(opts.get("control_after_generate"))
+                if len(node.get("widgets_values") or []) != n:
+                    bad.append(f"{os.path.basename(path)} {node['type']} {len(node.get('widgets_values') or [])} != {n}")
+        self.assertEqual(bad, [])
+
+    def test_a1_a_wired_lora_strength_is_counted_as_applied(self):
+        graph = {"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "m.safetensors", "weight_dtype": "default"}},
+                 "2": {"class_type": "PrimitiveFloat", "inputs": {"value": 0.0}},
+                 "3": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "a.safetensors", "strength_model": ["2", 0]}},
+                 "4": {"class_type": "HaDeSMossLoraBlockWeight", "inputs": {"model": ["3", 0], "lora_name": "b.safetensors", "strength_model": 0.0}},
+                 "5": {"class_type": "HaDeSMossKSampler", "inputs": {"model": ["4", 0]}}}
+        self.assertEqual(self.sampler.model_loras(graph, "5"), ["a.safetensors"])
+
+    def test_a1_b_a_failing_report_keeps_the_sampled_image(self):
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual(self.sampler.report_safely(lambda: 1 / 0, "fallback", "x"), "fallback")
+
+    def test_a2_beta_at_high_step_counts_reports_the_schedule_that_ran(self):
+        """beta merges repeated sigmas: 150 steps give a 150-sigma schedule, and the report indexed sigma 151 (IndexError)."""
+        sig, ran = self.sampler.run_schedule(self.ms, "euler", "beta", 150, 1.0)
+        self.assertEqual(ran, 149)
+        self.assertAlmostEqual(sig, float(self.ms.sigma_max), places=4)
+        self.assertIsNotNone(self.sampler.start_sigma(self.ms, "euler", "beta", 200, 1.0, self.sampler.DENOISE_CORE))
+        self.assertEqual(self.sampler.run_schedule(self.ms, "euler", "simple", 25, 1.0)[1], 25)
+        self.assertEqual(self.sampler.run_schedule(self.ms, "euler", "simple", 10, 0.5)[1], 10)
+
+    def test_m1_the_signature_stays_the_one_of_the_loaded_model(self):
+        class Base:
+            pass
+
+        loaded = type("Patcher", (), {})()
+        loaded.model = Base()
+        first = self.sampler.anchor_sigs(loaded, [{"file": "m.safetensors", "folder": "diffusion_models", "sig": [1, 1]}])
+        self.assertEqual(first[0]["sig"], [1, 1])
+        later = self.sampler.anchor_sigs(loaded, [{"file": "m.safetensors", "folder": "diffusion_models", "sig": [2, 2]}])
+        self.assertEqual(later[0]["sig"], [1, 1])  # the file was replaced; the cached model is still the first one
+        other = type("Patcher", (), {})()
+        other.model = Base()
+        self.assertEqual(self.sampler.anchor_sigs(other, [{"file": "m.safetensors", "folder": "diffusion_models", "sig": [2, 2]}])[0]["sig"], [2, 2])
+
+    def test_m7_two_files_of_one_name_in_two_folders_are_two_sources(self):
+        graph = {"1": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": "fixture.safetensors"}},
+                 "2": {"class_type": "UNETLoader", "inputs": {"unet_name": "fixture.safetensors", "weight_dtype": "default"}},
+                 "3": {"class_type": "HaDeSMossModelBlockMerger", "inputs": {"model1": ["1", 0], "model2": ["2", 0]}},
+                 "4": {"class_type": "HaDeSMossKSampler", "inputs": {"model": ["3", 0]}}}
+        files = self.sampler.model_files(graph, "4")
+        self.assertEqual([(f["folder"], f["file"]) for f in files],
+                         [("checkpoints", "fixture.safetensors"), ("diffusion_models", "fixture.safetensors")])
+
+    def run_text_check(self, answers, expected, strict):
+        """A two-image batch; each image a constant colour, the reader answering by colour."""
+        tc = self.tc
+        batch = torch.stack([torch.full((64, 64, 3), k / 10) for k in (1, 2)])
+        reader = lambda clip, image, question, max_tokens: answers[round(float(image[0, 0, 0, 0]) * 10)]
+        clip = type("C", (), {"generate": None})()
+        check = tc.check
+        with patch.object(tc, "check", lambda c, image, layout, expected_, mt: check(c, image, layout, expected_, mt, reader)):
+            return tc.HaDeSMossTextCheck().run(batch, clip, expected_text=expected, strict=strict)["result"]
+
+    def test_m2_strict_mode_keeps_the_only_literal_image(self):
+        report, mask, passed, info, best = self.run_text_check({1: "OPEN", 2: "OPEN!"}, "OPEN!", strict=True)
+        self.assertTrue(passed)
+        self.assertAlmostEqual(float(best[0, 0, 0, 0]), 0.2)
+        report, mask, passed, info, best = self.run_text_check({1: "OPEN", 2: "OPEN"}, "OPEN!", strict=True)
+        self.assertFalse(passed)
+
+    def test_m2_strict_mode_marks_a_box_that_differs_in_punctuation(self):
+        tc = self.tc
+        layout = json.dumps({"width": 64, "height": 64, "items": [{"label": "text", "text": "OPEN!", "bbox": [8, 8, 56, 32]}]})
+        clip = type("C", (), {"generate": None})()
+        check = tc.check
+        with patch.object(tc, "check", lambda c, image, lay, expected, mt: check(c, image, lay, expected, mt, lambda *a: "OPEN")):
+            report, mask, passed, info, best = tc.HaDeSMossTextCheck().run(torch.rand(1, 64, 64, 3), clip, layout=layout, strict=True)["result"]
+            self.assertFalse(passed)
+            self.assertGreater(float(mask.sum()), 0.0)
+            report, mask, passed, info, best = tc.HaDeSMossTextCheck().run(torch.rand(1, 64, 64, 3), clip, layout=layout, strict=False)["result"]
+            self.assertTrue(passed)
+            self.assertEqual(float(mask.sum()), 0.0)
+
+    def test_b2_a_text_asked_twice_needs_two_readings(self):
+        rows, _, _ = self.tc.check(None, torch.rand(1, 64, 64, 3), "", "OPEN\nOPEN", 64, lambda *a: "OPEN")
+        self.assertEqual([r["verdict"] for r in rows], ["exact", "missing"])
+        rows, _, _ = self.tc.check(None, torch.rand(1, 64, 64, 3), "", "OPEN\nOPEN", 64, lambda *a: "OPEN\nOPEN")
+        self.assertEqual([r["verdict"] for r in rows], ["exact", "exact"])
+
+    def test_m3_control_at_zero_leaves_the_conditioning_untouched(self):
+        class NoEncode(TestControl.FakeVAE):
+            def encode(self, img):
+                raise AssertionError("strength 0 encodes no map")
+        cond = [[torch.zeros(1, 4, 8), {}]]
+        pos, neg, maps, info = control.HaDeSMossControl().apply(cond, cond, NoEncode(), {"samples": torch.zeros(1, 128, 8, 8)}, "off (depth only)",
+                                                                 8, 4.0, 0.0, 0.0, 1.0, depth_map=torch.rand(1, 128, 128, 3))
+        self.assertIs(pos, cond)
+        self.assertNotIn("concat_latent_image", neg[0][1])
+        self.assertEqual(tuple(maps.shape), (1, 128, 128, 3))
+        self.sampler.check_control_adapter(type("M", (), {"model": None})(), pos, neg)  # no adapter needed: no error
+
+    def test_m4_a_flat_depth_prediction_is_a_finite_map(self):
+        depth = importlib.import_module(f"{PACK}.moss_depth_nodes")
+
+        class Flat(torch.nn.Module):
+            def forward(self, pixel_values):
+                return type("Out", (), {"predicted_depth": torch.zeros(1, pixel_values.shape[2], pixel_values.shape[3])})()
+
+        out = depth.depth_map(Flat(), torch.rand(64, 64, 3), 64, torch.device("cpu"))
+        self.assertTrue(torch.isfinite(out).all())
+        self.assertEqual(float(out.min()), float(out.max()))
+
+        class Broken(Flat):
+            def forward(self, pixel_values):
+                return type("Out", (), {"predicted_depth": torch.full((1, pixel_values.shape[2], pixel_values.shape[3]), float("nan"))})()
+        with self.assertRaisesRegex(ValueError, "not numbers"):
+            depth.depth_map(Broken(), torch.rand(64, 64, 3), 64, torch.device("cpu"))
+
+    def test_m5_a_lora_replaced_under_the_same_name_is_not_served_from_the_cache(self):
+        path = os.path.join(TMP, "m5.safetensors")
+        safetensors.torch.save_file({"a": torch.zeros(4)}, path)
+        rows = json.dumps([{"name": "m5.safetensors", "strength": 1.0}])
+        before = loras.HaDeSMossMultiLora.IS_CHANGED(enabled=True, loras=rows)
+        bw_before = loras.HaDeSMossLoraBlockWeight.IS_CHANGED(lora_name="m5.safetensors")
+        turbo_before = self.sampler.HaDeSMossTurbo.IS_CHANGED(lora_name="m5.safetensors")
+        safetensors.torch.save_file({"a": torch.zeros(8)}, path)
+        self.assertNotEqual(loras.HaDeSMossMultiLora.IS_CHANGED(enabled=True, loras=rows), before)
+        self.assertNotEqual(loras.HaDeSMossLoraBlockWeight.IS_CHANGED(lora_name="m5.safetensors"), bw_before)
+        self.assertNotEqual(self.sampler.HaDeSMossTurbo.IS_CHANGED(lora_name="m5.safetensors"), turbo_before)
+        self.assertEqual(loras.HaDeSMossMultiLora.IS_CHANGED(enabled=True, loras="not json"), "not json")
+
+    def test_m6_two_control_adapters_on_one_model_stop_with_the_cause(self):
+        mod = torch.nn.Linear(128, 8, bias=False)
+        m = type("M", (), {})()
+        m.model = type("B", (), {})()
+        m.model.diffusion_model = type("D", (), {"video_embedder": mod})()
+        wide = torch.zeros(8, 384)
+        m.patches = {loras.EMBEDDER: [(1.0, ("set", (wide,)), 1.0, None, None), (1.0, ("set", (wide,)), 1.0, None, None)]}
+        with self.assertRaisesRegex(ValueError, "2 control adapters"):
+            loras.fit_widened_embedder(m)
+        m.patches = {loras.EMBEDDER: [(1.0, ("set", (wide,)), 1.0, None, None)]}
+        self.assertEqual(loras.fit_widened_embedder(m), 0)
+
+    def test_b3_a_truncated_file_is_reported_as_truncated(self):
+        import struct
+        path = os.path.join(TMP, "b3_truncated.safetensors")
+        header = json.dumps({"w": {"dtype": "F32", "shape": [4], "data_offsets": [0, 16]}}).encode("utf-8")
+        with open(path, "wb") as fh:
+            fh.write(struct.pack("<Q", len(header)) + header)
+        with self.assertRaisesRegex(ValueError, "truncated"):
+            metadata._read_header(path)
+        with open(path, "ab") as fh:
+            fh.write(b"\0" * 16)
+        self.assertEqual(metadata._read_header(path)[0], {})
+
+    def test_b5_the_settings_line_carries_the_denoise_schedule(self):
+        ks = {"node": "ksampler", "steps": 8, "sampler": "euler", "scheduler": "simple", "cfg": 1.0, "seed": 1, "width": 64, "height": 64,
+              "flow_shift": 5.0, "denoise": 0.5, "denoise_mode": "exact", "start_sigma": 0.8333}
+        text, _ = self.isaver.a1111_parameters([ks], positive="x", with_hashes=False)
+        self.assertIn('Denoise schedule: "exact, start sigma 0.8333"', text)
+        full = {**ks, "denoise": 1.0, "steps_run": 149, "steps": 150}
+        text, _ = self.isaver.a1111_parameters([full], positive="x", with_hashes=False)
+        self.assertIn("Steps run: 149", text)
 
 
 if __name__ == "__main__":

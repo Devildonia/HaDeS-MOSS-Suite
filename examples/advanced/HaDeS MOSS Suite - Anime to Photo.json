@@ -295,7 +295,8 @@
     1024,
     "worst quality, bad anatomy, jpeg artifact",
     "off",
-    0.75
+    0.75,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"
@@ -428,7 +429,8 @@
     1024,
     "worst quality, bad anatomy, jpeg artifact",
     "Moss-Image-Edit",
-    0.75
+    0.75,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"

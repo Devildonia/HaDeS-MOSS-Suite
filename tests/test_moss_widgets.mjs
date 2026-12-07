@@ -215,7 +215,7 @@ test("Multi-LoRA's few-step badge is read again after a failure and after a minu
     let now = 1000, answer = { ok: false }, calls = 0;
     const api = { fetchApi: async () => { calls++; return answer.ok ? { ok: true, json: async () => answer.meta } : { ok: false, status: 500 }; } };
     const ctx = vm.createContext({ api, Date: { now: () => now } });
-    vm.runInContext(code.replace("export function", "function") + "\nthis.fewStepSteps = fewStepSteps;", ctx);
+    vm.runInContext(code.replaceAll("export function", "function") + "\nthis.fewStepSteps = fewStepSteps; this.fewStepCfg = fewStepCfg;", ctx);
     const node = { setDirtyCanvas() {} };
     const settle = () => new Promise((r) => setImmediate(r));
     assert.equal(ctx.fewStepSteps("t.safetensors", node), null);
@@ -229,6 +229,18 @@ test("Multi-LoRA's few-step badge is read again after a failure and after a minu
     await settle();
     assert.equal(calls, 2);
     assert.equal(ctx.fewStepSteps("t.safetensors", node), 8);
+    assert.equal(ctx.fewStepCfg("t.safetensors"), 1);
+    // audit 1.0.4 B4: a few-step LoRA made for CFG above 1 gets its badge and its CFG; an ordinary 30-step recipe does not
+    answer = { ok: true, meta: { settings: "8 steps, euler / simple, CFG 2, shift 9" } };
+    ctx.fewStepSteps("f.safetensors", node);
+    await settle();
+    assert.equal(ctx.fewStepSteps("f.safetensors", node), 8);
+    assert.equal(ctx.fewStepCfg("f.safetensors"), 2);
+    answer = { ok: true, meta: { settings: "30 steps, CFG 4" } };
+    ctx.fewStepSteps("o.safetensors", node);
+    await settle();
+    assert.equal(ctx.fewStepSteps("o.safetensors", node), null);
+    calls -= 2;
     answer = { ok: true, meta: { settings: "a style LoRA" } };  // the file replaced under the same name
     now += 30000;
     assert.equal(ctx.fewStepSteps("t.safetensors", node), 8);  // still within the minute

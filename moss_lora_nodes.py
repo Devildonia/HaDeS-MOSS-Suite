@@ -207,6 +207,11 @@ class HaDeSMossLoraBlockWeight:
     CATEGORY = "HaDeS/MOSS Mergers"
     DESCRIPTION = "Applies one LoRA with a separate strength per group of 6 layers. At 1.0 everywhere it is the stock LoRA loader."
 
+    @classmethod
+    def IS_CHANGED(cls, lora_name=None, **kwargs):
+        """The LoRA file's [size, mtime]: a file replaced under the same name is applied again, not served from the cache (audit 1.0.4 M5)."""
+        return json.dumps(file_sig("loras", lora_name) if isinstance(lora_name, str) else None)
+
     def apply(self, model, lora_name, strength_model, other_layers, **groups):
         weights = [groups[g] for g in GROUPS]
         m = model.clone()
@@ -255,6 +260,11 @@ def fit_widened_embedder(m):
     native, out = mod.in_features, mod.out_features
     widths = [p[1][1][0].shape[1] for p in plist if isinstance(p[1], tuple) and len(p[1]) == 2 and p[1][0] == "set"
               and isinstance(p[1][1][0], torch.Tensor) and p[1][1][0].ndim == 2]
+    if len(widths) > 1:
+        # each adapter replaces the whole embedder: the last one wins and any LoRA fitted to the first is overwritten without a
+        # word (audit 1.0.4 M6); two of them have no defined meaning, so stop with the cause
+        raise ValueError(f"HaDeS MOSS: {len(widths)} control adapters (LoRAs that replace video_embedder, e.g. moss-color-depth-control) "
+                         "are applied to one model; each replaces the other. Keep one of them on this model.")
     width = max(widths, default=native)
     if width <= native:
         return 0
@@ -284,16 +294,18 @@ def lora_metadata(lora_name):
 
 
 _STEPS_RE = re.compile(r"^\s*(\d+)\s+steps?\b", re.IGNORECASE)
-_CFG1_RE = re.compile(r"\bCFG 1(\.0+)?(?![.\d])")  # "CFG 1" or "CFG 1.0", not "CFG 1.5"
+_CFG_RE = re.compile(r"\bCFG (\d+(?:\.\d+)?)(?![.\d])")  # the first CFG the settings name ("CFG 1 (or 1.5)" is CFG 1)
+FEW_STEPS_MAX = 12  # a recipe of more steps is an ordinary one (e.g. "30 steps, CFG 4"), not a few-step LoRA
 
 
 def few_step_settings(meta):
-    """(steps, settings text) when the file's own metadata says it is a few-step LoRA sampled at CFG 1, as the HaDeS MOSS Turbo
-    files do ("4 steps, CFG 1, euler / simple, strength 1.0, shift 5"); None otherwise. Nothing is guessed from the file name."""
+    """(steps, settings text, CFG) when the file's own metadata says it is a few-step LoRA, as the HaDeS MOSS Turbo files do
+    ("4 steps, CFG 1, euler / simple, strength 1.0, shift 5"; Turbo Faithful "8 steps, euler / simple, CFG 2, shift 9"): at most
+    FEW_STEPS_MAX steps and a CFG, whichever it is (audit 1.0.4 B4); None otherwise. Nothing is guessed from the file name."""
     settings = str(meta.get("settings", ""))
-    match = _STEPS_RE.match(settings)
-    if match and _CFG1_RE.search(settings):
-        return int(match.group(1)), settings.strip()
+    match, cfg = _STEPS_RE.match(settings), _CFG_RE.search(settings)
+    if match and cfg and int(match.group(1)) <= FEW_STEPS_MAX:
+        return int(match.group(1)), settings.strip(), float(cfg.group(1))
     return None
 
 
@@ -349,6 +361,15 @@ class HaDeSMossMultiLora:
                    "A row at strength 1.0 with every group at 1.0 is the stock LoRA loader. Few-step LoRAs are named in info with the "
                    "settings their file's metadata gives.")
 
+    @classmethod
+    def IS_CHANGED(cls, enabled=True, loras="[]", **kwargs):
+        """[size, mtime] of every LoRA switched on: a file replaced under the same name is applied again (audit 1.0.4 M5)."""
+        try:
+            rows = parse_lora_rows(loras) if isinstance(loras, str) else []
+        except ValueError:
+            return loras  # apply() reports the list's error
+        return json.dumps([[r["name"], file_sig("loras", r["name"])] for r in rows if r["on"] and r["strength"] != 0.0])
+
     def apply(self, model, enabled, loras):
         rows = parse_lora_rows(loras)
         if not enabled:
@@ -369,7 +390,7 @@ class HaDeSMossMultiLora:
                             **({"groups": custom} if custom else {})})
             few = few_step_settings(lora_metadata(r["name"]))
             if few is not None:
-                turbo.append({"name": r["name"], "steps": few[0], "strength": r["strength"]})
+                turbo.append({"name": r["name"], "steps": few[0], "cfg": few[2], "strength": r["strength"]})
                 lines.append(f"      few-step LoRA, file metadata: {few[1]}")
         if len(turbo) > 1:
             lines.append(f"WARNING: {len(turbo)} few-step LoRAs stacked; each was trained alone and they were not measured together.")

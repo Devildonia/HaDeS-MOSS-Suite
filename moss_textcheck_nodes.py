@@ -161,7 +161,7 @@ def check(clip, image, layout="", expected_text="", max_tokens=96, reader=read):
             # the box may hold other text too: the best read line (or the whole answer) counts
             sim, got = max(best_line(text, [ln.strip() for ln in got.splitlines() if ln.strip()]), (similarity(text, got), got))
             rows.append({"text": text, "read": got, "similarity": round(sim, 3), "verdict": verdict(sim), "box": list(box),
-                         "literal": literal(text) == literal(got)})
+                         "pixel_box": list(pix), "literal": literal(text) == literal(got)})
             boxes.append(pix)
     expected = [t.strip() for t in expected_text.splitlines() if t.strip()]
     if not parsed and layout and layout.strip():  # a caption draft: its quoted texts are the texts asked for
@@ -181,21 +181,34 @@ def check(clip, image, layout="", expected_text="", max_tokens=96, reader=read):
                 r.update(verdict="outside its box", read_elsewhere=line, similarity_elsewhere=round(sim, 3))
             x1, y1, x2, y2 = pix
             mask[0, y1:y2, x1:x2] = 1.0
+    # a text asked for twice needs two readings: one read line counts for one of them only (audit 1.0.4 B2)
+    taken = {}
     for text in expected:
         sim, line = best_line(text, lines)
+        if line and taken.get(line, 0) >= max(1, lines.count(line)):
+            rows.append({"text": text, "read": "", "similarity": 0.0, "verdict": "missing", "box": None, "literal": False,
+                         "note": f"asked {expected.count(text)} times; {line!r} was read fewer times"})
+            continue
+        taken[line] = taken.get(line, 0) + 1
         rows.append({"text": text, "read": line, "similarity": round(sim, 3), "verdict": verdict(sim), "box": None,
                      "literal": literal(text) == literal(line)})
     return rows, mask, lines
 
 
-def score(rows):
-    """(texts read exactly, summed similarity): how a batch's images are ranked; the higher the better."""
-    return sum(r["verdict"] == "exact" for r in rows), sum(r["similarity"] for r in rows)
+def row_ok(r, strict=False):
+    """A text that passes: read exactly (case and punctuation folded), and in strict mode also letter for letter."""
+    return r["verdict"] == "exact" and (r.get("literal", True) or not strict)
 
 
-def pick_best(results):
-    """Index of the best of a batch's check() results: most exact texts, then the highest summed similarity, then the first."""
-    return max(range(len(results)), key=lambda i: score(results[i][0]))
+def score(rows, strict=False):
+    """(texts that pass, summed similarity): how a batch's images are ranked; the higher the better. The same criterion as the
+    verdict, so strict mode never picks an image that fails over one that passes (audit 1.0.4 M2)."""
+    return sum(row_ok(r, strict) for r in rows), sum(r["similarity"] for r in rows)
+
+
+def pick_best(results, strict=False):
+    """Index of the best of a batch's check() results: most texts that pass, then the highest summed similarity, then the first."""
+    return max(range(len(results)), key=lambda i: score(results[i][0], strict))
 
 
 class HaDeSMossTextCheck:
@@ -253,17 +266,24 @@ class HaDeSMossTextCheck:
             return {"ui": {"text": [text]}, "result": (text, first[1], True, info, image[:1])}
         # every image of a batch is read (one reading costs about as much as a single image's); the best one is passed on
         results = [first] + [check(clip, image[i:i + 1], layout, expected_text, max_tokens) for i in range(1, int(image.shape[0]))]
-        best = pick_best(results)
+        best = pick_best(results, strict)
         rows, mask, lines = results[best]
-        passed = all(r["verdict"] == "exact" and (r.get("literal", True) or not strict) for r in rows)
+        passed = all(row_ok(r, strict) for r in rows)
+        if strict:  # the mask marks every box that does not pass, the literal differences included
+            mask = mask.clone()
+            for r in rows:
+                if r.get("pixel_box") and not row_ok(r, strict):
+                    x1, y1, x2, y2 = r["pixel_box"]
+                    mask[0, y1:y2, x1:x2] = 1.0
         # exact compares letters and digits with case and punctuation folded; the report says when the literal text differs
         report = "\n".join(f"[{r['verdict']}] {r['text']!r} -> read {r['read']!r} ({r['similarity']:.2f})"
                            + ("; case or punctuation differ" if r["verdict"] == "exact" and not r.get("literal", True) else "")
                            + (f"; found elsewhere: {r['read_elsewhere']!r}" if "read_elsewhere" in r else "") for r in rows)
-        n_ok = sum(r["verdict"] == "exact" for r in rows)
+        n_ok = sum(row_ok(r, strict) for r in rows)
         text = f"HaDeS MOSS Text Check | {n_ok}/{len(rows)} exact | " + ("passed" if passed else "not passed")
-        batch = [{"image": i + 1, "exact": score(r[0])[0], "texts": len(r[0]),
-                  "not_exact": [{"text": x["text"], "verdict": x["verdict"]} for x in r[0] if x["verdict"] != "exact"]}
+        batch = [{"image": i + 1, "exact": score(r[0], strict)[0], "texts": len(r[0]),
+                  "not_exact": [{"text": x["text"], "verdict": x["verdict"] if x["verdict"] != "exact" else "case or punctuation differ"}
+                                for x in r[0] if not row_ok(x, strict)]}
                  for i, r in enumerate(results)]
         if len(results) > 1:
             text += f" | best of {len(results)}: image {best + 1}"

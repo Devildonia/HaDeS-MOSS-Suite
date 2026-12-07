@@ -251,10 +251,44 @@ def ask(img, obj, tag, question=None):
                  "max_length": 8, "sampling_mode": "off", "image": ["img", 0], "thinking": False}},
          "show": {"class_type": "PreviewAny", "inputs": {"source": ["gen", 0]}}}
     pid = req("/prompt", {"prompt": g, "client_id": "hades_edit_pairs"})["prompt_id"]
-    while pid not in (h := req(f"/history/{pid}")):
-        time.sleep(0.3)
+    h = wait_history(pid)
     assert h[pid]["status"]["status_str"] == "success", h[pid]["status"]
     return h[pid]["outputs"]["show"]["text"][0].strip().strip(".").lower()
+
+
+JOB_TIMEOUT = 1800  # s: one image (or one inpainting) never takes this long; past it ComfyUI lost the job or hangs
+
+
+def wait_history(pid, timeout=JOB_TIMEOUT):
+    """The history of a queued prompt, or a stop with the prompt id and its last queue state after `timeout` s (audit 1.0.4 B6).
+    Everything written before is kept, so the same command resumes."""
+    end = time.time() + timeout
+    while time.time() < end:
+        h = req(f"/history/{pid}")
+        if pid in h:
+            return h
+        time.sleep(0.5)
+    q = req("/queue")
+    state = "running" if any(pid in map(str, j) for j in q.get("queue_running", [])) else (
+        "pending" if any(pid in map(str, j) for j in q.get("queue_pending", [])) else "not in the queue")
+    raise SystemExit(f"prompt {pid} gave no result in {timeout} s ({state}); progress so far is saved, run the same command to resume")
+
+
+def wait_queue_empty(timeout=4 * JOB_TIMEOUT):
+    end = time.time() + timeout
+    while (q := req("/queue"))["queue_running"] or q["queue_pending"]:
+        if time.time() > end:
+            raise SystemExit(f"ComfyUI's queue did not empty in {timeout} s ({len(q['queue_running'])} running, "
+                             f"{len(q['queue_pending'])} pending); progress so far is saved, run the same command to resume")
+        time.sleep(2)
+
+
+def write_json_atomic(path, obj):
+    """A manifest written to a temporary file then renamed: an interruption never leaves half a JSON (audit 1.0.4 M9)."""
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(obj, indent=1))
+    os.replace(tmp, path)
 
 
 def generate(text, max_length=160):
@@ -263,8 +297,7 @@ def generate(text, max_length=160):
          "gen": {"class_type": "TextGenerate", "inputs": {"clip": ["clip", 0], "prompt": text, "max_length": max_length, "sampling_mode": "off", "thinking": False}},
          "show": {"class_type": "PreviewAny", "inputs": {"source": ["gen", 0]}}}
     pid = req("/prompt", {"prompt": g, "client_id": "hades_edit_pairs"})["prompt_id"]
-    while pid not in (h := req(f"/history/{pid}")):
-        time.sleep(0.3)
+    h = wait_history(pid)
     assert h[pid]["status"]["status_str"] == "success", h[pid]["status"]
     return h[pid]["outputs"]["show"]["text"][0].strip()
 
@@ -284,6 +317,22 @@ PROPOSE_Q = ("Image description: \"{}\"\n\nSuggest 6 objects to add to this imag
              "liquid, a light effect or scattered pieces. Prefer medium-sized objects that are easy to see. Avoid the words vintage, wooden "
              "and rustic. Write exactly 6 lines, no numbering, each as: object name | the object in a few words\n"
              "Example:\ntraffic cone | an orange traffic cone\nbicycle | a red bicycle with a basket")
+PROPOSE_FREE_Q = ("Image description: \"{}\"\n\nSuggest 8 different objects that would naturally fit into this scene and could be added "
+                  "to it. Each must be one concrete physical object that is not already in the image and stands on its own: not worn or "
+                  "held by anyone, not part of a building, not a liquid, a light effect or scattered pieces. Prefer medium-sized objects "
+                  "that are easy to see, and vary them: not only bins, crates, fences and benches. Avoid the words vintage, wooden and "
+                  "rustic. Write exactly 8 lines, no numbering, each as: object name | the object in a few words\n"
+                  "Example:\ntraffic cone | an orange traffic cone\nbicycle | a red bicycle with a basket")
+SYNONYMS = {"can": "bin", "trashcan": "bin", "dustbin": "bin", "kit": "drum"}
+
+
+def object_class(name):
+    """The class an object counts under for --class-cap: its last word, crudely singular ("metal crate" and "shipping crate" are one)."""
+    w = name.lower().split()[-1]
+    w = w[:-1] if w.endswith("s") and not w.endswith("ss") and len(w) > 3 else w
+    return SYNONYMS.get(w, w)
+
+
 VERBS = ("add ", "place ", "put ", "set ", "lay ", "hang ", "float ", "rest ", "stand ", "position ", "drape ", "include ")
 CUT = re.compile(r"\s(?:on|near|beside|in|inside|against|next to|across|at|by|under|above|behind|over|sits|stands|is|are|placed|leaning|resting|parked|perched|hanging|lying|floating|sitting|standing|tipped|curled|filled|with|that|which|walking|flying|surrounding|blocking|along|holding)(?:\s.*)?$")
 GENERIC = {"street object", "garden object", "light source", "decoration", "ornament", "toy", "household item", "container", "clutter pile", "object", "item"}
@@ -330,10 +379,26 @@ def propose(args):
     out.mkdir(parents=True, exist_ok=True)
     plan_path = out / "plan.json"
     plan = json.loads(plan_path.read_text()) if plan_path.exists() else []
+    # what decides each scene besides its index: a plan extended with other options would mix two recipes under one set of ids
+    recipe = {"seed": args.seed, "prompts_sha256": hashlib.sha256(Path(args.prompts).read_bytes()).hexdigest(), "free": bool(args.free),
+              "class_cap": args.class_cap, "objects_per_scene": args.objects_per_scene}
+    recipe_path = out / "plan_recipe.json"
+    if recipe_path.exists():
+        old = json.loads(recipe_path.read_text())
+        diffs = [f"{k}: {old.get(k)!r} -> {v!r}" for k, v in recipe.items() if old.get(k) != v]
+        if diffs:
+            raise SystemExit(f"{plan_path} was planned with another recipe; use a new --out. Differences:\n  " + "\n  ".join(diffs))
+    elif plan:
+        print(f"note: {plan_path} has no plan_recipe.json (an older plan): its recipe cannot be checked and is taken as this one", flush=True)
+    write_json_atomic(recipe_path, recipe)
     done = {sc["scene_id"] for sc in plan}
     prompts = json.load(open(args.prompts, encoding="utf-8"))
     rng = random.Random(args.seed)
     order = rng.sample(range(len(prompts)), len(prompts))
+    used = {}
+    for sc in plan:
+        for o in sc["objects"]:
+            used[object_class(o["object"])] = used.get(object_class(o["object"]), 0) + 1
     for s_i in range(args.scenes):
         scene_id = f"s{s_i:05d}"
         prompt = prompts[order[s_i % len(order)]]
@@ -341,22 +406,33 @@ def propose(args):
         seed_b, seeds_a = args.seed * 100000 + s_i, [rng.randrange(2 ** 31) for _ in range(args.objects_per_scene)]
         if scene_id in done:
             continue
-        text = generate(PROPOSE_Q.format(prompt, ", ".join(kinds)))
+        if args.free:
+            kinds = []
+            text = generate(PROPOSE_FREE_Q.format(prompt), max_length=260)
+        else:
+            text = generate(PROPOSE_Q.format(prompt, ", ".join(kinds)))
         objs, seen = [], set()
-        for name, phrase in parse_proposals(text, prompt):
-            if name in seen:
+        cands = parse_proposals(text, prompt)
+        if args.class_cap:  # least-used classes first (stable), none past the cap, one per class in a scene
+            cands = sorted((c for c in cands if used.get(object_class(c[0]), 0) < args.class_cap), key=lambda c: used.get(object_class(c[0]), 0))
+        for name, phrase in cands:
+            if name in seen or (args.class_cap and object_class(name) in {object_class(o["object"]) for o in objs}):
                 continue
             seen.add(name)
             objs.append({"object": name, "phrase": phrase})
+            used[object_class(name)] = used.get(object_class(name), 0) + 1
             if len(objs) == args.objects_per_scene:
                 break
         for o, pos, sa in zip(objs, positions, seeds_a):
             o.update(position=pos, seed_a=sa)
-        plan.append({"scene_id": scene_id, "scene_prompt": prompt, "seed_b": seed_b, "kinds": kinds, "objects": objs, "raw": text})
+        # complete / partial (fewer objects than asked) / no candidates: a scene is planned once, its status says what came of it
+        status = "complete" if len(objs) == args.objects_per_scene else ("partial" if objs else "no candidates")
+        plan.append({"scene_id": scene_id, "scene_prompt": prompt, "seed_b": seed_b, "kinds": kinds, "objects": objs, "raw": text,
+                     "status": status})
         if s_i % 20 == 0:
-            plan_path.write_text(json.dumps(plan, indent=1))
+            write_json_atomic(plan_path, plan)
         print(scene_id, [o["object"] for o in objs], flush=True)
-    plan_path.write_text(json.dumps(plan, indent=1))
+    write_json_atomic(plan_path, plan)
 
 
 def scenes(args):
@@ -370,11 +446,9 @@ def scenes(args):
     for sc in plan:
         if sc["scene_id"] in done or not sc["objects"]:
             continue
-        while (q := req("/queue"))["queue_running"] or q["queue_pending"]:
-            time.sleep(2)
+        wait_queue_empty()
         pid = req("/prompt", {"prompt": graph(sc["scene_prompt"], sc["seed_b"], []), "client_id": "hades_edit_pairs"})["prompt_id"]
-        while pid not in (h := req(f"/history/{pid}")):
-            time.sleep(0.5)
+        h = wait_history(pid)
         assert h[pid]["status"]["status_str"] == "success", h[pid]["status"]
         b_path = out / "pairs" / f"{sc['scene_id']}_B.png"
         fetch(h[pid]["outputs"], "out_b").save(b_path)
@@ -382,7 +456,7 @@ def scenes(args):
             manifest.append({"scene_id": sc["scene_id"], "pair_id": f"{sc['scene_id']}_{j}", "scene": "prompt", "scene_prompt": sc["scene_prompt"],
                              "seed_b": sc["seed_b"], "object": o["object"], "phrase": o["phrase"], "position": o["position"], "seed_a": o["seed_a"],
                              "instruction": f"Remove the {o['object']}.", "b": b_path.name, "sha256_b": hashlib.sha256(b_path.read_bytes()).hexdigest()})
-        manifest_path.write_text(json.dumps(manifest, indent=1))
+        write_json_atomic(manifest_path, manifest)
         print(sc["scene_id"], "B", [o["object"] for o in sc["objects"]], flush=True)
 
 
@@ -444,7 +518,7 @@ def combine(args):
                                   "scene_prompt": ps[i].get("scene_prompt"), "object": ps[i]["object"], "kept": [ps[j]["object"] for j in rest],
                                   "instruction": f"Remove the {ps[i]['object']}.", "a": image_of(subset), "b": image_of(rest),
                                   "vlm": ["yes", "no"], "count": 1, "mask_area": ps[i]["mask_area"], "box": ps[i]["box"]})
-    (out / "pairs.json").write_text(json.dumps(pairs, indent=1))
+    write_json_atomic(out / "pairs.json", pairs)
     print("scenes", len(by_scene), "object sets", n_sets, "combination pairs", len(pairs), flush=True)
 
 
@@ -490,11 +564,9 @@ def run(args):
         prompt = SCENES[scene][0]
         if args.b_only:
             # B and the planned objects only, for `add`
-            while (q := req("/queue"))["queue_running"] or q["queue_pending"]:
-                time.sleep(2)
+            wait_queue_empty()
             pid = req("/prompt", {"prompt": graph(prompt, seed_b, []), "client_id": "hades_edit_pairs"})["prompt_id"]
-            while pid not in (h := req(f"/history/{pid}")):
-                time.sleep(0.5)
+            h = wait_history(pid)
             assert h[pid]["status"]["status_str"] == "success", h[pid]["status"]
             b_path = out / "pairs" / f"{scene_id}_B.png"
             fetch(h[pid]["outputs"], "out_b").save(b_path)
@@ -502,7 +574,7 @@ def run(args):
                 manifest.append({"scene_id": scene_id, "pair_id": f"{scene_id}_{j}", "scene": scene, "scene_prompt": prompt, "seed_b": seed_b,
                                  "object": obj, "seed_a": seed_a, "instruction": f"Remove the {obj}.", "b": b_path.name,
                                  "sha256_b": hashlib.sha256(b_path.read_bytes()).hexdigest()})
-            manifest_path.write_text(json.dumps(manifest, indent=1))
+            write_json_atomic(manifest_path, manifest)
             print(scene_id, scene, "B only", objs, flush=True)
             continue
         items = []
@@ -513,11 +585,9 @@ def run(args):
             items.append({"object": obj, "seed_a": seed_a, "box": box, "paste": paste,
                           "paint_prompt": f"{phrase[0].upper()}{phrase[1:]}. {prompt}",
                           "paint_mask": upload(f"hades_pair_{scene_id}_{j}.png", png(paint))})
-        while (q := req("/queue"))["queue_running"] or q["queue_pending"]:
-            time.sleep(2)
+        wait_queue_empty()
         pid = req("/prompt", {"prompt": graph(prompt, seed_b, items), "client_id": "hades_edit_pairs"})["prompt_id"]
-        while pid not in (h := req(f"/history/{pid}")):
-            time.sleep(0.5)
+        h = wait_history(pid)
         assert h[pid]["status"]["status_str"] == "success", h[pid]["status"]
         o = h[pid]["outputs"]
         b_img = fetch(o, "out_b")
@@ -542,7 +612,7 @@ def run(args):
                              "feather": FEATHER, "instruction": f"Remove the {it['object']}.", "a": a_path.name, "b": b_path.name,
                              "diff_in": round(diff_in, 2), "diff_out_max": diff_out, "vlm": vlm,
                              "sha256_a": hashlib.sha256(a_path.read_bytes()).hexdigest(), "sha256_b": hashlib.sha256(b_path.read_bytes()).hexdigest()})
-        manifest_path.write_text(json.dumps(manifest, indent=1))
+        write_json_atomic(manifest_path, manifest)
         print(scene_id, scene, [(p["object"], p["vlm"]) for p in manifest[-len(items):]], flush=True)
 
 
@@ -611,11 +681,9 @@ def add(args):
                     "images.image_0": ["img", 0], "image_strength": 1.0, "vae": ["vae", 0]}}
         if args.lora == "qwen2509":
             g = qwen_graph(g["img"]["inputs"]["image"], text, p["seed_a"])
-        while (q := req("/queue"))["queue_running"] or q["queue_pending"]:
-            time.sleep(2)
+        wait_queue_empty()
         pid = req("/prompt", {"prompt": g, "client_id": "hades_edit_pairs"})["prompt_id"]
-        while pid not in (h := req(f"/history/{pid}")):
-            time.sleep(0.5)
+        h = wait_history(pid)
         assert h[pid]["status"]["status_str"] == "success", h[pid]["status"]
         raw = fetch(h[pid]["outputs"], "out")
         b = np.asarray(b_img, np.float32)
@@ -633,7 +701,7 @@ def add(args):
                          "adder": args.lora, "add_text": text, "box": box, "mask_area": round(area, 4), "a": a_path.name,
                          "raw_outside_mae": round(float(np.abs(r - b)[m == 0].mean()), 2) if (m == 0).any() else None,
                          "sha256_a": hashlib.sha256(a_path.read_bytes()).hexdigest()})
-        manifest_path.write_text(json.dumps(manifest, indent=1))
+        write_json_atomic(manifest_path, manifest)
         print(p["pair_id"], p["object"], "area", round(area, 3), flush=True)
 
 
@@ -654,9 +722,9 @@ def check(args):
             p["vlm"] = [ask(a_img, p["object"], f"{p['pair_id']}_a"), ask(b_img, p["object"], f"{p['pair_id']}_b")]
         p["count"] = count(a_img, p["object"], f"{p['pair_id']}_c")
         if i % 20 == 0:
-            manifest_path.write_text(json.dumps(manifest, indent=1))
+            write_json_atomic(manifest_path, manifest)
         print(p["pair_id"], p["object"], p["vlm"], p["count"], flush=True)
-    manifest_path.write_text(json.dumps(manifest, indent=1))
+    write_json_atomic(manifest_path, manifest)
 
 
 def sheet(args):
@@ -693,6 +761,8 @@ if __name__ == "__main__":
     p.add_argument("--out", required=True)
     p.add_argument("--scenes", type=int, default=150)
     p.add_argument("--objects-per-scene", type=int, default=2)
+    p.add_argument("--free", action="store_true", help="propose: ask for 8 objects that fit the scene instead of three forced kinds")
+    p.add_argument("--class-cap", type=int, default=0, help="propose: at most this many objects per class (last word) over the plan, least-used first")
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--b-only", action="store_true", help="run: render B and plan the objects, no inpainting (the source for add)")
     a = p.parse_args()

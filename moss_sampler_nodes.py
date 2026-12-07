@@ -1,5 +1,7 @@
 import json
 import copy
+import logging
+import weakref
 
 import torch
 
@@ -48,8 +50,9 @@ def model_files(prompt, node_id, input_name="model"):
         inputs = src.get("inputs", {})
         for widget, folder in MODEL_FILE_WIDGETS.items():
             if isinstance(inputs.get(widget), str):
-                if inputs[widget] not in seen:
-                    seen.add(inputs[widget])
+                # one source per folder and file: checkpoints/a and diffusion_models/a are two files (audit 1.0.4 M7)
+                if (folder, inputs[widget]) not in seen:
+                    seen.add((folder, inputs[widget]))
                     sig = file_sig(folder, inputs[widget])
                     out.append({"file": inputs[widget], "folder": folder, **({"sig": sig} if sig else {})})
                 return
@@ -58,6 +61,42 @@ def model_files(prompt, node_id, input_name="model"):
 
     walk(node.get("inputs", {}).get(input_name), 0)
     return out
+
+
+# the signature each file had the first time a sampler saw the loaded model it is part of: ComfyUI keeps a loaded model cached by
+# its loader's inputs, so a file replaced under the same name afterwards is not what samples, and the signature read from disk at
+# report time would name the replacement (audit 1.0.4 M1). Weak keys: the entry goes with the loaded model.
+_LOADED_SIGS = weakref.WeakKeyDictionary()
+
+
+def anchor_sigs(model, files):
+    """files (model_files' entries) with each signature replaced by the one recorded when this loaded model was first sampled; a
+    file seen for the first time is recorded now. The Image Saver then finds the file on disk changed and writes no hash."""
+    base = getattr(model, "model", None)
+    try:
+        sigs = _LOADED_SIGS.setdefault(base, {})
+    except TypeError:  # not weak-referenceable: nothing to anchor to
+        return files
+    for f in files:
+        key = (f.get("folder"), f.get("file"))
+        if key in sigs:
+            if sigs[key] is None:
+                f.pop("sig", None)
+            else:
+                f["sig"] = sigs[key]
+        else:
+            sigs[key] = f.get("sig")
+    return files
+
+
+def _number(value, default):
+    """A widget's number from the API graph, or None when it is a link ([node id, output]) whose value is not in the graph."""
+    if isinstance(value, list):
+        return None
+    try:
+        return float(default if value is None else value)
+    except (TypeError, ValueError):
+        return None
 
 
 def model_loras(prompt, node_id, input_name="model"):
@@ -89,9 +128,10 @@ def model_loras(prompt, node_id, input_name="model"):
             except (TypeError, ValueError):
                 rows = []
             for r in rows if isinstance(rows, list) else []:
-                if isinstance(r, dict) and r.get("on", True) and float(r.get("strength", 1.0) or 0.0) != 0.0:
+                if isinstance(r, dict) and r.get("on", True) and _number(r.get("strength"), 1.0) != 0.0:
                     add(r.get("name"))
-        elif "lora_name" in inputs and float(inputs.get("strength_model", 1.0) or 0.0) != 0.0:
+        elif "lora_name" in inputs and _number(inputs.get("strength_model"), 1.0) != 0.0:
+            # a strength wired from another node (a link) is unknown here: counted as applied (audit 1.0.4 A1)
             add(inputs.get("lora_name"))
         for value in inputs.values():
             walk(value, depth + 1)
@@ -190,14 +230,39 @@ def exact_sigmas(model_sampling, sampler_name, scheduler, steps, denoise):
 START_SIGMA_MAX_SCHEDULE = 4096
 
 
+def core_sigmas(model_sampling, sampler_name, scheduler, steps, denoise):
+    """The schedule ComfyUI's KSampler runs at this denoise (KSampler.set_steps: the full schedule's last steps + 1 sigmas, a slice,
+    so shorter when the scheduler merged repeated sigmas, as beta does at high step counts); None when the core schedule is too
+    large to build a second time for the report (audit 0.9.9 B5)."""
+    if core_schedule_steps(steps, denoise) > START_SIGMA_MAX_SCHEDULE:
+        return None
+    return full_sigmas(model_sampling, sampler_name, scheduler, core_schedule_steps(steps, denoise))[-(steps + 1):]
+
+
+def run_schedule(model_sampling, sampler_name, scheduler, steps, denoise):
+    """(start sigma, steps run) of the core's own schedule: the steps actually run come from that schedule, not from the steps
+    asked for (None, steps) when the schedule is not rebuilt."""
+    sig = core_sigmas(model_sampling, sampler_name, scheduler, steps, denoise)
+    return (None, steps) if sig is None else (float(sig[0]), len(sig) - 1)
+
+
+def report_safely(fn, fallback, what):
+    """fn() for the info report, or fallback with a console warning: the report never throws away an image already sampled
+    (audit 1.0.4 A1 / A2)."""
+    try:
+        return fn()
+    except Exception as e:  # noqa: BLE001 - any failure of the report, never of the sampling
+        logging.warning(f"HaDeS MOSS: {what} could not be recorded in the info ({type(e).__name__}: {e}); the image is kept")
+        return fallback
+
+
 def start_sigma(model_sampling, sampler_name, scheduler, steps, denoise, mode):
     """The first sigma the sampler runs from, in either mode (exact: the first sigma of exact_sigmas, which is below the
     requested point when the scheduler's own schedule starts below sigma max, e.g. ddim_uniform)."""
     if mode == DENOISE_EXACT and 0.0 < denoise < 0.9999:
         return float(exact_sigmas(model_sampling, sampler_name, scheduler, steps, denoise)[0])
-    if core_schedule_steps(steps, denoise) > START_SIGMA_MAX_SCHEDULE:
-        return None  # a tiny denoise makes the core build a huge schedule; the report does not build it a second time (audit 0.9.9 B5)
-    return float(full_sigmas(model_sampling, sampler_name, scheduler, core_schedule_steps(steps, denoise))[-(steps + 1)])
+    sig = core_sigmas(model_sampling, sampler_name, scheduler, steps, denoise)
+    return None if sig is None else float(sig[0])  # the slice, never an index past a shortened schedule (audit 1.0.4 A2)
 
 
 def ksample_sigmas(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, sigmas):
@@ -263,6 +328,11 @@ class HaDeSMossTurbo:
     DESCRIPTION = ("Few-step LoRA for the MOSS KSampler's turbo input: the KSampler applies it to its model and samples at this node's "
                    "steps, CFG, sampler and scheduler (by default the settings the LoRAs were trained at: 4 steps, CFG 1, euler / simple), "
                    "whatever its own widgets say. Switched off (enabled), the KSampler uses its own settings.")
+
+    @classmethod
+    def IS_CHANGED(cls, lora_name=None, **kwargs):
+        """The LoRA file's [size, mtime]: a turbo replaced under the same name makes the KSampler sample again (audit 1.0.4 M5)."""
+        return json.dumps(file_sig("loras", lora_name) if isinstance(lora_name, str) else None)
 
     def pick(self, lora_name, strength, steps=TURBO_SETTINGS["steps"], cfg=TURBO_SETTINGS["cfg"], sampler_name=TURBO_SETTINGS["sampler_name"],
              scheduler=TURBO_SETTINGS["scheduler"], enabled=True):
@@ -356,8 +426,8 @@ class HaDeSMossKSampler:
             sigma0, ran = float(sig[0]), len(sig) - 1
         else:
             out = nodes.common_ksampler(m, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent_image, denoise=denoise)[0]
-            sigma0 = start_sigma(ms, sampler_name, scheduler, steps, denoise, denoise_mode) if denoise > 0.0 else 0.0
-            ran = steps if denoise > 0.0 else 0
+            sigma0, ran = (0.0, 0) if denoise <= 0.0 else report_safely(lambda: run_schedule(ms, sampler_name, scheduler, steps, denoise),
+                                                                         (None, steps), "the start sigma")
         image = vae.decode(out["samples"]) if vae is not None else None
         if image is not None and image.ndim == 5:  # video-shaped VAE output
             image = image.reshape(-1, *image.shape[-3:])
@@ -373,11 +443,11 @@ class HaDeSMossKSampler:
         if turbo is not None:
             text += f" | turbo {turbo['lora_name']} x {turbo['strength']:g}"
             extra.update(turbo=turbo["lora_name"], turbo_strength=turbo["strength"], turbo_sig=file_sig("loras", turbo["lora_name"]))
-        files = model_files(prompt, unique_id)
+        files = report_safely(lambda: anchor_sigs(model, model_files(prompt, unique_id)), [], "the model files")
         if files:  # the files this model comes from, for the Image Saver's Model field (a merge made here lists its sources)
             extra["model_files"] = files
             text += " | model " + " + ".join(f["file"] for f in files)
-        used = model_loras(prompt, unique_id)
+        used = report_safely(lambda: model_loras(prompt, unique_id), None, "the LoRAs")
         if used is not None:  # the LoRAs this KSampler's model carries, so Telemetry checks each stage against its own LoRAs
             extra["model_loras"] = used
         return (out, image, format_info(text, "ksampler", width=w, height=h, steps=int(steps), cfg=float(cfg), flow_shift=shift,
@@ -464,6 +534,14 @@ class HaDeSMossDraftPreview:
     DESCRIPTION = ("A rough, fast preview of the final image, drawn at the final's size with the final's seed and conditioning: blurrier "
                    "and darker, with the final's framing, people, objects and lettering in place. Connect its image to a Preview Image; it "
                    "does not change the model the final is sampled with.")
+
+    @classmethod
+    def IS_CHANGED(cls, final=None, draft_lora=DRAFT_AUTO, **kwargs):
+        """The draft LoRA this run would use (auto resolved now) and its [size, mtime] (audit 1.0.4 M5)."""
+        if final != FINAL_25:
+            return ""
+        lora = find_faithful(folder_paths.get_filename_list("loras")) if draft_lora == DRAFT_AUTO else draft_lora
+        return json.dumps([lora, file_sig("loras", lora) if isinstance(lora, str) else None])
 
     def draft(self, model, vae, positive, negative, latent_image, seed, final, steps, draft_lora=DRAFT_AUTO):
         settings = DRAFT_SETTINGS[final]

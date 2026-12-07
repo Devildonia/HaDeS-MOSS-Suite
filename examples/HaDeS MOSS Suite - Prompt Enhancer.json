@@ -121,7 +121,8 @@
     1024,
     "",
     "off",
-    1.0
+    1.0,
+    "off"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossPromptEnhancer"
