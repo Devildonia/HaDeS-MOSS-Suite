@@ -7,11 +7,13 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-07
+
 ### Added
 - **MOSS Prompt Enhancer:** a `style` list with 295 styles that MOSS-Image models recognise, plus `off` and `random` (the seed picks one). The style goes in front of the prompt as `<Style>. <prompt>` in every mode; in `caption`, `detailed` and `layout` the model also writes the description in that style. Franchise, studio, game and brand entries have a generic name of our own and are prompted as "In a style inspired by <name>"; the README says the Suite is not affiliated with them. There are no names of artists or other people. Each style was measured on SFT, Base and Sakuga8 (4 subjects each) and kept after a review by eye; see `tools/RESULTS.md`, "Prompt Enhancer style list".
 
-### Fixed (audit 2026-12-07)
-- **Examples:** every example workflow saves the Prompt Enhancer's new `style` widget (`off`); the old files had one value fewer than the node declares and the package check failed. Workflows saved before the style list still load, with `style` off.
+### Fixed (outside audit of 1.0.4, 2026-12-07)
+- **Examples:** every example workflow saves the Prompt Enhancer's new `style` widget (`off`). Workflows saved before the style list still load, with `style` off.
 - **MOSS KSampler, MOSS Compare Sampler:** a LoRA strength wired from another node no longer stops the KSampler after sampling (the LoRA is counted as applied), and a failure while writing the info report is a console warning, never a lost image.
 - **MOSS KSampler:** the `beta` scheduler at high step counts (150 and more at denoise 1) no longer stops the node after sampling; the start sigma and the steps run come from the schedule ComfyUI actually ran (beta merges repeated sigmas: 150 steps run 149).
 - **MOSS KSampler, Image Saver:** a model file replaced under the same name while ComfyUI keeps the old one loaded is no longer credited with the new file's hash; the signature is the one the loaded model was first sampled with, so the Saver writes no hash. Two files of one name in different model folders are two sources (a merge), not one.
@@ -22,9 +24,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **MOSS Multi-LoRA:** two control adapters on one model (each replaces `video_embedder`) stop with an error instead of silently dropping a LoRA fitted to the first.
 - **MOSS Multi-LoRA, Suite Telemetry:** few-step LoRAs are recognised at the CFG their metadata names (Turbo Faithful: 8 steps, CFG 2), not only at CFG 1; the banner and Telemetry compare the KSampler with that CFG.
 - **MOSS Metadata Reader:** a truncated safetensors file (an interrupted download) is reported as truncated instead of read as valid.
+- **MOSS Image Saver:** the A1111 settings line records the denoise schedule (mode, start sigma, steps run) of a partial denoise, and the steps run when fewer than asked.
+
+### Fixed
 - **HaDeS widgets:** with HaDeS Anima Suite also installed, a MOSS tooltip (e.g. MOSS Latent's AFTER RUN) stayed on screen after its menu was opened, until the row was clicked again: both suites used one global flag and the MOSS listeners that hide it were never added. Over an open menu no tooltip shows.
 - **HaDeS widgets:** a list opens scrolled to the value already chosen, marked (the Prompt Enhancer's style list opened at the top, so a style near the end meant scrolling down again).
-- **MOSS Image Saver:** the A1111 settings line records the denoise schedule (mode, start sigma, steps run) of a partial denoise, and the steps run when fewer than asked.
 
 ## [1.0.4] - 2026-12-05
 
