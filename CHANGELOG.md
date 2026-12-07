@@ -22,6 +22,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **MOSS Multi-LoRA:** two control adapters on one model (each replaces `video_embedder`) stop with an error instead of silently dropping a LoRA fitted to the first.
 - **MOSS Multi-LoRA, Suite Telemetry:** few-step LoRAs are recognised at the CFG their metadata names (Turbo Faithful: 8 steps, CFG 2), not only at CFG 1; the banner and Telemetry compare the KSampler with that CFG.
 - **MOSS Metadata Reader:** a truncated safetensors file (an interrupted download) is reported as truncated instead of read as valid.
+- **HaDeS widgets:** with HaDeS Anima Suite also installed, a MOSS tooltip (e.g. MOSS Latent's AFTER RUN) stayed on screen after its menu was opened, until the row was clicked again: both suites used one global flag and the MOSS listeners that hide it were never added. Over an open menu no tooltip shows.
+- **HaDeS widgets:** a list opens scrolled to the value already chosen, marked (the Prompt Enhancer's style list opened at the top, so a style near the end meant scrolling down again).
 - **MOSS Image Saver:** the A1111 settings line records the denoise schedule (mode, start sigma, steps run) of a partial denoise, and the steps run when fewer than asked.
 
 ## [1.0.4] - 2026-12-05

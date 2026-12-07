@@ -250,3 +250,26 @@ test("Multi-LoRA's few-step badge is read again after a failure and after a minu
     assert.equal(calls, 3);
     assert.equal(ctx.fewStepSteps("t.safetensors", node), null);
 });
+
+test("the MOSS tooltip listeners are added when HaDeS Anima Suite has set its own flag (2026-12-07)", () => {
+    const added = [];
+    const window = { _hadesTooltipGlobalInit: true, addEventListener: (type) => added.push(type) };
+    const context = vm.createContext({ app: { graph: { _nodes: [] } }, window, Image: class {}, setTimeout });
+    const source = readFileSync(new URL("../web/moss_widgets.js", import.meta.url), "utf8")
+        .replace('import { app } from "../../scripts/app.js";', "")
+        .replace(/^export /gm, "")
+        .replace('new URL("./icon.png", import.meta.url).href', '"icon.png"');
+    vm.runInContext(source, context);
+    assert.deepEqual(added.sort(), ["pointerdown", "pointermove", "wheel"]);
+});
+
+test("a long list opens scrolled to the value already chosen (2026-12-07)", async () => {
+    const { context } = setup();
+    const entries = Array.from({ length: 300 }, (_, i) => ({ textContent: `style ${i}`, offsetTop: i * 16, offsetHeight: 16, style: {} }));
+    const root = { isConnected: true, clientHeight: 600, scrollHeight: 300 * 16, scrollTop: 0, querySelectorAll: () => entries };
+    context.scrollMenuToValue({ root }, "style 280");
+    assert.equal(entries[280].style.outline.startsWith("1px solid"), true);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(root.scrollTop, 280 * 16 - (600 - 16) / 2);
+    context.scrollMenuToValue({ root: { ...root, scrollTop: 0 } }, "not in the list");  // nothing to mark: no error
+});

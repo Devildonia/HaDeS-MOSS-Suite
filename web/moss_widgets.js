@@ -198,8 +198,10 @@ export function drawRoundedRect(ctx, x, y, w, h, r) {
 // =============================================================================
 let _hadesTooltipEl = null;
 
-if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
-    window._hadesTooltipGlobalInit = true;
+// A flag of our own: HaDeS Anima Suite sets window._hadesTooltipGlobalInit for its own tooltip, and with both packs installed
+// the shared name kept these listeners from being added, so a MOSS tooltip stayed on screen after a menu was opened.
+if (typeof window !== "undefined" && !window._hadesMossTooltipGlobalInit) {
+    window._hadesMossTooltipGlobalInit = true;
     // Capture phase: Vue node widget canvases stop pointer event propagation.
     window.addEventListener("pointerdown", () => hideHadesTooltip(), { passive: true, capture: true });
     window.addEventListener("wheel", () => hideHadesTooltip(), { passive: true });
@@ -221,6 +223,11 @@ if (typeof window !== "undefined" && !window._hadesTooltipGlobalInit) {
                 localX = e.offsetX;
                 localY = e.offsetY;
             } else {
+                // over a menu or any other element on top of the canvas, the canvas keeps its last mouse position: no tooltip
+                if (canvas.canvas && e.target !== canvas.canvas) {
+                    hideHadesTooltip();
+                    return;
+                }
                 const node = canvas.node_over;
                 const graphMouse = canvas.graph_mouse;
                 if (!node?.widgets || !graphMouse) {
@@ -342,6 +349,21 @@ export function showHadesTooltip(htmlContent, clientX, clientY, accentColor = HA
             _hadesTooltipEl.style.transform = "translateY(0)";
         }
     });
+}
+
+// A long list (the Prompt Enhancer's 298 styles, a LoRA folder) opens scrolled to the value already chosen, marked, instead of at the top.
+export function scrollMenuToValue(menu, value) {
+    const root = menu?.root;
+    if (!root || typeof setTimeout === "undefined") return;
+    const entry = [...root.querySelectorAll(".litemenu-entry")].find((el) => el.textContent === value);
+    if (!entry) return;
+    entry.style.outline = `1px solid ${HADES_THEME.accent}`;
+    // ComfyUI's list filter focuses its input after the menu opens, which scrolls the list back to the top: scroll after it
+    setTimeout(() => {
+        if (root.isConnected && root.scrollHeight > root.clientHeight) {
+            root.scrollTop = Math.max(0, entry.offsetTop - (root.clientHeight - entry.offsetHeight) / 2);
+        }
+    }, 60);
 }
 
 export function hideHadesTooltip() {
@@ -1047,7 +1069,8 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
                 if (isDisabled?.()) return true;
                 const values = backingWidget.options?.values || [];
                 const entries = displayNames ? values.map((v) => ({ content: displayNames[v] ?? v, value: v })) : values;
-                new LiteGraph.ContextMenu(entries, {
+                const current = String(displayNames?.[backingWidget.value] ?? backingWidget.value ?? "");
+                const menu = new LiteGraph.ContextMenu(entries, {
                     event,
                     title: label || backingWidget.name,
                     className: "dark",
@@ -1058,6 +1081,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
                         }
                     },
                 });
+                scrollMenuToValue(menu, current);
                 return true;
             }
             return false;
