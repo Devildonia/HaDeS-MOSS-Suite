@@ -85,6 +85,28 @@ function addSeedRows(node, wSeed, wControl) {
 }
 
 // Styled rows for every widget, in the node's own order. `sliders` overrides the visual range of FLOAT widgets.
+// The MOSS Turbo LoRA node on a sampler's `turbo` input. turboLinked: linked and on (switched off, or at strength 0, the backend
+// samples with the node's own settings); turboText: the settings the turbo brings, for the banner.
+function turboInput(node) {
+    const turboNode = () => {
+        const slot = node.inputs?.findIndex((i) => i.name === "turbo") ?? -1;
+        return slot >= 0 ? node.getInputNode?.(slot) : null;
+    };
+    const turboLinked = () => {
+        if (node.inputs?.find((i) => i.name === "turbo")?.link == null) return false;
+        const t = turboNode();
+        return !t || (widget(t, "enabled")?.value !== false && Number(widget(t, "strength")?.value ?? 1) !== 0);
+    };
+    const turboText = () => {
+        const t = turboNode();
+        const steps = t && widget(t, "steps")?.value;
+        const cfg = Number((t && widget(t, "cfg")?.value) ?? 1);
+        const smp = `${(t && widget(t, "sampler_name")?.value) ?? "euler"} / ${(t && widget(t, "scheduler")?.value) ?? "simple"}`;
+        return `TURBO · ${smp} · ${Number.isFinite(steps) ? steps : 4} steps · CFG ${(Number.isFinite(cfg) ? cfg : 1).toFixed(2)}`;
+    };
+    return { turboNode, turboLinked, turboText };
+}
+
 function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null } = {}) {
     for (const w of [...(node.widgets || [])]) {
         if (w._isHadesBacking || w._isHadesCustom || w.name === "control_after_generate") continue;
@@ -216,39 +238,32 @@ const INSTALLERS = {
     HaDeSMossKSampler(node, title = "MOSS KSAMPLER") {
         // a connected turbo input that is on overrides these in the backend: draw them faded (still editable for when it is off)
         const TURBO_OVERRIDES = new Set(["steps", "cfg", "sampler_name", "scheduler", "slg"]);
-        // the MOSS Turbo LoRA node feeding the turbo input
-        const turboNode = () => {
-            const slot = node.inputs?.findIndex((i) => i.name === "turbo") ?? -1;
-            return slot >= 0 ? node.getInputNode?.(slot) : null;
-        };
-        // linked and on: switched off (enabled) or at strength 0 the backend samples with this node's own settings
-        const turboLinked = () => {
-            if (node.inputs?.find((i) => i.name === "turbo")?.link == null) return false;
-            const t = turboNode();
-            return !t || (widget(t, "enabled")?.value !== false && Number(widget(t, "strength")?.value ?? 1) !== 0);
-        };
-        const turboSteps = () => {
-            const slot = node.inputs?.findIndex((i) => i.name === "turbo") ?? -1;
-            const src = slot >= 0 ? node.getInputNode?.(slot) : null;
-            const steps = src && widget(src, "steps")?.value;
-            return Number.isFinite(steps) ? steps : 4;
-        };
+        const { turboLinked, turboText } = turboInput(node);
         banner(node, {
             title,
             getStatusText: () => {
                 const shift = ` · shift ${num(node, "flow_shift") > 0 ? num(node, "flow_shift") : "model"}`;
                 // a connected turbo input overrides steps / CFG / sampler / scheduler / SLG in the backend
-                if (turboLinked()) {
-                    const t = turboNode();
-                    const cfg = Number((t && widget(t, "cfg")?.value) ?? 1);
-                    const smp = `${(t && widget(t, "sampler_name")?.value) ?? "euler"} / ${(t && widget(t, "scheduler")?.value) ?? "simple"}`;
-                    return `TURBO · ${smp} · ${turboSteps()} steps · CFG ${(Number.isFinite(cfg) ? cfg : 1).toFixed(2)}${shift}`;
-                }
+                if (turboLinked()) return `${turboText()}${shift}`;
                 return `${widget(node, "sampler_name")?.value} / ${widget(node, "scheduler")?.value} · ${num(node, "steps")} steps · CFG ${num(node, "cfg").toFixed(1)}`
                     + `${shift}${widget(node, "slg")?.value !== "off" ? " · SLG" : ""}`;
             },
         });
         styleWidgets(node, { sliders: { cfg: [1, 8], denoise: [0, 1], flow_shift: [0, 12] }, dimmed: (name) => TURBO_OVERRIDES.has(name) && turboLinked() });
+    },
+    HaDeSMossFaceDetailer(node) {
+        // a connected turbo input that is on brings its own steps, CFG, sampler and scheduler: steps and CFG drawn faded
+        const TURBO_OVERRIDES = new Set(["steps", "cfg"]);
+        const { turboLinked, turboText } = turboInput(node);
+        banner(node, {
+            title: "FACE DETAILER · FIND · REDRAW",
+            getStatusText: () => {
+                const dn = ` · denoise ${num(node, "denoise").toFixed(2)}`;
+                if (turboLinked()) return `${turboText()}${dn}`;
+                return `euler / simple · ${num(node, "steps")} steps · CFG ${num(node, "cfg").toFixed(2)}${dn}`;
+            },
+        });
+        styleWidgets(node, { sliders: { denoise: [0, 1], crop_factor: [1, 4] }, dimmed: (name) => TURBO_OVERRIDES.has(name) && turboLinked() });
     },
     // same rows as the KSampler: a turbo that is on draws steps / CFG / sampler / scheduler / SLG faded
     HaDeSMossCompareSampler(node) {
@@ -331,7 +346,6 @@ const GENERIC = {
     HaDeSMossSamplerMetadata: { title: "SAMPLER METADATA" },
     HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [1, 6] } },
     HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
-    HaDeSMossFaceDetailer: { title: "FACE DETAILER · FIND · REDRAW", sliders: { denoise: [0, 1], crop_factor: [1, 4] } },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
     HaDeSMossControl: { title: "CONTROL · COLOR / DEPTH", sliders: { strength: [0, 2], start_percent: [0, 1], end_percent: [0, 1], blur: [0, 32] } },

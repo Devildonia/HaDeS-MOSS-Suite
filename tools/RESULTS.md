@@ -4073,3 +4073,8 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
   button, run, then the graph serialized and loaded again: all nine values kept). Every run succeeded; the Image Saver showed the
   result. Fixed on the way: two tags cut in the HaDeS view (`crop_size`, `max_faces` now `CROP PX`, `FACES`). Not checked: manual
   resizing, other zoom levels than 80-100 %; the `boxes` outline was then made thicker (3 to 6 px at 1 MP, Python side only).
+- **UI, turbo input (same day, after the user's report):** with a MOSS Turbo LoRA connected and on, the node now draws `steps` and
+  `cfg` faded and its banner reads `TURBO · euler / simple · 8 steps · CFG 1.00 · denoise 0.50`, as the KSampler does (the same
+  helper reads the turbo node for both). Checked on a clean 8189 (frontend 1.59.6): classic HaDeS view (faded with the turbo on,
+  normal with it switched off) and Nodes 2.0 / Vue (KSampler and Face Detailer both faded, run succeeded). The classic standard
+  view shows ComfyUI's own widgets, which the KSampler does not fade either. Widget test added (15).

@@ -273,3 +273,26 @@ test("a long list opens scrolled to the value already chosen (2026-12-07)", asyn
     assert.equal(root.scrollTop, 280 * 16 - (600 - 16) / 2);
     context.scrollMenuToValue({ root: { ...root, scrollTop: 0 } }, "not in the list");  // nothing to mark: no error
 });
+
+test("a turbo input that is on is read the same way by the KSampler and the Face Detailer (2026-12-08)", () => {
+    const src = readFileSync(new URL("../web/moss_suite.js", import.meta.url), "utf8");
+    const start = src.indexOf("function turboInput(node)");
+    const end = src.indexOf("\nfunction styleWidgets", start);
+    assert.ok(start > 0 && end > start, "turboInput not found in moss_suite.js");
+    const context = vm.createContext({});
+    vm.runInContext("const widget = (node, name) => node.widgets?.find((w) => w.name === name);\n" + src.slice(start, end)
+        + "\nthis.turboInput = turboInput;", context);
+    const w = (name, value) => ({ name, value });
+    const turbo = { widgets: [w("steps", 8), w("cfg", 1), w("sampler_name", "euler"), w("scheduler", "simple"), w("strength", 1), w("enabled", true)] };
+    const sampler = { inputs: [{ name: "image", link: 1 }, { name: "turbo", link: 7 }], getInputNode: (slot) => (slot === 1 ? turbo : null) };
+    const t = context.turboInput(sampler);
+    assert.equal(t.turboLinked(), true);
+    assert.equal(t.turboText(), "TURBO · euler / simple · 8 steps · CFG 1.00");
+    turbo.widgets[5].value = false;  // switched off: the node's own settings are used
+    assert.equal(t.turboLinked(), false);
+    turbo.widgets[5].value = true;
+    turbo.widgets[4].value = 0;  // strength 0 applies nothing
+    assert.equal(t.turboLinked(), false);
+    sampler.inputs[1].link = null;  // unplugged
+    assert.equal(t.turboLinked(), false);
+});
