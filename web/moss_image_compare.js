@@ -156,13 +156,16 @@ export function createImageCompareWidget(node) {
             this._zones = zones;
         },
 
-        // pos in node coordinates, as the zones. As in rgthree's Image Comparer: anywhere over the node the slider is at the
-        // pointer's x (clamped to the image), whatever its y, so a fast pass never leaves it behind; out of the node it rests
-        // (user's reports, 2026-12-08: the bar stayed wherever the last event was, then snapped to the middle on a fast pass)
+        // pos in node coordinates, as the zones. Over the image the slider is at the pointer's x; anywhere else (the rest of
+        // the node, or out of it) it rests and A is shown whole, so every move event sets it afresh and a fast pass never
+        // leaves it behind (user's reports, 2026-12-08: the bar stayed wherever the last event was; then it snapped to the
+        // middle; then, clamped to the image, the node's margin left of the image showed B whole)
         follow(px, py, n) {
             const view = this._zones.find((z) => z.kind === "view");
             if (!view || state.mode === "diff") return;
-            const split = Math.max(0, Math.min(1, (px - view.f.x) / view.f.w));
+            const f = view.f;
+            if (px < f.x || px > f.x + f.w || py < f.y || py > f.y + f.h) return this.rest(n);
+            const split = Math.max(0, Math.min(1, (px - f.x) / f.w));
             if (split === state.split) return;
             state.split = split;
             repaint(n);
@@ -233,7 +236,7 @@ export function installImageCompare(node) {
         previousMove?.apply(this, arguments);
         if (Array.isArray(pos) || pos?.length === 2) view.follow?.(pos[0], pos[1], this);
     };
-    // out of the node altogether (no more move events reach it): back to the middle
+    // out of the node altogether (no more move events reach it): A whole
     const previousLeave = node.onMouseLeave;
     node.onMouseLeave = function () {
         previousLeave?.apply(this, arguments);

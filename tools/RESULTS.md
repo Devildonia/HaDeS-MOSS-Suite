@@ -4114,6 +4114,9 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
   the current size). Checked on the 8189 with jumps of the pointer (no events in between): classic canvas, inside 0.19, over
   the report rest, out of the node rest, back in 0.37, out through the top of the window rest; Nodes 2.0 after a reload,
   viewer full size, inside 0.20, 0.87, out through the top rest, ZOOM button and hover 0.31. Widget test extended.
+- **Only over the image (same day, third report: with the pointer on the node's margin left of the image, clamped to the
+  image, B was shown whole):** the bar is at the pointer's x only while the pointer is over the image; anywhere else on the
+  node, or out of it, A is shown whole. Every move event sets it afresh, so a fast pass still never leaves it behind.
 - **Face Detailer example with it** (8189, the user's own ComfyUI holding the GPU, 29 GB in use): the KSampler image is
   identical to the measured one (max 0); Qwen's face box came out one unit off (bbox_2d [462, 158, 540, 245] against [461, 157,
   541, 245]), so the redrawn face differs (max 55, mean 0.028 over the image). Image Compare on that run: SSIM 0.9997, changed

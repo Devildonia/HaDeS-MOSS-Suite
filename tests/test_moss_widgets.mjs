@@ -331,16 +331,19 @@ test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0,
     assert.equal(view.mouse({ type: "pointerdown" }, [50, 10], node), true);
     assert.equal(view.state.mode, "zoom");
     assert.ok(repaints > before);  // Nodes 2.0 repaints the widget's canvas only on triggerDraw
-    // as rgthree's Image Comparer: anywhere over the node the slider is at the pointer's x, whatever its y (a fast pass through
-    // the top or the bottom never leaves it behind); out of the node it rests: A whole (2026-12-08)
+    // over the image the slider is at the pointer's x; anywhere else on the node, or out of it, it rests: A whole, so every
+    // move sets it afresh and a fast pass never leaves it behind (2026-12-08: the node's margin left of the image showed B whole)
     view.state.mode = "slider";
     view._zones = [{ kind: "view", x: 12, y: 100, w: 456, h: 608, f: { x: 12, y: 100, w: 456, h: 608 } }];
     node.onMouseMove({}, [126, 300]);
     assert.equal(view.state.split, 0.25);
-    node.onMouseMove({}, [354, 20]);  // over the node's title / buttons, above the image: still the pointer's x
+    node.onMouseMove({}, [354, 20]);  // over the node's title / buttons, above the image: at rest
+    assert.equal(view.state.split, null);
+    node.onMouseMove({}, [354, 300]);
     assert.equal(view.state.split, 0.75);
-    node.onMouseMove({}, [0, 900]);  // left of the image, below it: clamped
-    assert.equal(view.state.split, 0);
+    node.onMouseMove({}, [4, 300]);  // the node's margin left of the image: at rest, not B whole
+    assert.equal(view.state.split, null);
+    node.onMouseMove({}, [126, 300]);
     node.onMouseLeave();  // out of the node: at rest
     assert.equal(view.state.split, null);
     assert.equal(context.REST, 1);  // at rest: A whole
