@@ -4078,3 +4078,33 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
   helper reads the turbo node for both). Checked on a clean 8189 (frontend 1.59.6): classic HaDeS view (faded with the turbo on,
   normal with it switched off) and Nodes 2.0 / Vue (KSampler and Face Detailer both faded, run succeeded). The classic standard
   view shows ComfyUI's own widgets, which the KSampler does not fade either. Widget test added (15).
+
+
+## MOSS Image Compare: SSIM / PSNR check and the default threshold (2026-12-08)
+
+- **Script:** `I:/HaDeS_MOSS/imagecompare/measure_threshold.py` (log `threshold_log.json`).
+- **SSIM / PSNR against scikit-image 0.25.2** (`structural_similarity` with `gaussian_weights=True, sigma=1.5,
+  use_sample_covariance=False, data_range=1` on the same Rec. 601 luminance; `peak_signal_noise_ratio` on RGB), six Face
+  Detailer pairs (f1-f6, original against node output): SSIM 0.99964 / 0.99964, 0.99807 / 0.99804, 0.99864 / 0.99862,
+  0.99974 / 0.99973, 0.99930 / 0.99929, 0.99934 / 0.99933 (node / scikit-image; the difference is the border handling,
+  replicate here); PSNR equal to 0.01 dB on all six.
+- **Threshold** (share of pixels whose largest channel difference is above t, in 0-255 levels):
+
+| What | t = 2 | t = 4 | t = 8 | t = 16 | max |
+|---|---:|---:|---:|---:|---:|
+| Same workflow run again (Face Detailer example, 6 runs against the measured image) | 0.23-0.26 % | 0.09-0.12 % | 0.011-0.021 % | 0.0001-0.0008 % | 16-20 |
+| VAE encode + decode (flux2-vae, f1 / f3 / f5) | 14-23 % | 2.1-3.9 % | 0.05-0.40 % | 0.0005-0.017 % | 23-34 |
+| Face Detailer, inside its mask (f1-f6) | 76-93 % | 53-81 % | 25-58 % | 4-27 % | - |
+
+  t = 8 is the default: a rerun or a VAE round trip marks well under half a percent, a redrawn face a quarter to more than
+  half of its mask. Outside the detailer's mask (mask > 0.5) the largest difference was 4-8: the soft edge below 0.5.
+- **UI** (clean 8189, ComfyUI 0.46.0, frontend 1.59.6): classic canvas with HaDeS widgets (slider follows the pointer, ZOOM
+  and WHAT CHANGED buttons, drag), classic with the standard widgets option (the viewer and the report stay; the slider follows
+  the pointer), Nodes 2.0 / Vue (viewer and report shown; the slider moves on click and drag, not on hover: Vue does not pass
+  the pointer to the node; the canvas repaints through the widget's triggerDraw). Report read-only. A cached run repaints the
+  view. Save / reload keeps the one serialized value (threshold). Not tested: manual resizing in Vue, other zoom levels than 75 %.
+- **Face Detailer example with it** (8189, the user's own ComfyUI holding the GPU, 29 GB in use): the KSampler image is
+  identical to the measured one (max 0); Qwen's face box came out one unit off (bbox_2d [462, 158, 540, 245] against [461, 157,
+  541, 245]), so the redrawn face differs (max 55, mean 0.028 over the image). Image Compare on that run: SSIM 0.9997, changed
+  0.17 % of the image, inside the detailer's mask 33.3 % changed (mean 7.05, PSNR 31.3 dB, sharpness x0.99), outside it max 4,
+  0.00 % changed.

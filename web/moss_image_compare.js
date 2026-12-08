@@ -1,0 +1,213 @@
+import { api } from "../../scripts/api.js";
+import { app } from "../../scripts/app.js";
+import { ComfyWidgets } from "../../scripts/widgets.js";
+import { HADES_FONT, HADES_THEME, drawRoundedRect } from "./moss_widgets.js";
+
+// =============================================================================
+// MOSS IMAGE COMPARE: A and B under one slider (or the heat map of what changed), and the figures as a read-only report
+// =============================================================================
+
+const ROW_H = 28;
+const MAX_VIEW_H = 720;
+const MODES = [["slider", "A | B SLIDER"], ["zoom", "ZOOM ON THE CHANGE"], ["diff", "WHAT CHANGED"]];
+
+const viewUrl = (img) => (img ? api.apiURL(`/view?filename=${encodeURIComponent(img.filename)}&type=${img.type}&subfolder=${encodeURIComponent(img.subfolder || "")}`) : null);
+
+// the image rectangle for a widget width and an image size: as wide as the node, no taller than MAX_VIEW_H
+export function viewFrame(widgetWidth, y, iw, ih) {
+    const maxW = Math.max(16, widgetWidth - 24);
+    let w = maxW;
+    let h = (w * ih) / iw;
+    if (h > MAX_VIEW_H) { h = MAX_VIEW_H; w = (h * iw) / ih; }
+    return { x: 12 + (maxW - w) / 2, y, w, h };
+}
+
+export function createImageCompareWidget(node) {
+    const state = { urls: {}, box: null, split: 0.5, mode: "slider" };
+    const images = new Map();
+    const imageFor = (url) => {
+        if (!url) return null;
+        if (!images.has(url)) {
+            const img = new Image();
+            img.onload = () => { fit(); repaint(node); };
+            img.src = url;
+            images.set(url, img);
+        }
+        const img = images.get(url);
+        return img.complete && img.naturalWidth ? img : null;
+    };
+    const imgA = () => imageFor(state.urls.a);
+    // the part of the images shown: the whole image, or in ZOOM the changed area the backend sent (whole image when nothing changed)
+    const source = (a) => {
+        const b = state.mode === "zoom" ? state.box : null;
+        return b ? { sx: b[0], sy: b[1], sw: b[2] - b[0], sh: b[3] - b[1] } : { sx: 0, sy: 0, sw: a.naturalWidth, sh: a.naturalHeight };
+    };
+    const fit = () => {
+        const h = node.computeSize()[1];
+        if (node.size[1] < h) node.setSize([node.size[0], h]);
+    };
+
+    // Nodes 2.0 draws a legacy widget on its own canvas, repainted only when asked (triggerDraw, set by the frontend)
+    const repaint = (n) => { n.setDirtyCanvas(true, true); widget.triggerDraw?.(); };
+    const widget = {
+        name: "hades_image_compare",
+        type: "custom",
+        value: "",
+        options: { serialize: false },
+        serialize: false,
+        _zones: [],
+        state,  // read by the tests
+
+        setImages(message) {
+            state.urls = { a: viewUrl(message?.a_images?.[0]), b: viewUrl(message?.b_images?.[0]), diff: viewUrl(message?.diff_images?.[0]) };
+            state.box = message?.box?.[0] ?? null;
+            images.clear();
+            repaint(node);
+        },
+
+        computeSize(width) {
+            width = Math.max(width || 0, node.size?.[0] || 0);
+            const a = imgA();
+            if (!a) return [width, ROW_H * 2 + 8];
+            const s = source(a);
+            return [width, ROW_H + viewFrame(width, 0, s.sw, s.sh).h + 12];
+        },
+
+        draw(ctx, n, widgetWidth, y) {
+            const zones = [];
+            const x = 12, w = widgetWidth - 24;
+            ctx.save();
+            ctx.textBaseline = "middle";
+            ctx.font = HADES_FONT.label;
+            ctx.textAlign = "center";
+            const bw = (w - 6 * (MODES.length - 1)) / MODES.length;
+            MODES.forEach(([mode, text], i) => {
+                const bx = x + i * (bw + 6);
+                const on = state.mode === mode;
+                drawRoundedRect(ctx, bx, y + 2, bw, 22, 4);
+                ctx.fillStyle = on ? `${HADES_THEME.accent}30` : HADES_THEME.bgControl;
+                ctx.fill();
+                ctx.strokeStyle = on ? HADES_THEME.accent : HADES_THEME.borderSubtle;
+                ctx.stroke();
+                ctx.fillStyle = on ? HADES_THEME.textPrimary : HADES_THEME.textSecondary;
+                ctx.fillText(text, bx + bw / 2, y + 13.5);
+                zones.push({ kind: "mode", mode, x: bx, y: y + 2, w: bw, h: 22 });
+            });
+            const a = imgA();
+            const top = y + ROW_H;
+            if (!a) {
+                ctx.font = HADES_FONT.text;
+                ctx.textAlign = "left";
+                ctx.fillStyle = HADES_THEME.textSecondary;
+                ctx.fillText("Run the workflow to compare A and B.", x + 4, top + 12);
+                ctx.restore();
+                this._zones = zones;
+                return;
+            }
+            const s = source(a);
+            const f = viewFrame(widgetWidth, top, s.sw, s.sh);
+            const put = (img) => ctx.drawImage(img, s.sx, s.sy, s.sw, s.sh, f.x, f.y, f.w, f.h);
+            if (state.mode === "diff") {
+                const d = imageFor(state.urls.diff);
+                if (d) put(d);
+            } else {
+                put(a);
+                const b = imageFor(state.urls.b);
+                const sx = f.x + f.w * state.split;
+                if (b) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.rect(sx, f.y, f.x + f.w - sx, f.h);
+                    ctx.clip();
+                    put(b);
+                    ctx.restore();
+                }
+                ctx.strokeStyle = "#ffffffcc";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(sx + 0.5, f.y);
+                ctx.lineTo(sx + 0.5, f.y + f.h);
+                ctx.stroke();
+                ctx.font = HADES_FONT.label;
+                for (const [label, lx, align] of [["A", f.x + 6, "left"], ["B", f.x + f.w - 6, "right"]]) {
+                    ctx.textAlign = align;
+                    ctx.fillStyle = "#000000aa";
+                    ctx.fillRect(align === "left" ? lx - 3 : lx - 11, f.y + 5, 14, 14);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillText(label, lx, f.y + 12.5);
+                }
+            }
+            zones.push({ kind: "view", f, x: f.x, y: f.y, w: f.w, h: f.h });
+            ctx.restore();
+            this._zones = zones;
+        },
+
+        // pos in node coordinates, as the zones (draw gets the widget's y within the node)
+        follow(px, py, n) {
+            const view = this._zones.find((z) => z.kind === "view");
+            if (!view || state.mode === "diff") return;
+            if (px < view.x || px > view.x + view.w || py < view.y || py > view.y + view.h) return;
+            state.split = Math.max(0, Math.min(1, (px - view.f.x) / view.f.w));
+            repaint(n);
+        },
+
+        mouse(event, pos, n) {
+            const [mx, my] = pos;
+            const hit = this._zones.find((z) => mx >= z.x && mx <= z.x + z.w && my >= z.y && my <= z.y + z.h);
+            const type = event.type;
+            if (hit?.kind === "view" && state.mode !== "diff" && (type === "pointermove" || type === "mousemove" || type === "pointerdown" || type === "mousedown")) {
+                state.split = Math.max(0, Math.min(1, (mx - hit.f.x) / hit.f.w));
+                repaint(n);
+                return true;
+            }
+            if (hit?.kind === "mode" && (type === "pointerdown" || type === "mousedown")) {
+                state.mode = hit.mode;
+                const h = n.computeSize()[1];  // a zoomed area has its own shape: the node follows it
+                if (Math.abs(n.size[1] - h) > 1) n.setSize([n.size[0], h]);
+                repaint(n);
+                return true;
+            }
+            return false;
+        },
+    };
+    return widget;
+}
+
+// the figures: a read-only, scrolling text box (a native widget, so it stays in every view)
+export function addCompareReport(node) {
+    const report = ComfyWidgets.STRING(node, "compare_report", ["STRING", { multiline: true }], app).widget;
+    report._isHadesCustom = false;
+    if (node._hadesCustomWidgets) node._hadesCustomWidgets = node._hadesCustomWidgets.filter((w) => w !== report);
+    if (report.inputEl) {
+        report.inputEl.readOnly = true;
+        Object.assign(report.inputEl.style, { minHeight: "0", boxSizing: "border-box", whiteSpace: "pre-wrap", overflowWrap: "anywhere", overflow: "auto", resize: "none" });
+    }
+    report.options.getMinHeight = () => 120;
+    report.options.read_only = true; // Vue renders its own textarea rather than the legacy inputEl
+    report.options.serialize = false;
+    report.serialize = false;
+    report.serializeValue = () => undefined;
+    return report;
+}
+
+export function installImageCompare(node) {
+    const view = createImageCompareWidget(node);
+    node.addCustomWidget(view);
+    // the viewer is the node's content, not a HaDeS replacement for a standard input: it stays with the standard widgets too
+    view._isHadesCustom = false;
+    if (node._hadesCustomWidgets) node._hadesCustomWidgets = node._hadesCustomWidgets.filter((w) => w !== view);
+    const report = addCompareReport(node);
+    // the slider follows the pointer over the image, no click needed (LiteGraph sends a widget only clicks and drags)
+    const previousMove = node.onMouseMove;
+    node.onMouseMove = function (event, pos) {
+        previousMove?.apply(this, arguments);
+        if (Array.isArray(pos) || pos?.length === 2) view.follow?.(pos[0], pos[1], this);
+    };
+    const previous = node.onExecuted;
+    node.onExecuted = function (message) {
+        previous?.apply(this, arguments);
+        view.setImages(message);
+        report.value = (message?.text ?? []).join("\n");
+        this.setDirtyCanvas(true, true);
+    };
+}

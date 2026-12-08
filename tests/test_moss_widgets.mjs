@@ -296,3 +296,42 @@ test("a turbo input that is on is read the same way by the KSampler and the Face
     sampler.inputs[1].link = null;  // unplugged
     assert.equal(t.turboLinked(), false);
 });
+
+test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0, and follows a run (2026-12-08)", () => {
+    // seen on the 8189: the viewer was hidden with the standard widgets (it was taken for a HaDeS decoration), and in Nodes 2.0 the
+    // mode buttons changed the state but the widget's own canvas was not repainted
+    const src = readFileSync(new URL("../web/moss_image_compare.js", import.meta.url), "utf8")
+        .replace(/^import .*$/gm, "")
+        .replace(/^export /gm, "");
+    const report = { options: {}, value: "" };
+    const context = vm.createContext({
+        api: { apiURL: (u) => u }, app: {}, Image: class { constructor() { this.complete = true; this.naturalWidth = 1152; this.naturalHeight = 1536; } },
+        ComfyWidgets: { STRING: () => ({ widget: report }) },
+        HADES_FONT: {}, HADES_THEME: {}, drawRoundedRect() {},
+    });
+    vm.runInContext(src + "\nthis.installImageCompare = installImageCompare; this.viewFrame = viewFrame;", context);
+    const node = { size: [480, 420], widgets: [], _hadesCustomWidgets: [], computeSize: () => [480, 900], setSize(s) { this.size = s; },
+        setDirtyCanvas() {} };
+    node.addCustomWidget = (w) => { node.widgets.push(w); node._hadesCustomWidgets.push(w); return w; };
+    context.installImageCompare(node);
+    const view = node.widgets.find((w) => w.name === "hades_image_compare");
+    assert.ok(view);
+    assert.equal(node._hadesCustomWidgets.includes(view), false);  // not hidden by the standard-widgets switch
+    assert.equal(report.options.read_only, true);
+    assert.equal(report.serialize, false);
+    let repaints = 0;
+    view.triggerDraw = () => { repaints += 1; };
+    const img = (n) => [{ filename: n, type: "temp", subfolder: "" }];
+    node.onExecuted({ a_images: img("a.png"), b_images: img("b.png"), diff_images: img("d.png"), box: [[10, 20, 300, 420]], text: ["figures"] });
+    assert.equal(report.value, "figures");
+    assert.equal(view.state.box[2], 300);
+    assert.ok(repaints > 0);
+    view._zones = [{ kind: "mode", mode: "zoom", x: 0, y: 0, w: 100, h: 20 }];
+    const before = repaints;
+    assert.equal(view.mouse({ type: "pointerdown" }, [50, 10], node), true);
+    assert.equal(view.state.mode, "zoom");
+    assert.ok(repaints > before);  // Nodes 2.0 repaints the widget's canvas only on triggerDraw
+    const f = context.viewFrame(480, 0, 1152, 1536);
+    assert.equal(Math.round(f.w), 456);  // as wide as the node
+    assert.equal(context.viewFrame(480, 0, 300, 3000).h, 720);  // a tall image is capped at 720 px
+});

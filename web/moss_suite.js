@@ -14,6 +14,7 @@ import {
 } from "./moss_widgets.js";
 import { createMultiLoraWidget, multiLoraStatus } from "./moss_multilora.js";
 import { createLayoutEditorWidget, layoutEditorStatus } from "./moss_layout_editor.js";
+import { installImageCompare } from "./moss_image_compare.js";
 import { api } from "../../scripts/api.js";
 // the Dev Tools are in the git repository only (not in the Comfy Registry package): load their report helper when present
 let addMeasurementReport = () => {};
@@ -265,6 +266,11 @@ const INSTALLERS = {
         });
         styleWidgets(node, { sliders: { denoise: [0, 1], crop_factor: [1, 4] }, dimmed: (name) => TURBO_OVERRIDES.has(name) && turboLinked() });
     },
+    HaDeSMossImageCompare(node) {
+        banner(node, { title: "IMAGE COMPARE · A | B · WHAT CHANGED", getStatusText: () => `changed: a channel off by more than ${num(node, "threshold")} / 255` });
+        styleWidgets(node, { sliders: { threshold: [0, 32] } });
+        installImageCompare(node);
+    },
     // same rows as the KSampler: a turbo that is on draws steps / CFG / sampler / scheduler / SLG faded
     HaDeSMossCompareSampler(node) {
         INSTALLERS.HaDeSMossKSampler(node, "COMPARE SAMPLER · A B C D");
@@ -396,6 +402,8 @@ app.registerExtension({
             if (nodeData.name === "HaDeSMossPromptEnhancer") this.setSize([440, Math.max(this.size[1], 620)]);
             // room for the box canvas
             if (nodeData.name === "HaDeSMossLayoutEditor") { this.size[0] = 520; this.setSize([520, this.computeSize()[1]]); }
+            // room for the slider view
+            if (nodeData.name === "HaDeSMossImageCompare") this.setSize([480, Math.max(this.size[1], 420)]);
         };
     },
 });

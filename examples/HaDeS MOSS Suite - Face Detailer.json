@@ -1,8 +1,8 @@
 {
- "id": "47f8c4b7-4f0d-5a12-8f85-4ec86e953c29",
+ "id": "4eb66f60-319e-5e89-80ca-9070369810e4",
  "revision": 0,
  "last_node_id": 11,
- "last_link_id": 25,
+ "last_link_id": 27,
  "nodes": [
   {
    "id": 1,
@@ -75,7 +75,7 @@
      "name": "info",
      "type": "STRING",
      "links": [
-      20
+      22
      ]
     }
    ]
@@ -171,7 +171,7 @@
      "name": "info",
      "type": "STRING",
      "links": [
-      21
+      23
      ]
     }
    ]
@@ -232,7 +232,7 @@
      "name": "info",
      "type": "STRING",
      "links": [
-      22
+      24
      ]
     },
     {
@@ -291,7 +291,7 @@
      "name": "info",
      "type": "STRING",
      "links": [
-      24
+      26
      ]
     }
    ]
@@ -385,7 +385,7 @@
      "name": "info",
      "type": "STRING",
      "links": [
-      23
+      25
      ]
     }
    ]
@@ -461,39 +461,42 @@
      "name": "image",
      "type": "IMAGE",
      "links": [
-      18
+      17,
+      20
      ]
     },
     {
      "name": "mask",
      "type": "MASK",
-     "links": []
+     "links": [
+      18
+     ]
     },
     {
      "name": "boxes",
      "type": "IMAGE",
      "links": [
-      17
+      19
      ]
     },
     {
      "name": "info",
      "type": "STRING",
      "links": [
-      25
+      27
      ]
     }
    ]
   },
   {
    "id": 7,
-   "type": "PreviewImage",
+   "type": "HaDeSMossImageCompare",
    "pos": [
-    1380,
+    1340,
     760
    ],
    "size": [
-    380,
+    480,
     100
    ],
    "flags": {},
@@ -501,19 +504,42 @@
    "mode": 0,
    "inputs": [
     {
-     "name": "images",
+     "name": "image_a",
      "type": "IMAGE",
      "link": 16
+    },
+    {
+     "name": "image_b",
+     "type": "IMAGE",
+     "link": 17
+    },
+    {
+     "name": "mask",
+     "type": "MASK",
+     "link": 18,
+     "shape": 7
     }
    ],
-   "widgets_values": [],
+   "widgets_values": [
+    8
+   ],
    "properties": {
-    "Node name for S&R": "PreviewImage"
+    "Node name for S&R": "HaDeSMossImageCompare"
    },
    "outputs": [
     {
-     "name": "images",
+     "name": "diff",
      "type": "IMAGE",
+     "links": []
+    },
+    {
+     "name": "changed",
+     "type": "MASK",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
      "links": []
     }
    ]
@@ -522,7 +548,7 @@
    "id": 8,
    "type": "PreviewImage",
    "pos": [
-    1820,
+    1840,
     760
    ],
    "size": [
@@ -536,7 +562,7 @@
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 17
+     "link": 19
     }
    ],
    "widgets_values": [],
@@ -569,12 +595,12 @@
     {
      "name": "images",
      "type": "IMAGE",
-     "link": 18
+     "link": 20
     },
     {
      "name": "metadata",
      "type": "STRING",
-     "link": 19,
+     "link": 21,
      "shape": 7
     },
     {
@@ -636,37 +662,37 @@
     {
      "name": "info_1",
      "type": "STRING",
-     "link": 20,
+     "link": 22,
      "shape": 7
     },
     {
      "name": "info_2",
      "type": "STRING",
-     "link": 21,
+     "link": 23,
      "shape": 7
     },
     {
      "name": "info_3",
      "type": "STRING",
-     "link": 22,
+     "link": 24,
      "shape": 7
     },
     {
      "name": "info_4",
      "type": "STRING",
-     "link": 23,
+     "link": 25,
      "shape": 7
     },
     {
      "name": "info_5",
      "type": "STRING",
-     "link": 24,
+     "link": 26,
      "shape": 7
     },
     {
      "name": "info_6",
      "type": "STRING",
-     "link": 25,
+     "link": 27,
      "shape": 7
     },
     {
@@ -698,7 +724,7 @@
      "name": "json",
      "type": "STRING",
      "links": [
-      19
+      21
      ]
     },
     {
@@ -730,7 +756,7 @@
    "inputs": [],
    "outputs": [],
    "widgets_values": [
-    "HaDeS MOSS Suite - Face Detailer (the thirteenth video tutorial)\n\nMOSS Face Detailer fixes faces after the image is made, like ADetailer:\n  - MOSS-Image's own text encoder finds the faces: no YOLO, SAM or other node pack\n  - each face is cropped (crop_factor x the face), sampled again at crop_size (about 1 MP) and pasted back\n    with a soft edge (feather); the rest of the image is untouched\n  - boxes shows the faces it found (grey: skipped, e.g. over max_faces)\n  - connect the image's own prompt; the same turbo as the KSampler (8 steps, CFG 1)\n\nMeasured on 12 full-body images (tools/RESULTS.md, 'Turbo face detailer'):\n  - same faces found as Impact Pack's YOLO detector; in a blind review the original, Impact and this node\n    could not be told apart\n  - denoise 0.40 keeps faces closest to the original, 0.55 was preferred in blind pairs but moves some faces;\n    0.50 sits between\n  - the face pass needs about the VRAM of making the image, whatever its size; redrawing the whole image\n    at x2 took 6-7 times as long and much more VRAM\n  - not measured: hands, very small faces (little to gain there), other models\n\nModels: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo). The first Preview shows the image before the detailer.\nSeed 7 in MOSS Latent is the measured image's; set its after run to randomize for new images.\nMeasurements: tools/RESULTS.md in the HaDeS MOSS Suite."
+    "HaDeS MOSS Suite - Face Detailer (the thirteenth video tutorial)\n\nMOSS Face Detailer fixes faces after the image is made, like ADetailer:\n  - MOSS-Image's own text encoder finds the faces: no YOLO, SAM or other node pack\n  - each face is cropped (crop_factor x the face), sampled again at crop_size (about 1 MP) and pasted back\n    with a soft edge (feather); the rest of the image is untouched\n  - boxes shows the faces it found (grey: skipped, e.g. over max_faces)\n  - MOSS Image Compare: the image before (A) and after (B) under a slider, ZOOM ON THE CHANGE for the\n    faces, WHAT CHANGED for a heat map, and the figures inside and outside the detailer's mask\n  - connect the image's own prompt; the same turbo as the KSampler (8 steps, CFG 1)\n\nMeasured on 12 full-body images (tools/RESULTS.md, 'Turbo face detailer'):\n  - its boxes held all 14 faces Impact Pack's YOLO detector found, plus two small background faces;\n    in a blind review the original, Impact and this node could not be told apart\n  - denoise 0.40 keeps faces closest to the original, 0.55 was preferred in blind pairs but moves some faces;\n    0.50 sits between\n  - the face pass needs about the VRAM of making the image, whatever its size; redrawing the whole image\n    at x2 took 6-7 times as long and much more VRAM\n  - not measured: hands, very small faces (little to gain there), other models\n\nModels: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo).\nSeed 7 in MOSS Latent is the measured image's; set its after run to randomize for new images.\nMeasurements: tools/RESULTS.md in the HaDeS MOSS Suite."
    ],
    "properties": {}
   }
@@ -867,13 +893,29 @@
   [
    17,
    6,
+   0,
+   7,
+   1,
+   "IMAGE"
+  ],
+  [
+   18,
+   6,
+   1,
+   7,
+   2,
+   "MASK"
+  ],
+  [
+   19,
+   6,
    2,
    8,
    0,
    "IMAGE"
   ],
   [
-   18,
+   20,
    6,
    0,
    9,
@@ -881,7 +923,7 @@
    "IMAGE"
   ],
   [
-   19,
+   21,
    10,
    1,
    9,
@@ -889,7 +931,7 @@
    "STRING"
   ],
   [
-   20,
+   22,
    1,
    3,
    10,
@@ -897,7 +939,7 @@
    "STRING"
   ],
   [
-   21,
+   23,
    2,
    6,
    10,
@@ -905,7 +947,7 @@
    "STRING"
   ],
   [
-   22,
+   24,
    3,
    3,
    10,
@@ -913,7 +955,7 @@
    "STRING"
   ],
   [
-   23,
+   25,
    5,
    2,
    10,
@@ -921,7 +963,7 @@
    "STRING"
   ],
   [
-   24,
+   26,
    4,
    1,
    10,
@@ -929,7 +971,7 @@
    "STRING"
   ],
   [
-   25,
+   27,
    6,
    3,
    10,

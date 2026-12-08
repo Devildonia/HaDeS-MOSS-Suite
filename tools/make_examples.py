@@ -1321,7 +1321,7 @@ EXAMPLES["HaDeS MOSS Suite - Face Detailer"] = {
     "fd": ("HaDeSMossFaceDetailer", {"image": ("ks", 1), "model": ("load", 0), "clip": ("load", 1), "vae": ("load", 2), "positive": ("enh", 0),
                                      "negative": ("enh", 1), "seed": 1, "denoise": 0.5, "steps": 8, "cfg": 1.0, "crop_factor": 1.6,
                                      "crop_size": 1024, "feather": 20, "max_faces": 8, "turbo": ("turbo", 0)}),
-    "before": ("PreviewImage", {"images": ("ks", 1)}),
+    "cmp": ("HaDeSMossImageCompare", {"image_a": ("ks", 1), "image_b": ("fd", 0), "threshold": 8, "mask": ("fd", 1)}),
     "boxes": ("PreviewImage", {"images": ("fd", 2)}),
     "save": ("HaDeSMossImageSaver", {"images": ("fd", 0), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_face_detailer_%seed%",
                                      "hashes": True, "embed_workflow": True}),
@@ -1333,21 +1333,23 @@ EXAMPLES["HaDeS MOSS Suite - Face Detailer"] = {
                               "  - each face is cropped (crop_factor x the face), sampled again at crop_size (about 1 MP) and pasted back\n"
                               "    with a soft edge (feather); the rest of the image is untouched\n"
                               "  - boxes shows the faces it found (grey: skipped, e.g. over max_faces)\n"
+                              "  - MOSS Image Compare: the image before (A) and after (B) under a slider, ZOOM ON THE CHANGE for the\n"
+                              "    faces, WHAT CHANGED for a heat map, and the figures inside and outside the detailer's mask\n"
                               "  - connect the image's own prompt; the same turbo as the KSampler (8 steps, CFG 1)\n\n"
                               "Measured on 12 full-body images (tools/RESULTS.md, 'Turbo face detailer'):\n"
-                              "  - same faces found as Impact Pack's YOLO detector; in a blind review the original, Impact and this node\n"
-                              "    could not be told apart\n"
+                              "  - its boxes held all 14 faces Impact Pack's YOLO detector found, plus two small background faces;\n"
+                              "    in a blind review the original, Impact and this node could not be told apart\n"
                               "  - denoise 0.40 keeps faces closest to the original, 0.55 was preferred in blind pairs but moves some faces;\n"
                               "    0.50 sits between\n"
                               "  - the face pass needs about the VRAM of making the image, whatever its size; redrawing the whole image\n"
                               "    at x2 took 6-7 times as long and much more VRAM\n"
                               "  - not measured: hands, very small faces (little to gain there), other models\n\n"
                               "Models: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n"
-                              "   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo). The first Preview shows the image before the detailer.\n"
+                              "   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo).\n"
                               "Seed 7 in MOSS Latent is the measured image's; set its after run to randomize for new images.\n"
                               "Measurements: tools/RESULTS.md in the HaDeS MOSS Suite."}),
     "_layout": {"note": (0, 560), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0),
-                "fd": (1820, 0), "before": (1380, 760), "boxes": (1820, 760), "save": (2260, 0), "tel": (2260, 760)},
+                "fd": (1820, 0), "cmp": (1340, 760), "boxes": (1840, 760), "save": (2260, 0), "tel": (2260, 760)},
 }
 
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
@@ -1446,7 +1448,7 @@ def to_editor(example, object_info):
         models = [{"name": w, "url": MODEL_FILES[w][1], "directory": MODEL_FILES[w][0]} for w in widgets if w in MODEL_FILES]
         if models:
             properties["models"] = models
-        nodes.append({"id": ids[name], "type": cls, "pos": list(layout.get(name, (col * 500, y))), "size": [{"HaDeSMossLayoutEditor": 520, "HaDeSMossPromptEnhancer": 440}.get(cls, 380), 100], "flags": {}, "order": 0, "mode": mode[0] if mode else 0,
+        nodes.append({"id": ids[name], "type": cls, "pos": list(layout.get(name, (col * 500, y))), "size": [{"HaDeSMossLayoutEditor": 520, "HaDeSMossPromptEnhancer": 440, "HaDeSMossImageCompare": 480}.get(cls, 380), 100], "flags": {}, "order": 0, "mode": mode[0] if mode else 0,
                       "inputs": node_inputs, "widgets_values": widgets, "properties": properties, "_outputs": info})
     for node, name in zip(nodes, graph):
         info = node.pop("_outputs")
