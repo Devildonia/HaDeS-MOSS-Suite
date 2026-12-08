@@ -4117,6 +4117,12 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
 - **Only over the image (same day, third report: with the pointer on the node's margin left of the image, clamped to the
   image, B was shown whole):** the bar is at the pointer's x only while the pointer is over the image; anywhere else on the
   node, or out of it, A is shown whole. Every move event sets it afresh, so a fast pass still never leaves it behind.
+- **Pairs of a batch (outside audit of the 1.0.6 fixes, M3):** checked on the 8189 with A = (before, before) and B = (before,
+  after): the report gives pair 0 IDENTICAL and pair 1 SSIM 0.9996, max 39, 0.22 % changed; the viewer's row reads IMAGE 0 / 1 OF 2,
+  the arrows step to pair 1 and back, ZOOM shows pair 1's changed area (pair 0, unchanged, the whole image), WHAT CHANGED pair 1's
+  heat map on the face. Classic HaDeS view, standard widgets view (after a page reload) and Nodes 2.0. Switching from Nodes 2.0
+  to the classic canvas without a reload left the viewer drawn past the node's narrower width until the reload (not this
+  change: the node width changed in the switch).
 - **Face Detailer example with it** (8189, the user's own ComfyUI holding the GPU, 29 GB in use): the KSampler image is
   identical to the measured one (max 0); Qwen's face box came out one unit off (bbox_2d [462, 158, 540, 245] against [461, 157,
   541, 245]), so the redrawn face differs (max 55, mean 0.028 over the image). Image Compare on that run: SSIM 0.9997, changed

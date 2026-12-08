@@ -84,12 +84,31 @@ def resources(metas):
             rows = [(r["name"], r.get("strength", 1.0)) for r in m.get("loras", [])]
         elif m.get("node") == "lora_block_weight" and m.get("applied_weights", 1):
             rows = [(m["lora"], m.get("strength_model", 1.0))]
-        elif m.get("node") in ("ksampler", "face_detailer") and m.get("turbo"):  # a turbo used on the faces only (audit 1.0.5 #7)
+        elif m.get("node") == "ksampler" and m.get("turbo"):
+            rows = [(m["turbo"], m.get("turbo_strength", 1.0))]
+        elif m.get("node") == "face_detailer" and m.get("turbo") and m.get("redrawn") != 0:
+            # a turbo used on the faces only (audit 1.0.5 #7); a pass that redrew no face made no pixel with it (audit 1.0.6 M2)
             rows = [(m["turbo"], m.get("turbo_strength", 1.0))]
         for name, strength in rows:
             if name not in seen:  # one LoRA in two stages (a turbo on the generation and on an upscale pass) is one resource
                 seen.add(name)
                 out.append(("lora", "loras", name, strength))
+    return out
+
+
+def later_face_passes(stage, full):
+    """The Face Detailer entries of the full metadata that the selected stage does not already hold: they ran after the stage and
+    changed the saved pixels, so the A1111 line and the resources name them too (audit 1.0.6 M2)."""
+    held = [json.dumps(m, sort_keys=True) for m in stage if m.get("node") == "face_detailer"]
+    out = []
+    for m in full:
+        if m.get("node") != "face_detailer":
+            continue
+        key = json.dumps(m, sort_keys=True)
+        if key in held:
+            held.remove(key)
+        else:
+            out.append(m)
     return out
 
 
@@ -302,7 +321,8 @@ class HaDeSMossImageSaver:
                     raise ValueError(f"HaDeS MOSS Image Saver: primary_stage_metadata needs exactly one KSampler and at most one "
                                      f"Loader and Prompt Enhancer (found {count} {node} entries).")
         selected = primary if primary is not None else metas
-        parameters, notes = a1111_parameters(selected, positive, negative, hashes)
+        parameters, notes = a1111_parameters(selected + (later_face_passes(primary, metas) if primary is not None else []),
+                                             positive, negative, hashes)
         if primary is not None and sampled_model(primary) is None:
             notes.append("primary stage names no model (no MOSS Loader info, and the KSampler could not trace a loader): model and model hash are missing")
         if not metadata and primary is None:

@@ -6,8 +6,9 @@
 Each side is a PNG saved by the MOSS Image Saver (its `hades_moss_primary_stage` chunk when present, else `hades_moss`), a Suite
 Telemetry json file, or a text file with one MOSS info output. A different model or LoRA is what an A / B test changes, so it is
 listed, not rejected. A MOSS Face Detailer pass is part of the final image: when only one side has it, or the two passes
-differ, the pair is a MISMATCH, also when the PNG's primary stage is read (the pass comes after it); --detailer-test lists it
-instead, for a test whose object is the detailer itself (audit 1.0.5 #1). Verdicts (audit 0.9.6 F16: "fair pair" was printed even with fields it could not check):
+differ, the pair is a MISMATCH, also when the PNG's primary stage is read (every pass of the full chain after it counts);
+--detailer-test lists it instead, for a test whose object is the detailer itself (audit 1.0.5 #1). A pass that recorded it
+redrew no face is listed, not a mismatch (audit 1.0.6 M5). Verdicts (audit 0.9.6 F16: "fair pair" was printed even with fields it could not check):
   fair pair: every field compared and equal (exit 0)
   fair on what was recorded: no difference, some optional fields unverified, listed (exit 0; exit 2 with --strict)
   NOT ENOUGH EVIDENCE: a field every pair needs (seed, steps, CFG, sampler, scheduler, size) could not be compared (exit 2)
@@ -54,6 +55,26 @@ def metas_from_text(text):
     raise ValueError("no Suite metadata (Telemetry json, an info output, or a MOSS Image Saver PNG)")
 
 
+def later_face_passes(stage, full):
+    """The Face Detailer entries of the full chain that the stage does not already hold (each entry of the stage matches one)."""
+    held = [json.dumps(m, sort_keys=True) for m in stage if m["node"] == "face_detailer"]
+    out = []
+    for m in full:
+        if m["node"] != "face_detailer":
+            continue
+        key = json.dumps(m, sort_keys=True)
+        if key in held:
+            held.remove(key)
+        else:
+            out.append(m)
+    return out
+
+
+def no_effect(m):
+    """A face pass that recorded it redrew no face (denoise 0, no face found, all skipped): the pixels are the KSampler's."""
+    return m.get("redrawn") == 0
+
+
 def load_side(path):
     """(metas, (width, height) or None) of a PNG or a text / json file; 'sheet.png:B' reads branch B of a Compare Sheet PNG."""
     branch = None
@@ -77,9 +98,10 @@ def load_side(path):
         if text is None:
             raise ValueError(f"{path.name}: no hades_moss chunk (not saved by the MOSS Image Saver, or saved with --disable-metadata)")
         metas = metas_from_text(text)
-        if chunks.get("hades_moss_primary_stage") and chunks.get("hades_moss") and not any(m["node"] == "face_detailer" for m in metas):
-            # the primary stage is one stage; a face pass made after it still changed the saved pixels (audit 1.0.5 #1)
-            metas += [m for m in metas_from_text(chunks["hades_moss"]) if m["node"] == "face_detailer"]
+        if chunks.get("hades_moss_primary_stage") and chunks.get("hades_moss"):
+            # the primary stage is one stage; a face pass made after it still changed the saved pixels (audit 1.0.5 #1), every
+            # one of them: a second pass in the full chain is not hidden by a first one inside the stage (audit 1.0.6 A1)
+            metas += later_face_passes(metas, metas_from_text(chunks["hades_moss"]))
         return metas, size
     return metas_from_text(path.read_text(encoding="utf-8")), None
 
@@ -130,7 +152,15 @@ def check_pair(reference, candidate, compare_prompt=True, detailer_test=False):
         b = [m.get(field) for m in b_metas if m["node"] == node]
         if a != b:
             out["differences"].append(f"{node} {field}: {a!r} against {b!r}")
-    passes = [[{k: m.get(k) for k in DETAILER} for m in metas if m["node"] == "face_detailer"] for metas in (a_metas, b_metas)]
+    # a pass that redrew no face left the pixels as they were: listed, not a mismatch (audit 1.0.6 M5); an entry saved before
+    # the Suite recorded "redrawn" counts as a pass
+    passes = []
+    for name, metas in (("reference", a_metas), ("candidate", b_metas)):
+        fd = [m for m in metas if m["node"] == "face_detailer"]
+        idle = [m for m in fd if no_effect(m)]
+        if idle:
+            out["differences"].append(f"face detailer on the {name}: {len(idle)} pass(es) that redrew no face (no effect on the pixels)")
+        passes.append([{k: m.get(k) for k in DETAILER} for m in fd if not no_effect(m)])
     if passes[0] != passes[1]:
         if not passes[0] or not passes[1]:
             text = f"face detailer only on the {'reference' if passes[0] else 'candidate'}"

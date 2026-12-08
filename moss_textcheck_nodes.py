@@ -204,10 +204,15 @@ def check(clip, image, layout="", expected_text="", max_tokens=96, reader=read):
             x1, y1, x2, y2 = pix
             mask[0, y1:y2, x1:x2] = 1.0
     # each read line is given to one text only, the closest texts first: a text asked for twice needs two readings (audit 1.0.4
-    # B2), and a line read as part of a longer text is not read again as a text of its own (audit 1.0.5 #3)
+    # B2), and a line read as part of a longer text is not read again as a text of its own (audit 1.0.5 #3). Among equally close
+    # texts, one read letter for letter goes first: one read "OPEN" is given to "OPEN", not to "OPEN!" (audit 1.0.6 M1)
+    def rank(k):
+        sim, line = best_line(expected[k], lines)
+        return sim, literal(line) == literal(expected[k]), len(expected[k])
+
     used = set()
     found = {}
-    for k in sorted(range(len(expected)), key=lambda k: (best_line(expected[k], lines)[0], len(expected[k])), reverse=True):
+    for k in sorted(range(len(expected)), key=rank, reverse=True):
         sim, line, span = best_span(expected[k], lines, frozenset(used))
         whole_sim = best_line(expected[k], lines)[0]
         if verdict(sim) == "missing" and verdict(whole_sim) != "missing":  # what matched was already given to another text

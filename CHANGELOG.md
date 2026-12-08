@@ -25,6 +25,13 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **MOSS Compare Sheet:** the blind key is written atomically, and if it cannot be written the sheet is removed, so no blind sheet is left without its key.
 - **CI:** the Face Detailer tests run in CI, and a test fails when a test file is not in CI. The training guard documents its limit: an image changed with the same size and date keeps the dataset's identity.
 
+### Fixed (outside audit of the 1.0.6 fixes and MOSS Image Compare, 2026-12-08)
+- **A / B pair check:** every Face Detailer pass of the full chain counts when a PNG's primary stage is read (a second pass after one inside the stage was hidden and the pair passed as fair); a pass that recorded it redrew no face (denoise 0, no face found) is listed instead of being a mismatch, while an entry saved before the Suite recorded `redrawn` still counts as a pass.
+- **MOSS Text Check:** among texts read equally well, the one read letter for letter gets its line first (`OPEN!` and `OPEN` asked for, `OPEN` read: `OPEN` passes and `OPEN!` is missing, not the other way round).
+- **MOSS Image Saver:** with `primary_stage_metadata`, the A1111 line and the resources include the Face Detailer passes made after that stage; a face pass that redrew no face does not list its turbo as a resource.
+- **MOSS Image Compare:** every pair of a batch reaches the viewer (up to 32), with arrows to step through them, and the report says when a shorter batch repeats its last image or a mask batch does not match; the figures compare RGB, and an alpha channel is compared apart (`IDENTICAL in RGB` and an `alpha` line); the mask's cut (above 0.5 is inside) is in the tooltip and the report, and the figures where a soft mask is 0 are given apart; a NaN or infinity in an input is reported with the input and the image; each pair's Laplacians are computed once and the changed box from rows and columns.
+- **MOSS Metadata Reader:** bytes after the last tensor are reported, as the safetensors library refuses such a file.
+
 ## [1.0.5] - 2026-12-07
 
 ### Added

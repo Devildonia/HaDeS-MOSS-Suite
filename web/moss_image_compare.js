@@ -25,7 +25,10 @@ export function viewFrame(widgetWidth, y, iw, ih) {
 }
 
 export function createImageCompareWidget(node) {
-    const state = { urls: {}, box: null, split: null, mode: "slider" };  // split null: at rest
+    // one entry per pair (audit 1.0.6 M3: only the first pair reached the viewer); split null: at rest
+    const state = { pairs: [], pair: 0, split: null, mode: "slider" };
+    const current = () => state.pairs[state.pair] || {};
+    const rowsAbove = () => (state.pairs.length > 1 ? 2 : 1);  // the PAIR row only for a batch
     const images = new Map();
     const imageFor = (url) => {
         if (!url) return null;
@@ -38,10 +41,10 @@ export function createImageCompareWidget(node) {
         const img = images.get(url);
         return img.complete && img.naturalWidth ? img : null;
     };
-    const imgA = () => imageFor(state.urls.a);
+    const imgA = () => imageFor(current().a);
     // the part of the images shown: the whole image, or in ZOOM the changed area the backend sent (whole image when nothing changed)
     const source = (a) => {
-        const b = state.mode === "zoom" ? state.box : null;
+        const b = state.mode === "zoom" ? current().box : null;
         return b ? { sx: b[0], sy: b[1], sw: b[2] - b[0], sh: b[3] - b[1] } : { sx: 0, sy: 0, sw: a.naturalWidth, sh: a.naturalHeight };
     };
     const fit = () => {
@@ -69,8 +72,10 @@ export function createImageCompareWidget(node) {
         state,  // read by the tests
 
         setImages(message) {
-            state.urls = { a: viewUrl(message?.a_images?.[0]), b: viewUrl(message?.b_images?.[0]), diff: viewUrl(message?.diff_images?.[0]) };
-            state.box = message?.box?.[0] ?? null;
+            const a = message?.a_images ?? [];
+            state.pairs = a.map((img, i) => ({ a: viewUrl(img), b: viewUrl(message?.b_images?.[i]), diff: viewUrl(message?.diff_images?.[i]),
+                box: message?.box?.[i] ?? null }));
+            if (state.pair >= state.pairs.length) state.pair = 0;
             images.clear();
             repaint(node);
         },
@@ -80,7 +85,7 @@ export function createImageCompareWidget(node) {
             const a = imgA();
             if (!a) return [width, ROW_H * 2 + 8];
             const s = source(a);
-            return [width, ROW_H + viewFrame(width, 0, s.sw, s.sh).h + 12];
+            return [width, ROW_H * rowsAbove() + viewFrame(width, 0, s.sw, s.sh).h + 12];
         },
 
         draw(ctx, n, widgetWidth, y) {
@@ -104,8 +109,25 @@ export function createImageCompareWidget(node) {
                 ctx.fillText(text, bx + bw / 2, y + 13.5);
                 zones.push({ kind: "mode", mode, x: bx, y: y + 2, w: bw, h: 22 });
             });
+            if (state.pairs.length > 1) {
+                // PAIR row: the pair the viewer shows, the same numbering as the figures ("image 0", ...)
+                const py = y + ROW_H;
+                const aw = 34;
+                for (const [kind, text, bx] of [["prev", "◀", x], ["next", "▶", x + w - aw]]) {
+                    drawRoundedRect(ctx, bx, py + 2, aw, 22, 4);
+                    ctx.fillStyle = HADES_THEME.bgControl;
+                    ctx.fill();
+                    ctx.strokeStyle = HADES_THEME.borderSubtle;
+                    ctx.stroke();
+                    ctx.fillStyle = HADES_THEME.textPrimary;
+                    ctx.fillText(text, bx + aw / 2, py + 13.5);
+                    zones.push({ kind, x: bx, y: py + 2, w: aw, h: 22 });
+                }
+                ctx.fillStyle = HADES_THEME.textSecondary;
+                ctx.fillText(`IMAGE ${state.pair}  ·  ${state.pair + 1} OF ${state.pairs.length}`, x + w / 2, py + 13.5);
+            }
             const a = imgA();
-            const top = y + ROW_H;
+            const top = y + ROW_H * rowsAbove();
             if (!a) {
                 ctx.font = HADES_FONT.text;
                 ctx.textAlign = "left";
@@ -119,11 +141,11 @@ export function createImageCompareWidget(node) {
             const f = viewFrame(widgetWidth, top, s.sw, s.sh);
             const put = (img) => ctx.drawImage(img, s.sx, s.sy, s.sw, s.sh, f.x, f.y, f.w, f.h);
             if (state.mode === "diff") {
-                const d = imageFor(state.urls.diff);
+                const d = imageFor(current().diff);
                 if (d) put(d);
             } else {
                 put(a);
-                const b = imageFor(state.urls.b);
+                const b = imageFor(current().b);
                 const split = state.split ?? REST;
                 const sx = f.x + f.w * split;
                 if (b) {
@@ -183,6 +205,14 @@ export function createImageCompareWidget(node) {
             const type = event.type;
             if (hit?.kind === "view" && state.mode !== "diff" && (type === "pointermove" || type === "mousemove" || type === "pointerdown" || type === "mousedown")) {
                 state.split = Math.max(0, Math.min(1, (mx - hit.f.x) / hit.f.w));
+                repaint(n);
+                return true;
+            }
+            if ((hit?.kind === "prev" || hit?.kind === "next") && (type === "pointerdown" || type === "mousedown")) {
+                const k = state.pairs.length;
+                state.pair = (state.pair + (hit.kind === "next" ? 1 : k - 1)) % k;
+                const h = n.computeSize()[1];  // another pair may have another zoomed area
+                if (Math.abs(n.size[1] - h) > 1) n.setSize([n.size[0], h]);
                 repaint(n);
                 return true;
             }

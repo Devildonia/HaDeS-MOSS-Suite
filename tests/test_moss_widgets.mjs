@@ -324,8 +324,21 @@ test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0,
     const img = (n) => [{ filename: n, type: "temp", subfolder: "" }];
     node.onExecuted({ a_images: img("a.png"), b_images: img("b.png"), diff_images: img("d.png"), box: [[10, 20, 300, 420]], text: ["figures"] });
     assert.equal(report.value, "figures");
-    assert.equal(view.state.box[2], 300);
+    assert.equal(view.state.pairs[0].box[2], 300);
     assert.ok(repaints > 0);
+    // a batch: every pair reaches the viewer, ◀ / ▶ step through them (audit 1.0.6 M3)
+    const two = (p) => [img(`${p}0.png`)[0], img(`${p}1.png`)[0]];
+    node.onExecuted({ a_images: two("a"), b_images: two("b"), diff_images: two("d"), box: [null, [1, 2, 3, 4]], text: ["figures"] });
+    assert.equal(view.state.pairs.length, 2);
+    view._zones = [{ kind: "next", x: 0, y: 0, w: 30, h: 20 }];
+    assert.equal(view.mouse({ type: "pointerdown" }, [10, 10], node), true);
+    assert.equal(view.state.pair, 1);
+    assert.equal(view.mouse({ type: "pointerdown" }, [10, 10], node), true);
+    assert.equal(view.state.pair, 0);  // wraps round
+    view._zones = [{ kind: "prev", x: 0, y: 0, w: 30, h: 20 }];
+    view.mouse({ type: "pointerdown" }, [10, 10], node);
+    assert.equal(view.state.pair, 1);
+    assert.equal(view.state.pairs[1].b, "/view?filename=b1.png&type=temp&subfolder=");
     view._zones = [{ kind: "mode", mode: "zoom", x: 0, y: 0, w: 100, h: 20 }];
     const before = repaints;
     assert.equal(view.mouse({ type: "pointerdown" }, [50, 10], node), true);

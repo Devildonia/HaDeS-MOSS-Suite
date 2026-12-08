@@ -128,6 +128,32 @@ class TestPairCheck(unittest.TestCase):
             tel.write_text(json.dumps({"nodes": stage(), "findings": []}), encoding="utf-8")
             self.assertEqual(pc.main([str(png), str(tel), "--strict"]), 1)
 
+    # audit 1.0.6 (2026-12-08) A1, M5
+    def test_second_face_pass_in_full_chain_is_not_hidden(self):
+        fd = {"node": "face_detailer", "denoise": 0.5, "steps": 8, "cfg": 1.0, "redrawn": 1, "seed": 7}
+        second = dict(fd, denoise=0.2)
+        with tempfile.TemporaryDirectory() as tmp:
+            def png(name, primary, full):
+                info = PngInfo()
+                info.add_text("hades_moss", json.dumps(full))
+                info.add_text("hades_moss_primary_stage", json.dumps(primary))
+                path = pathlib.Path(tmp, name)
+                Image.new("RGB", (32, 16)).save(path, pnginfo=info)
+                return str(path)
+            ref = png("a.png", stage() + [fd], stage() + [fd])
+            cand = png("b.png", stage() + [fd], stage() + [fd, second])
+            self.assertEqual(len([m for m in pc.load_side(cand)[0] if m["node"] == "face_detailer"]), 2)  # not duplicated, not lost
+            self.assertEqual(len([m for m in pc.load_side(ref)[0] if m["node"] == "face_detailer"]), 1)
+            self.assertEqual(pc.main([ref, cand, "--strict"]), 1)
+
+    def test_face_pass_that_redrew_nothing_is_listed(self):
+        idle = {"node": "face_detailer", "denoise": 0.0, "steps": 8, "cfg": 1.0, "redrawn": 0, "found": 1, "seed": 7}
+        out = pc.check_pair((stage(), None), (stage() + [idle], None))
+        self.assertEqual(out["mismatches"], [])
+        self.assertTrue(any("redrew no face" in d for d in out["differences"]))
+        old = {k: v for k, v in idle.items() if k != "redrawn"}  # saved before "redrawn" was recorded: a pass
+        self.assertIn("face detailer only on the candidate", pc.check_pair((stage(), None), (stage() + [old], None))["mismatches"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -98,6 +98,9 @@ def _read_header(path):
     if end > size:
         raise ValueError(f"HaDeS MOSS Metadata Reader: '{os.path.basename(path)}' is truncated: its header announces {end} bytes, the "
                          f"file has {size} (an interrupted download or copy). Its weights cannot be loaded.")
+    if end < size:  # the safetensors library refuses a file its tensors do not fully cover (audit 1.0.6 B3)
+        raise ValueError(f"HaDeS MOSS Metadata Reader: '{os.path.basename(path)}' has {size - end} bytes after its last tensor (the "
+                         f"header announces {end}, the file has {size}). The safetensors library would not load it.")
     return {str(k): str(v) for k, v in meta.items()}, header, 8 + n
 
 

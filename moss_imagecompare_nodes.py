@@ -13,6 +13,8 @@ import nodes
 from .moss_common import format_info
 
 LUMA = (0.299, 0.587, 0.114)  # Rec. 601, as PIL's "L"
+MASK_CUT = 0.5  # a mask pixel above this is inside: the definition the measurements in tools/RESULTS.md use
+VIEW_PAIRS = 32  # pairs the viewer gets (each is three preview files); the figures cover every pair
 
 
 def luminance(img):
@@ -49,14 +51,15 @@ def laplacian(y):
     return F.conv2d(F.pad(y[None, None], (1, 1, 1, 1), mode="replicate"), k.view(1, 1, 3, 3))[0, 0]
 
 
-def region_stats(a, b, diff, region, threshold):
-    """Figures of one region ((H, W) bool; None = the whole image), differences in 0-255 levels."""
+def region_stats(a, b, diff, region, threshold, lap=None):
+    """Figures of one region ((H, W) bool; None = the whole image), differences in 0-255 levels. lap: the Laplacians of A and B,
+    computed once per pair by compare()."""
     if region is not None and not bool(region.any()):
         return None
     sel = (lambda t: t[region]) if region is not None else (lambda t: t.reshape(-1, *t.shape[2:]))
     d = sel(diff)
     mse = float((sel(a) - sel(b)).pow(2).mean())
-    la, lb = laplacian(luminance(a[None])[0]), laplacian(luminance(b[None])[0])
+    la, lb = lap if lap is not None else (laplacian(luminance(a[None])[0]), laplacian(luminance(b[None])[0]))
     var_a, var_b = float(sel(la).var()) if d.numel() > 1 else 0.0, float(sel(lb).var()) if d.numel() > 1 else 0.0
     shift = (sel(b) - sel(a)).mean(dim=0) * 255.0 + 0.0
     return {
@@ -85,17 +88,25 @@ def compare(a, b, threshold, mask=None):
     """(stats dict, heat map (H, W, 3), changed mask (H, W)) of one pair of (H, W, 3) images in 0-1."""
     diff = (a - b).abs().amax(dim=-1)
     changed = diff * 255.0 > threshold
-    ys, xs = torch.nonzero(changed, as_tuple=True)
+    # the box from the rows and columns that changed: no list of every changed pixel on a large image changed all over
+    rows, cols = torch.nonzero(changed.any(dim=1)).flatten(), torch.nonzero(changed.any(dim=0)).flatten()
+    lum_a, lum_b = luminance(a[None])[0], luminance(b[None])[0]
+    lap = (laplacian(lum_a), laplacian(lum_b))
     stats = {
         "identical": bool(torch.equal(a, b)),
-        "ssim": round(ssim(luminance(a[None])[0], luminance(b[None])[0]), 4),
-        "box": None if ys.numel() == 0 else [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1],
-        "all": region_stats(a, b, diff, None, threshold),
+        "ssim": round(ssim(lum_a, lum_b), 4),
+        "box": None if rows.numel() == 0 else [int(cols.min()), int(rows.min()), int(cols.max()) + 1, int(rows.max()) + 1],
+        "all": region_stats(a, b, diff, None, threshold, lap),
     }
     if mask is not None:
-        inside = mask > 0.5
-        stats["inside_mask"] = region_stats(a, b, diff, inside, threshold)
-        stats["outside_mask"] = region_stats(a, b, diff, ~inside, threshold)
+        # inside: the mask above MASK_CUT; a soft edge (a Face Detailer's feather) between 0 and the cut is outside, so "where the
+        # mask is 0" is given apart too: a change there is a leak, one on the soft edge is not (audit 1.0.6 B1)
+        inside = mask > MASK_CUT
+        stats["inside_mask"] = region_stats(a, b, diff, inside, threshold, lap)
+        stats["outside_mask"] = region_stats(a, b, diff, ~inside, threshold, lap)
+        zero = mask <= 0.0
+        if not torch.equal(zero, ~inside):
+            stats["mask_zero"] = region_stats(a, b, diff, zero, threshold, lap)
     return stats, heat_map(a, diff, threshold, float(diff.max())), changed.float()
 
 
@@ -133,7 +144,9 @@ class HaDeSMossImageCompare:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "image_a": ("IMAGE", {"tooltip": "The reference (e.g. the image before the Face Detailer). Drawn on the left of the slider."}),
+                "image_a": ("IMAGE", {"tooltip": "The reference (e.g. the image before the Face Detailer). Drawn on the left of the slider. "
+                                                     "The figures compare the colour channels (RGB); a transparency channel is "
+                                                     "compared apart, in a note."}),
                 "image_b": ("IMAGE", {"tooltip": "The image compared with it, scaled to A's size if it differs. Drawn on the right of the slider."}),
                 "threshold": ("INT", {"default": 8, "min": 0, "max": 255,
                                       "tooltip": "A pixel counts as changed when one of its channels differs by more than this, in 0-255 levels. "
@@ -141,7 +154,9 @@ class HaDeSMossImageCompare:
                                                  "decode 0.05-0.4 %, a Face Detailer pass 25-58 % of its mask (tools/RESULTS.md)."}),
             },
             "optional": {
-                "mask": ("MASK", {"tooltip": "Optional: every figure is also given inside and outside this mask (e.g. the Face Detailer's mask)."}),
+                "mask": ("MASK", {"tooltip": "Optional: every figure is also given inside this mask (its pixels above 0.5) and outside it "
+                                             "(e.g. the Face Detailer's mask). A soft mask's edge below 0.5 counts as outside; where the "
+                                             "edge exists, the figures where the mask is 0 are given too."}),
             },
         }
 
@@ -155,50 +170,89 @@ class HaDeSMossImageCompare:
                    "The figures say how much and where the images differ, not which is better.")
 
     def compare(self, image_a, image_b, threshold, mask=None):
-        n = max(image_a.shape[0], image_b.shape[0])
+        # a NaN or an infinity from a node upstream: said with the input and the image, not as a conversion error (audit 1.0.6 B2)
+        for name, t in (("image_a", image_a), ("image_b", image_b), ("mask", mask)):
+            if t is not None and not bool(torch.isfinite(t).all()):
+                bad = [i for i in range(t.shape[0]) if not bool(torch.isfinite(t[i]).all())] if t.ndim > 2 else [0]
+                raise ValueError(f"HaDeS MOSS Image Compare: {name} has values that are not numbers (NaN or infinity) in image(s) "
+                                 f"{bad[:8]} of its batch: the node before it produced them.")
+        na, nb = int(image_a.shape[0]), int(image_b.shape[0])
+        masks = None if mask is None else mask.reshape(-1, *mask.shape[-2:])
+        n = max(na, nb)
         H, W = int(image_a.shape[1]), int(image_a.shape[2])
         notes = []
-        if (int(image_b.shape[1]), int(image_b.shape[2])) != (H, W):
-            notes.append(f"B was {int(image_b.shape[2])}x{int(image_b.shape[1])}, scaled to A's {W}x{H} (lanczos) to be compared")
+        scaled = (int(image_b.shape[1]), int(image_b.shape[2])) != (H, W)
+        if scaled:
+            notes.append(f"B was {int(image_b.shape[2])}x{int(image_b.shape[1])}, scaled to A's {W}x{H} (lanczos) to be compared: "
+                         "the figures, IDENTICAL included, are of B as scaled")
         if mask is not None and tuple(mask.shape[-2:]) != (H, W):
             notes.append(f"the mask was {int(mask.shape[-1])}x{int(mask.shape[-2])}, scaled to {W}x{H}")
+        # a shorter batch repeats its last image: said, as it is the pair the figures and the viewer show (audit 1.0.6 M3)
+        for name, k in (("A", na), ("B", nb)):
+            if k < n:
+                notes.append(f"{name} has {k} image{'s' if k != 1 else ''} for {n} pairs: pair{'s' if n - k != 1 else ''} "
+                             f"{', '.join(str(i) for i in range(k, n))} use{'s' if n - k == 1 else ''} its last image")
+        if masks is not None and masks.shape[0] > 1 and masks.shape[0] != n:
+            notes.append(f"the mask has {masks.shape[0]} images for {n} pairs: "
+                         + (f"only the first {n} are used" if masks.shape[0] > n else "the last one is used for the remaining pairs"))
+        rgba = image_a.shape[-1] > 3 or image_b.shape[-1] > 3
         heats, changed, pairs, bs = [], [], [], []
         for i in range(n):
-            a = image_a[min(i, image_a.shape[0] - 1)][None, :, :, :3].float().cpu()
-            b = fit_to(image_b[min(i, image_b.shape[0] - 1)][None, :, :, :3].float().cpu(), H, W)
+            a_full = image_a[min(i, na - 1)].float().cpu()
+            b_full = fit_to(image_b[min(i, nb - 1)][None].float().cpu(), H, W)[0]
+            a, b = a_full[..., :3], b_full[..., :3]
             m = None
-            if mask is not None:
-                mm = mask.reshape(-1, *mask.shape[-2:])[min(i, mask.reshape(-1, *mask.shape[-2:]).shape[0] - 1)].float().cpu()
+            if masks is not None:
+                mm = masks[min(i, masks.shape[0] - 1)].float().cpu()
                 if tuple(mm.shape) != (H, W):
                     mm = F.interpolate(mm[None, None], size=(H, W), mode="bilinear", align_corners=False)[0, 0]
                 m = mm
-            stats, heat, ch = compare(a[0], b[0], threshold, m)
+            stats, heat, ch = compare(a, b, threshold, m)
             stats["image"] = i
+            if rgba:
+                # the alpha channel is not in the figures: compared here, an absent one counts as opaque (audit 1.0.6 M4)
+                alpha = lambda t: t[..., 3] if t.shape[-1] > 3 else torch.ones(t.shape[:-1])
+                ad = (alpha(a_full) - alpha(b_full)).abs()
+                stats["alpha"] = {"identical": bool(torch.equal(alpha(a_full), alpha(b_full))),
+                                  "max_diff": int(round(float(ad.max()) * 255.0)),
+                                  "changed_pct": round(float((ad * 255.0 > threshold).float().mean()) * 100.0, 3)}
             pairs.append(stats)
             heats.append(heat[None])
             changed.append(ch[None])
-            bs.append(b)
+            bs.append(b[None])
 
-        lines = [f"HaDeS MOSS Image Compare | {n} pair{'s' if n != 1 else ''} | {W}x{H} | threshold {threshold}"]
+        lines = [f"HaDeS MOSS Image Compare | {n} pair{'s' if n != 1 else ''} | {W}x{H} | threshold {threshold}"
+                 + (" | RGB compared, alpha apart" if rgba else "")]
         for s in pairs:
-            head = f"  image {s['image']}: " + ("IDENTICAL, pixel for pixel" if s["identical"] else
+            same = "IDENTICAL in RGB, pixel for pixel" if rgba else "IDENTICAL, pixel for pixel"
+            head = f"  image {s['image']}: " + (same if s["identical"] else
                                                f"SSIM {s['ssim']:.4f}" + ("" if s["box"] is None else f" | changed area {s['box']}"))
             lines.append(head)
             lines.append("    " + fmt_region("whole image", s["all"]))
-            for key, name in (("inside_mask", "inside the mask"), ("outside_mask", "outside the mask")):
+            for key, name in (("inside_mask", "inside the mask (> 0.5)"), ("outside_mask", "outside the mask (<= 0.5)"),
+                              ("mask_zero", "where the mask is 0")):
                 if key in s:
                     lines.append("    " + fmt_region(name, s[key]))
+            if "alpha" in s:
+                al = s["alpha"]
+                lines.append("    alpha: " + ("identical" if al["identical"] else
+                                                f"DIFFERS | max {al['max_diff']} | changed {al['changed_pct']:.2f} %"))
+        if n > VIEW_PAIRS:
+            notes.append(f"the viewer shows the first {VIEW_PAIRS} pairs; the figures cover all {n}")
         lines += [f"  note: {t}" for t in notes]
         info = format_info("\n".join(lines), "image_compare", width=W, height=H, threshold=int(threshold), pairs=pairs, notes=notes)
 
         heat_out, changed_out = torch.cat(heats, dim=0), torch.cat(changed, dim=0)
+        # every pair reaches the viewer (up to VIEW_PAIRS), A and B as compared: a pair chosen there is the pair its figures describe
+        v = min(n, VIEW_PAIRS)
+        a_view = torch.cat([image_a[min(i, na - 1)][None, :, :, :3].float().cpu() for i in range(v)], dim=0)
         preview = nodes.PreviewImage()
         ui = {
-            "a_images": preview.save_images(image_a[:1, :, :, :3], filename_prefix="hades_moss_compare_a")["ui"]["images"],
-            "b_images": preview.save_images(bs[0], filename_prefix="hades_moss_compare_b")["ui"]["images"],
-            "diff_images": preview.save_images(heat_out[:1], filename_prefix="hades_moss_compare_diff")["ui"]["images"],
+            "a_images": preview.save_images(a_view, filename_prefix="hades_moss_compare_a")["ui"]["images"],
+            "b_images": preview.save_images(torch.cat(bs[:v], dim=0), filename_prefix="hades_moss_compare_b")["ui"]["images"],
+            "diff_images": preview.save_images(heat_out[:v], filename_prefix="hades_moss_compare_diff")["ui"]["images"],
             "text": ["\n".join(lines[1:])],
-            "box": [zoom_box(pairs[0]["box"], W, H)],  # the slider's ZOOM view: the changed area with room around it
+            "box": [zoom_box(p["box"], W, H) for p in pairs[:v]],  # the slider's ZOOM view: the changed area with room around it
         }
         return {"ui": ui, "result": (heat_out, changed_out, info)}
 

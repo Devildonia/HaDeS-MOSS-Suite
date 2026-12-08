@@ -2987,5 +2987,42 @@ class TestAudit105(unittest.TestCase):
         self.assertEqual([f for f in after - before if f.startswith("a105_blind")], [])
 
 
+class TestAudit106(unittest.TestCase):
+    """Audit 1.0.6 (2026-12-08): the findings fixed in the Suite's nodes, each with the case the audit reproduced."""
+
+    def test_m1_a_literal_reading_goes_to_the_literal_text(self):
+        tc = importlib.import_module(f"{PACK}.moss_textcheck_nodes")
+        rows, _, _ = tc.check(None, torch.rand(1, 64, 64, 3), "", "OPEN!\nOPEN", 64, lambda *a: "OPEN")
+        by = {r["text"]: r for r in rows}
+        self.assertEqual((by["OPEN"]["verdict"], by["OPEN"]["literal"]), ("exact", True))
+        self.assertEqual(by["OPEN!"]["verdict"], "missing")
+
+    def test_m2_a1111_names_the_face_pass_after_the_primary_stage_and_an_idle_turbo_is_no_resource(self):
+        isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")
+        f = common.format_info
+        ks = f("x", "ksampler", width=64, height=64, steps=8, cfg=1.0, flow_shift=5.0, sampler="euler", scheduler="simple", seed=7,
+               denoise=1.0, slg="off")
+        fd = f("x", "face_detailer", found=2, redrawn=1, denoise=0.5, steps=8, cfg=1.0, turbo="turbo_fd.safetensors",
+               turbo_strength=0.8)
+        audit = telemetry.HaDeSMossSuiteTelemetry().audit
+        full_json = audit("All", info_1=ks, info_2=fd)["result"][1]
+        stage_json = audit("Stage", info_1=ks)["result"][1]
+        with patch.object(isaver.folder_paths, "get_full_path", return_value=None):
+            params = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/a106_fd", False, False, metadata=full_json,
+                                                       primary_stage_metadata=stage_json)["result"][0]
+        self.assertIn('Face detailer: "denoise 0.5, 8 steps, CFG 1, 1 of 2 faces, turbo turbo_fd x 0.8"', params)
+        idle = {"node": "face_detailer", "found": 1, "redrawn": 0, "denoise": 0.0, "turbo": "turbo_fd.safetensors"}
+        self.assertEqual(isaver.resources([idle]), [])
+        self.assertEqual(isaver.later_face_passes([idle], [idle, dict(idle, denoise=0.2)]), [dict(idle, denoise=0.2)])
+
+    def test_b3_bytes_after_the_last_tensor_are_invalid(self):
+        real = os.path.join(TMP, "a106_extra.safetensors")
+        safetensors.torch.save_file({"x": torch.zeros(3, 5)}, real)
+        with open(real, "ab") as fh:
+            fh.write(b"\0" * 5)
+        with self.assertRaisesRegex(ValueError, "5 bytes after its last tensor"):
+            metadata._read_header(real)
+
+
 if __name__ == "__main__":
     unittest.main(argv=TEST_ARGV, verbosity=2)

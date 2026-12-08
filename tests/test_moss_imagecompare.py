@@ -114,8 +114,48 @@ class TestFigures(unittest.TestCase):
         a = picture()
         ui, diff, changed, meta, info = run(a, a, mask=torch.zeros(1, 64, 48))
         self.assertIsNone(meta["pairs"][0]["inside_mask"])
-        self.assertIn("inside the mask: no pixels", info)
+        self.assertIn("inside the mask (> 0.5): no pixels", info)
 
+    # audit 1.0.6 (2026-12-08) M3, M4, B1, B2
+    def test_every_pair_reaches_the_viewer_and_a_repeat_is_said(self):
+        a = torch.cat([picture(seed=1), picture(seed=2)])
+        b = torch.cat([picture(seed=1), picture(seed=2), picture(seed=3)])  # only the last pair differs
+        ui, diff, changed, meta, info = run(a, b)
+        self.assertEqual([p["identical"] for p in meta["pairs"]], [True, True, False])
+        self.assertEqual((len(ui["a_images"]), len(ui["b_images"]), len(ui["diff_images"]), len(ui["box"])), (3, 3, 3, 3))
+        self.assertIsNone(ui["box"][0])
+        self.assertIsNotNone(ui["box"][2])
+        self.assertIn("A has 2 images for 3 pairs: pair 2 uses its last image", info)
+        info = run(a, a, mask=torch.ones(5, 64, 48))[4]
+        self.assertIn("the mask has 5 images for 2 pairs: only the first 2 are used", info)
+
+    def test_alpha_is_compared_apart(self):
+        rgb = picture()
+        clear, opaque = torch.cat([rgb, torch.zeros(1, 64, 48, 1)], -1), torch.cat([rgb, torch.ones(1, 64, 48, 1)], -1)
+        meta, info = run(clear, opaque)[3:]
+        self.assertIn("IDENTICAL in RGB", info)
+        self.assertIn("alpha: DIFFERS | max 255 | changed 100.00 %", info)
+        self.assertFalse(meta["pairs"][0]["alpha"]["identical"])
+        self.assertNotIn("alpha", run(rgb, rgb)[3]["pairs"][0])
+
+    def test_soft_mask_edge_and_zero(self):
+        a = picture()
+        b = a.clone()
+        b[:, :, :, :] = 1.0 - a  # every pixel changed
+        soft = torch.full((1, 64, 48), 0.49)
+        meta, info = run(a, b, mask=soft)[3:]
+        self.assertIsNone(meta["pairs"][0]["inside_mask"])  # 0.49 is under the cut
+        self.assertIsNone(meta["pairs"][0]["mask_zero"])  # no pixel at 0
+        self.assertIn("where the mask is 0: no pixels", info)
+        binary = torch.zeros(1, 64, 48)
+        binary[:, 10:20, 10:20] = 1.0
+        self.assertNotIn("mask_zero", run(a, b, mask=binary)[3]["pairs"][0])  # a hard mask: outside is where it is 0
+
+    def test_not_a_number_is_named(self):
+        b = picture()
+        b[0, 3, 3, 1] = float("nan")
+        with self.assertRaisesRegex(ValueError, r"image_b has values that are not numbers .* image\(s\) \[0\]"):
+            run(picture(), b)
 
     def test_zoom_box(self):
         self.assertIsNone(ic.zoom_box(None, 100, 100))
