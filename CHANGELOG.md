@@ -8,6 +8,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **MOSS Face Detailer** (new node): an ADetailer-style face fixer for MOSS-Image. MOSS-Image's own text encoder finds the faces (no YOLO, SAM or other node pack); each face is cropped, sampled again at about 1 MP (default denoise 0.50, 8 steps, CFG 1, optional MOSS Turbo input) and pasted back with a soft edge. Outputs the image, the mask, the faces found drawn as boxes, and `info`. Measured against Impact FaceDetailer on 12 full-body images: the same faces found, as close to the original, indistinguishable in a blind review; the face pass needs about the VRAM of generating the image (`tools/RESULTS.md`, "Turbo face detailer"). Suite Telemetry names it.
+- **Examples:** `HaDeS MOSS Suite - Face Detailer`, the thirteenth video tutorial's workflow: a turbo image on Base (Turbo 8-steps v2.0, 1152 x 1536, seed 7) and MOSS Face Detailer after it, with a note on what was measured.
 - **Examples:** `HaDeS MOSS Suite - Styles`, the twelfth video tutorial's workflow: the Prompt Enhancer's style list on HaDeS MOSS Sakuga8 (`Ukiyo-e woodblock print` on the video's short prompt, seed 1200, 1344 x 1792, 8 steps, CFG 3.5, flow shift 9), with a note on the styles, `random` and short prompts. Run on a clean ComfyUI it gives the video's image pixel for pixel.
 
 ## [1.0.5] - 2026-12-07

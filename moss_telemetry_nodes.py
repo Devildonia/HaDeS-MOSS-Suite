@@ -10,7 +10,7 @@ NODE_NAMES = {
     "multi_lora": "Multi-LoRA", "layout_editor": "Layout Editor", "loader": "Loader", "metadata_reader": "Metadata Reader", "control": "Control", "depth_map": "Depth Map",
     "turbo": "Turbo LoRA", "sampler_metadata": "Sampler Metadata", "image_saver": "Image Saver", "compare_sheet": "Compare Sheet", "telemetry": "Suite Telemetry",
     "layout_regions": "Layout Regions", "image_audit": "Image Audit", "text_check": "Text Check", "compare_sampler": "Compare Sampler",
-    "draft_preview": "Draft Preview",
+    "draft_preview": "Draft Preview", "face_detailer": "Face Detailer",
 }
 
 

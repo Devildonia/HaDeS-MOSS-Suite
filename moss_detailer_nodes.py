@@ -1,0 +1,256 @@
+"""MOSS Face Detailer: finds the faces with MOSS-Image's own text encoder (Qwen3.5-9B, whose file holds the vision tower; no
+YOLO, SAM or other detector file), redraws each face on a crop at about 1 MP and pastes it back with a feathered edge.
+Measured (tools/RESULTS.md, "Turbo face detailer"): the face pass costs about the VRAM of generating the image, whatever its size."""
+import re
+
+import torch
+import torch.nn.functional as F
+
+import comfy.model_management
+import comfy.utils
+import nodes
+
+from .moss_common import format_info
+from .moss_enhancer_nodes import decode_fallback
+from .moss_lora_nodes import load_lora_patches
+
+FIND_FACES = ("Find every human face in this image. Answer only with a JSON list of boxes, one per face, as "
+              "[x_min, y_min, x_max, y_max] with coordinates normalised to 0-1000 (0,0 top-left, 1000,1000 bottom-right). "
+              "Include small and partly hidden faces. Answer [] if there is none.")
+BOX = re.compile(r"\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]")
+MAX_ANSWER = 600
+MASK_GROW = 1.0  # the ellipse's radii over the face box's half sides
+COLORS = ((1.0, 0.25, 0.25), (0.25, 0.85, 1.0), (1.0, 0.85, 0.2), (0.5, 1.0, 0.4))
+
+
+def parse_boxes(text, width, height):
+    """Face boxes in image pixels from Qwen's answer ([x1, y1, x2, y2] lists in 0-1000, bare or as "bbox_2d"); boxes outside
+    the image or with no area are dropped."""
+    boxes = []
+    for m in BOX.finditer(text):
+        x1, y1, x2, y2 = (float(v) for v in m.groups())
+        x1, x2 = sorted((x1, x2))
+        y1, y2 = sorted((y1, y2))
+        x1, y1 = max(0.0, x1) * width / 1000.0, max(0.0, y1) * height / 1000.0
+        x2, y2 = min(1000.0, x2) * width / 1000.0, min(1000.0, y2) * height / 1000.0
+        if x2 - x1 >= 2 and y2 - y1 >= 2:
+            boxes.append((x1, y1, x2, y2))
+    return boxes
+
+
+def find_faces(clip, image):
+    """Qwen's answer and the face boxes for one image (1, H, W, 3), greedy, as the core's Generate Text node asks it."""
+    tokens = clip.tokenize(FIND_FACES, image=image[:1, :, :, :3], min_length=1, thinking=False)
+    with decode_fallback():
+        ids = clip.generate(tokens, do_sample=False, max_length=MAX_ANSWER, temperature=1.0, top_k=50, top_p=1.0, min_p=0.0,
+                            repetition_penalty=1.0, seed=0)
+    answer = clip.decode(ids)
+    answer = answer.split("</think>")[-1].strip()
+    return answer, parse_boxes(answer, int(image.shape[2]), int(image.shape[1]))
+
+
+def crop_region(box, width, height, crop_factor):
+    """The box grown crop_factor times around its centre, clamped to the image: (x1, y1, x2, y2) in whole pixels."""
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    hw, hh = (box[2] - box[0]) * crop_factor / 2.0, (box[3] - box[1]) * crop_factor / 2.0
+    x1, y1 = max(0, int(round(cx - hw))), max(0, int(round(cy - hh)))
+    x2, y2 = min(width, int(round(cx + hw))), min(height, int(round(cy + hh)))
+    return x1, y1, x2, y2
+
+
+def sample_size(w, h, size):
+    """The crop's size for sampling: long side `size`, both sides multiples of 16 (MOSS's latent is 1/16 of the image)."""
+    k = size / float(max(w, h))
+    return max(16, int(round(w * k / 16.0)) * 16), max(16, int(round(h * k / 16.0)) * 16)
+
+
+def face_mask(box, region, feather):
+    """(H, W) mask on the crop: the ellipse inside the face box (MASK_GROW times its half sides), its edge blurred over `feather`
+    pixels. Measured (tools/RESULTS.md): an ellipse 1.41 x the box redrew hair and outline and moved faces further from the original."""
+    x1, y1, x2, y2 = region
+    h, w = y2 - y1, x2 - x1
+    cx, cy = (box[0] + box[2]) / 2.0 - x1, (box[1] + box[3]) / 2.0 - y1
+    rx, ry = max(1.0, (box[2] - box[0]) / 2.0 * MASK_GROW), max(1.0, (box[3] - box[1]) / 2.0 * MASK_GROW)
+    yy, xx = torch.meshgrid(torch.arange(h, dtype=torch.float32) + 0.5, torch.arange(w, dtype=torch.float32) + 0.5, indexing="ij")
+    mask = ((((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2) <= 1.0).float()
+    if feather <= 0:
+        return mask
+    # blurred, then faded to 0 over `feather` pixels at the crop's own edges, so no seam is left where the crop ends
+    ramp_x = ((torch.minimum(xx, w - xx)) / feather).clamp(0.0, 1.0)
+    ramp_y = ((torch.minimum(yy, h - yy)) / feather).clamp(0.0, 1.0)
+    return blur(mask, feather) * ramp_x * ramp_y
+
+
+def blur(mask, radius):
+    """Gaussian blur of a (H, W) mask, sigma radius / 2, edges replicated."""
+    sigma = max(radius / 2.0, 0.5)
+    k = int(radius) * 2 + 1
+    x = torch.arange(k, dtype=torch.float32) - radius
+    g = torch.exp(-(x ** 2) / (2 * sigma ** 2))
+    g = g / g.sum()
+    m = mask[None, None]
+    m = F.conv2d(F.pad(m, (int(radius), int(radius), 0, 0), mode="replicate"), g.view(1, 1, 1, k))
+    m = F.conv2d(F.pad(m, (0, 0, int(radius), int(radius)), mode="replicate"), g.view(1, 1, k, 1))
+    return m[0, 0].clamp(0.0, 1.0)
+
+
+def scale(image, w, h):
+    """(1, H, W, C) image to w x h, lanczos."""
+    return comfy.utils.common_upscale(image.movedim(-1, 1), w, h, "lanczos", "disabled").movedim(1, -1).clamp(0.0, 1.0)
+
+
+def draw_boxes(image, boxes, kept):
+    """A copy of the image with each face box outlined (kept ones in colour, skipped ones grey), 6 px wide at 1 MP."""
+    out = image.clone()
+    h, w = int(out.shape[0]), int(out.shape[1])
+    t = max(2, round(6 * ((w * h) / (1024 * 1024)) ** 0.5))
+    for i, b in enumerate(boxes):
+        x1, y1 = max(0, int(b[0])), max(0, int(b[1]))
+        x2, y2 = min(w, int(round(b[2]))), min(h, int(round(b[3])))
+        color = torch.tensor(COLORS[i % len(COLORS)] if i in kept else (0.6, 0.6, 0.6), dtype=out.dtype)
+        out[y1:min(h, y1 + t), x1:x2, :3] = color
+        out[max(0, y2 - t):y2, x1:x2, :3] = color
+        out[y1:y2, x1:min(w, x1 + t), :3] = color
+        out[y1:y2, max(0, x2 - t):x2, :3] = color
+    return out
+
+
+def plain_conditioning(positive, negative):
+    """The crop is a new, smaller picture: a control map or an edit reference made for the whole image would not line up with it."""
+    for c in list(positive or []) + list(negative or []):
+        opts = c[1] if isinstance(c, (list, tuple)) and len(c) > 1 and isinstance(c[1], dict) else {}
+        if opts.get("concat_latent_image") is not None or opts.get("reference_latents"):
+            raise ValueError("MOSS Face Detailer: the conditioning carries a control map or an edit reference made for the whole image; "
+                             "connect the plain prompt instead (e.g. the Prompt Enhancer's positive / negative before MOSS Control).")
+
+
+class HaDeSMossFaceDetailer:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "image": ("IMAGE",),
+                "model": ("MODEL",),
+                "clip": ("CLIP", {"tooltip": "MOSS-Image's text encoder (type moss_image): it finds the faces (Qwen3.5 sees the image) and no "
+                                             "other detector is loaded. int8 and w4a8 gave the same box on the measured image (tools/RESULTS.md)."}),
+                "vae": ("VAE",),
+                "positive": ("CONDITIONING", {"tooltip": "The image's own prompt. Measured: a close-up face prompt per crop added nothing over the "
+                                                         "scene prompt (tools/RESULTS.md)."}),
+                "negative": ("CONDITIONING",),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": True,
+                                 "tooltip": "Seed of the first face; each next face uses seed + 1, + 2, ..."}),
+                "denoise": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01,
+                                      "tooltip": "How much of each face is redrawn. Measured with Turbo Base v2.0, 8 steps, crop 1024, on 12 full-body "
+                                                 "images (Impact FaceDetailer at the same settings; this node at 0.50 came out close to it): 0.40 kept the face closest to the original (ArcFace mean 0.78), 0.55 was picked in blind "
+                                                 "pairs but moved some faces (mean 0.66, two below 0.6); 0.50 sits between (mean 0.71, none below 0.6) "
+                                                 "(tools/RESULTS.md)."}),
+                "steps": ("INT", {"default": 8, "min": 1, "max": 100, "tooltip": "8 with a turbo LoRA (measured). With the turbo input "
+                                                                                   "connected, the turbo node's steps are used instead."}),
+                "cfg": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 20.0, "step": 0.1, "round": 0.01,
+                                  "tooltip": "1 with a turbo LoRA (measured). With the turbo input connected, the turbo node's CFG is used instead."}),
+                "crop_factor": ("FLOAT", {"default": 1.6, "min": 1.0, "max": 4.0, "step": 0.1,
+                                          "tooltip": "How much of the face's surroundings each crop takes: the face box times this. 1.6 is what was measured."}),
+                "crop_size": ("INT", {"default": 1024, "min": 512, "max": 2048, "step": 16,
+                                      "tooltip": "Long side each crop is sampled at. 1024 (about 1 MP for a square crop) is what was measured; "
+                                                 "a face whose crop is already larger is left as it is."}),
+                "feather": ("INT", {"default": 20, "min": 0, "max": 128,
+                                    "tooltip": "Soft edge, in pixels of the image, where the redrawn face meets the original."}),
+                "max_faces": ("INT", {"default": 8, "min": 1, "max": 64, "tooltip": "The largest faces first; the rest are left as they are."}),
+            },
+            "optional": {
+                "turbo": ("MOSS_TURBO", {"tooltip": "Optional: a MOSS Turbo LoRA, applied as in the MOSS KSampler (its steps, CFG, sampler and "
+                                                    "scheduler). Measured with Turbo Base v2.0 on Base."}),
+            },
+        }
+
+    RETURN_TYPES = ("IMAGE", "MASK", "IMAGE", "STRING")
+    RETURN_NAMES = ("image", "mask", "boxes", "info")
+    FUNCTION = "detail"
+    CATEGORY = "HaDeS/MOSS Samplers"
+    DESCRIPTION = ("Face fixer for MOSS-Image: Qwen3.5 (the text encoder) finds the faces, each is cropped, sampled again at about 1 MP "
+                   "and pasted back with a soft edge. No YOLO / SAM files. boxes shows the faces found (grey: skipped).")
+
+    def detail(self, image, model, clip, vae, positive, negative, seed, denoise, steps, cfg, crop_factor, crop_size, feather, max_faces,
+               turbo=None):
+        if not hasattr(clip, "generate"):
+            raise ValueError("MOSS Face Detailer: this CLIP cannot generate text; use MOSS-Image's text encoder (type moss_image)")
+        plain_conditioning(positive, negative)
+        sampler_name, scheduler = "euler", "simple"
+        if turbo is not None and turbo["strength"] != 0.0 and turbo.get("enabled", True):
+            load_lora_patches(turbo["lora_name"], model)
+            model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, turbo["lora_name"], turbo["strength"])[0]
+            steps, cfg, sampler_name, scheduler = turbo["steps"], turbo["cfg"], turbo["sampler_name"], turbo["scheduler"]
+        else:
+            turbo = None
+
+        images, masks, previews, report = [], [], [], []
+        n = 0
+        for b in range(image.shape[0]):
+            img = image[b:b + 1, :, :, :3].float().cpu()
+            H, W = int(img.shape[1]), int(img.shape[2])
+            answer, boxes = find_faces(clip, img)
+            order = sorted(range(len(boxes)), key=lambda i: -(boxes[i][2] - boxes[i][0]) * (boxes[i][3] - boxes[i][1]))
+            out = img.clone()
+            total = torch.zeros(H, W)
+            kept, faces = set(), []
+            for rank, i in enumerate(order):
+                box = boxes[i]
+                region = crop_region(box, W, H, crop_factor)
+                x1, y1, x2, y2 = region
+                cw, ch = x2 - x1, y2 - y1
+                entry = {"box": [round(v) for v in box], "crop": list(region)}
+                if rank >= max_faces:
+                    entry["skipped"] = "max_faces"
+                elif max(cw, ch) > crop_size:
+                    entry["skipped"] = f"crop {cw}x{ch} already larger than crop_size"
+                elif cw < 8 or ch < 8:
+                    entry["skipped"] = "too small"
+                if "skipped" in entry:
+                    faces.append(entry)
+                    continue
+                comfy.model_management.throw_exception_if_processing_interrupted()
+                sw, sh = sample_size(cw, ch, crop_size)
+                crop = scale(out[:, y1:y2, x1:x2, :], sw, sh)
+                mask = face_mask(box, region, feather)
+                latent = {"samples": vae.encode(crop[:, :, :, :3])}
+                lm = F.interpolate(mask[None, None], size=latent["samples"].shape[-2:], mode="bilinear", align_corners=False)
+                latent["noise_mask"] = lm.clamp(0.0, 1.0)
+                face_seed = int(seed) + n
+                done = nodes.common_ksampler(model, face_seed, steps, cfg, sampler_name, scheduler, positive, negative, latent,
+                                             denoise=denoise)[0]
+                redrawn = vae.decode(done["samples"])
+                if redrawn.ndim == 5:
+                    redrawn = redrawn.reshape(-1, *redrawn.shape[-3:])
+                redrawn = scale(redrawn[:1, :, :, :3].float().cpu(), cw, ch)
+                m = mask[None, :, :, None]
+                out[:, y1:y2, x1:x2, :] = redrawn * m + out[:, y1:y2, x1:x2, :] * (1.0 - m)
+                total[y1:y2, x1:x2] = torch.maximum(total[y1:y2, x1:x2], mask)
+                kept.add(i)
+                entry.update(sampled=[sw, sh], seed=face_seed)
+                faces.append(entry)
+                n += 1
+            if image.shape[-1] == 4:
+                out = torch.cat([out, image[b:b + 1, :, :, 3:].float().cpu()], dim=-1)
+            images.append(out)
+            masks.append(total[None])
+            previews.append(draw_boxes(img[0], boxes, kept)[None])
+            report.append({"image": b, "found": len(boxes), "redrawn": len(kept), "faces": faces, "answer": answer[:300]})
+
+        found, redrawn = sum(r["found"] for r in report), sum(r["redrawn"] for r in report)
+        text = (f"HaDeS MOSS Face Detailer | {found} face{'s' if found != 1 else ''} found, {redrawn} redrawn | denoise {denoise:.2f} | "
+                f"{steps} steps | CFG {cfg:g} | {sampler_name} / {scheduler} | crop x{crop_factor:g} at {crop_size} | feather {feather} | seed {seed}")
+        extra = {}
+        if turbo is not None:
+            text += f" | turbo {turbo['lora_name']} x {turbo['strength']:g}"
+            extra.update(turbo=turbo["lora_name"], turbo_strength=turbo["strength"])
+        for r in report:
+            for f in r["faces"]:
+                text += f"\n  image {r['image']}: face {f['box']}" + (f" skipped ({f['skipped']})" if "skipped" in f else f" redrawn at {f['sampled'][0]}x{f['sampled'][1]}, seed {f['seed']}")
+        info = format_info(text, "face_detailer", found=found, redrawn=redrawn, denoise=float(denoise), steps=int(steps), cfg=float(cfg),
+                           sampler=sampler_name, scheduler=scheduler, crop_factor=float(crop_factor), crop_size=int(crop_size),
+                           feather=int(feather), max_faces=int(max_faces), seed=int(seed), images=report, **extra)
+        return (torch.cat(images, dim=0), torch.cat(masks, dim=0), torch.cat(previews, dim=0), info)
+
+
+NODE_CLASS_MAPPINGS = {"HaDeSMossFaceDetailer": HaDeSMossFaceDetailer}
+NODE_DISPLAY_NAME_MAPPINGS = {"HaDeSMossFaceDetailer": "MOSS Face Detailer"}

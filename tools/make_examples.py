@@ -26,6 +26,7 @@ HF = "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main"
 TURBO, TURBO_DIVERSE = "HaDeS-MOSS-Turbo-v0.6.safetensors", "HaDeS-MOSS-Turbo-Diverse-v0.6.safetensors"
 TURBO_8STEPS = "HaDeS-MOSS-Turbo-8steps-v0.7.safetensors"
 TURBO_V10 = "HaDeS-MOSS-Turbo-8steps-v1.0.safetensors"  # for Base
+TURBO_V20 = "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors"  # for Base, the newest
 FAITHFUL = "HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors"  # MOSS Draft Preview's draft LoRA (Base and SFT)
 UPSCALER = "RealESRGAN_x2plus.pth"
 BULLE = "HaDeS_MOSS_preview_beta.safetensors"  # Bulle d'Encre, the fourth video tutorial's model
@@ -40,6 +41,7 @@ MODEL_FILES = {SFT: ("diffusion_models", f"{HF}/diffusion_models/{SFT}"), BASE: 
                TE: ("text_encoders", f"{HF}/text_encoders/{TE}"), VAE: ("vae", f"{HF}/vae/{VAE}"),
                TURBO: ("loras", f"{HF_TURBO}/{TURBO}"), TURBO_DIVERSE: ("loras", f"{HF_TURBO}/{TURBO_DIVERSE}"),
                TURBO_8STEPS: ("loras", f"{HF_TURBO}/{TURBO_8STEPS}"), TURBO_V10: ("loras", f"{HF_TURBO}/{TURBO_V10}"),
+               TURBO_V20: ("loras", f"{HF_TURBO}/{TURBO_V20}"),
                FAITHFUL: ("loras", f"{HF_TURBO}/{FAITHFUL}"),
                UPSCALER: ("upscale_models", f"https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/{UPSCALER}"),
                BULLE: ("diffusion_models", f"https://huggingface.co/DeVilDoNia/Bulle-d-Encre/resolve/main/{BULLE}"),
@@ -1306,6 +1308,47 @@ EXAMPLES["HaDeS MOSS Suite - Styles"] = {
                 "text": (440, 760), "tel": (1820, 760)},
 }
 
+
+EXAMPLES["HaDeS MOSS Suite - Face Detailer"] = {
+    # the thirteenth video tutorial: MOSS Face Detailer after a turbo generation on Base (Turbo Base v2.0, 8 steps); the full-body scene
+    # and seed of tools/RESULTS.md, "Turbo face detailer"
+    **loader(BASE),
+    "enh": prompt("A full-body photograph of an adult woman in a red dress standing by a stone fountain in a town square, daylight."),
+    "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1152, "custom_height": 1536, "batch_size": 1,
+                                   "seed": 7}),
+    "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V20, "strength": 1.0, "steps": 8}),
+    "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "turbo": ("turbo", 0)}),
+    "fd": ("HaDeSMossFaceDetailer", {"image": ("ks", 1), "model": ("load", 0), "clip": ("load", 1), "vae": ("load", 2), "positive": ("enh", 0),
+                                     "negative": ("enh", 1), "seed": 1, "denoise": 0.5, "steps": 8, "cfg": 1.0, "crop_factor": 1.6,
+                                     "crop_size": 1024, "feather": 20, "max_faces": 8, "turbo": ("turbo", 0)}),
+    "before": ("PreviewImage", {"images": ("ks", 1)}),
+    "boxes": ("PreviewImage", {"images": ("fd", 2)}),
+    "save": ("HaDeSMossImageSaver", {"images": ("fd", 0), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_face_detailer_%seed%",
+                                     "hashes": True, "embed_workflow": True}),
+    "tel": ("HaDeSMossSuiteTelemetry", {"report_title": "HaDeS MOSS Suite Telemetry", "info_1": ("load", 3), "info_2": ("enh", 6),
+                                        "info_3": ("latent", 3), "info_4": ("ks", 2), "info_5": ("turbo", 1), "info_6": ("fd", 3)}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Face Detailer (the thirteenth video tutorial)\n\n"
+                              "MOSS Face Detailer fixes faces after the image is made, like ADetailer:\n"
+                              "  - MOSS-Image's own text encoder finds the faces: no YOLO, SAM or other node pack\n"
+                              "  - each face is cropped (crop_factor x the face), sampled again at crop_size (about 1 MP) and pasted back\n"
+                              "    with a soft edge (feather); the rest of the image is untouched\n"
+                              "  - boxes shows the faces it found (grey: skipped, e.g. over max_faces)\n"
+                              "  - connect the image's own prompt; the same turbo as the KSampler (8 steps, CFG 1)\n\n"
+                              "Measured on 12 full-body images (tools/RESULTS.md, 'Turbo face detailer'):\n"
+                              "  - same faces found as Impact Pack's YOLO detector; in a blind review the original, Impact and this node\n"
+                              "    could not be told apart\n"
+                              "  - denoise 0.40 keeps faces closest to the original, 0.55 was preferred in blind pairs but moves some faces;\n"
+                              "    0.50 sits between\n"
+                              "  - the face pass needs about the VRAM of making the image, whatever its size; redrawing the whole image\n"
+                              "    at x2 took 6-7 times as long and much more VRAM\n"
+                              "  - not measured: hands, very small faces (little to gain there), other models\n\n"
+                              "Models: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n"
+                              "   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo). The first Preview shows the image before the detailer.\n"
+                              "Seed 7 in MOSS Latent is the measured image's; set its after run to randomize for new images.\n"
+                              "Measurements: tools/RESULTS.md in the HaDeS MOSS Suite."}),
+    "_layout": {"note": (0, 560), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0),
+                "fd": (1820, 0), "before": (1380, 760), "boxes": (1820, 760), "save": (2260, 0), "tel": (2260, 760)},
+}
 
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",

@@ -3994,3 +3994,82 @@ I:/HaDeS_MOSS/videos/sakuga8_intro (`render_jobs.py`, `renders/`, sheets).
   translucent washes, and gentle color bleeding").
 - Suite Telemetry prints its shift note ("5.0 measured clean") for Sakuga8, whose recipe is shift 9: the note does not know a model's
   own recommended shift.
+
+## Turbo face detailer: settings and Qwen as the face finder (2026-12-06)
+
+Scripts and images: `I:/HaDeS_MOSS/adetailer` (run.py, run_face.py, run_full.py, run_full2.py, measure_full.py, qwen_boxes.py).
+Test images: Base + Turbo Base v2.0, 8 steps, CFG 1, euler / simple, shift 5, 1152 x 1536. The detailer runs were Impact Pack's
+FaceDetailer (face_yolov8m / hand_yolov8s + SAM vit_b, crop factor 1.6 face / 1.7 hands, feather 20, noise mask on) with Turbo Base
+v2.0 at 8 steps, CFG 1, euler / simple; "guide 1024" = guide size and max size 1024.
+
+- **Small faces** (6 wide scenes, faces about 80 x 110 px): every configuration changed the pixels inside the face mask little
+  (2-9 / 255; denoise 0.70 at 1024 still 3-8), and a close-up face prompt per crop or the Detailer LoRA 0.7 did not raise the face's
+  Laplacian sharpness. A detailer cannot add much detail to a face that small; Base + Turbo v2.0 drew no broken faces in those 12
+  images.
+- **Full-body faces** (6 scenes x seeds 7 / 8, faces about 100-180 px), guide 1024: ArcFace buffalo_l cosine of each face against the
+  original, mean / min / faces below 0.6: denoise 0.40 0.78 / 0.72 / 0; 0.45 0.73 / 0.65 / 0; 0.50 0.71 / 0.63 / 0; 0.55 0.66 / 0.56 / 2.
+  In a blind 1:1 sheet (seed 7) the user picked the 0.55 versions (scene prompt or close-up prompt) as the best two in 5 of 5 rows,
+  never the original or 0.40; the dancers in motion looked too soft in every version. A close-up prompt per crop added nothing over
+  the scene prompt. Face Laplacian ratio x1.00 / 1.01 / 1.02 / 1.03 for 0.40-0.55: sharpness does not capture the preference.
+  0.50 is the closest to the blind pick with no face below 0.6.
+- **Hands**: Laplacian ratio x0.98-0.99 at every denoise; nothing measured shows a gain (no broken hands in the test images).
+- **Qwen3.5 as the face finder** (the MOSS text encoder int8 asked for face boxes in 0-1000, greedy, through the core's Generate Text,
+  on the 12 small-face images): 31 of YOLO's 34 faces found (IoU of the matches 0.67-0.95), 1.2-3 s per image after the first; 14
+  boxes YOLO did not have, by eye mostly real faces (market vendors, the two small beach walkers YOLO missed), a few heads seen from
+  behind. Missed: a partial face at the image edge and one more.
+- A caption of the image as the detailer's prompt (the user's own workflow) changed one eye colour (reddish-brown to blue-grey): the
+  caption did not name it. Whether the image's own prompt keeps such details was not measured.
+
+## Turbo face detailer: VRAM and time against a full x2 pass (2026-12-08)
+
+Script `I:/HaDeS_MOSS/adetailer/measure_vram.py`, log `vram_results.txt`. Base + Turbo Base v2.0 through MOSS Turbo, 8 steps, CFG 1,
+euler / simple, SageAttention. Peak VRAM = nvidia-smi memory.used during the run minus the idle baseline before the server started,
+polled every 100 ms; one clean server per arm and budget; `--reserve-vram 24` leaves ComfyUI about 8 GB of the 32 (an emulation of a
+smaller card, not one). Times: median after the first run.
+
+- Arms: **D** = `mossImage_base_bf16` + `qwen3.5_9b_int8_convrot`; **C** = `MOSS-Image_Base_HMS_v1` + `qwen3.5_9b_w4a8_gptq`.
+- Cases: **G** generate 1152 x 1536; **Q** Qwen asked for face boxes (greedy, the arm's own text encoder; first run only, repeats
+  are cached); **P** detailer pass on a 1152 x 1536 full-body image: a 408 x 408 crop around the face scaled to 1024 x 1024, VAE
+  encode, denoise 0.50, decode, scaled back and pasted (core nodes); **U** the whole image x2 (2304 x 3072), VAE encode, denoise
+  0.50, decode.
+
+| Budget | Arm | G | Q | P (face pass) | U (whole image x2) |
+|---|---|---|---|---|---|
+| 32 GB | D | 4.4 s / 21.4 GB | 3.2 s / 19.9 GB | 3.2 s / 21.1 GB | 19.7 s / 25.6 GB |
+| 32 GB | C | 2.3 s / 12.7 GB | 3.3 s / 11.6 GB | 1.6 s / 13.0 GB | 11.9 s / 26.3 GB |
+| ~8 GB | D | 4.5 s / 8.9 GB | 3.4 s / 8.5 GB | 2.9 s / 9.0 GB | 20.3 s / 16.0 GB |
+| ~8 GB | C | 2.4 s / 8.5 GB | 2.8 s / 7.8 GB | 1.7 s / 8.6 GB | 12.6 s / 14.7 GB |
+
+- The face pass costs about the VRAM of generating the image (it samples ~1 MP whatever the image size) and less time; the x2 pass
+  needs 4 x the tokens: about 6-7 x the time of the face pass, and with ~8 GB left to ComfyUI it still peaked at 14.7-16.0 GB, more
+  than an 8 GB card has. Not tested on a real 8 GB card.
+- Qwen's boxes for the one face, normalised 0-1000: [461-464, 157, 541-542, 244-245] on all four servers (int8 and w4a8), against
+  YOLO face_yolov8m's [529, 245, 632, 381] in pixels = [459, 160, 549, 248].
+
+### MOSS Face Detailer node against Impact FaceDetailer (2026-12-08)
+
+`I:/HaDeS_MOSS/adetailer/run_node.py` + `measure_node.py`; the 12 full-body images above (6 scenes x seeds 7 / 8), Base bf16 + int8
+encoder, Turbo Base v2.0 through MOSS Turbo (8 steps, CFG 1), the scene prompt as written, denoise 0.50, crop x1.6 at 1024,
+feather 20, seed 1. Impact D50 = YOLO + SAM at the same settings (then its hand pass). ArcFace buffalo_l of the largest face against
+the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio inside the YOLO + SAM face mask.
+
+| Version | ArcFace mean / min / < 0.6 | Face sharpness |
+|---|---|---|
+| Impact D50 (YOLO + SAM) | 0.71 / 0.63 / 0 | x1.02 |
+| Node, ellipse 1.41 x the box, hard noise mask | 0.60 / 0.46 / 5 | x1.15 |
+| Node, ellipse inside the box, hard noise mask | 0.64 / 0.50 / 3 | x1.05 |
+| Node, ellipse inside the box, soft noise mask (kept) | 0.68 / 0.57 / 1 | x0.98 |
+
+- A mask larger than the face (hair, outline) or a hard noise mask redraws more and moves the face further from the original.
+- Qwen's boxes held every face Impact's YOLO found in these 12 images (14 of 14), plus two more small people in the background of
+  one image where YOLO found one of three (13-20 px faces, real by eye). Kept version: 4.5-6.5 s per image with one or two faces,
+  10.0 s with four (the first image 8.6 s, models loading).
+- Blind review by the user (`sheet_node_1-2.jpg`, a crop 2.2 x the main face of each image, scaled to 360 px, as original / Impact D50 / node kept, shuffled
+  per row, key in `sheet_node_key.json`): could not tell the three apart in any of the 12 rows.
+- **Example** `HaDeS MOSS Suite - Face Detailer` on a clean 8189 (`I:/HaDeS_MOSS/adetailer/check_example.py`, local file names): runs, and its
+  detailed image matches the measured one (max 17 / 255, mean 0.011; the example samples its own base image).
+- **UI (frontend 1.59.6, core 0.46.0, clean 8189 instance, the example loaded):** classic canvas with HaDeS widgets (a field edited
+  in its dialog, run), classic canvas with standard widgets (a value changed with its arrow, run), Nodes 2.0 / Vue (a slider's +
+  button, run, then the graph serialized and loaded again: all nine values kept). Every run succeeded; the Image Saver showed the
+  result. Fixed on the way: two tags cut in the HaDeS view (`crop_size`, `max_faces` now `CROP PX`, `FACES`). Not checked: manual
+  resizing, other zoom levels than 80-100 %; the `boxes` outline was then made thicker (3 to 6 px at 1 MP, Python side only).
