@@ -309,7 +309,7 @@ test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0,
         ComfyWidgets: { STRING: () => ({ widget: report }) },
         HADES_FONT: {}, HADES_THEME: {}, drawRoundedRect() {},
     });
-    vm.runInContext(src + "\nthis.installImageCompare = installImageCompare; this.viewFrame = viewFrame;", context);
+    vm.runInContext(src + "\nthis.installImageCompare = installImageCompare; this.viewFrame = viewFrame; this.REST = REST;", context);
     const node = { size: [480, 420], widgets: [], _hadesCustomWidgets: [], computeSize: () => [480, 900], setSize(s) { this.size = s; },
         setDirtyCanvas() {} };
     node.addCustomWidget = (w) => { node.widgets.push(w); node._hadesCustomWidgets.push(w); return w; };
@@ -331,6 +331,19 @@ test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0,
     assert.equal(view.mouse({ type: "pointerdown" }, [50, 10], node), true);
     assert.equal(view.state.mode, "zoom");
     assert.ok(repaints > before);  // Nodes 2.0 repaints the widget's canvas only on triggerDraw
+    // as rgthree's Image Comparer: anywhere over the node the slider is at the pointer's x, whatever its y (a fast pass through
+    // the top or the bottom never leaves it behind); out of the node it rests: A whole (2026-12-08)
+    view.state.mode = "slider";
+    view._zones = [{ kind: "view", x: 12, y: 100, w: 456, h: 608, f: { x: 12, y: 100, w: 456, h: 608 } }];
+    node.onMouseMove({}, [126, 300]);
+    assert.equal(view.state.split, 0.25);
+    node.onMouseMove({}, [354, 20]);  // over the node's title / buttons, above the image: still the pointer's x
+    assert.equal(view.state.split, 0.75);
+    node.onMouseMove({}, [0, 900]);  // left of the image, below it: clamped
+    assert.equal(view.state.split, 0);
+    node.onMouseLeave();  // out of the node: at rest
+    assert.equal(view.state.split, null);
+    assert.equal(context.REST, 1);  // at rest: A whole
     const f = context.viewFrame(480, 0, 1152, 1536);
     assert.equal(Math.round(f.w), 456);  // as wide as the node
     assert.equal(context.viewFrame(480, 0, 300, 3000).h, 720);  // a tall image is capped at 720 px

@@ -4101,8 +4101,19 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
 - **UI** (clean 8189, ComfyUI 0.46.0, frontend 1.59.6): classic canvas with HaDeS widgets (slider follows the pointer, ZOOM
   and WHAT CHANGED buttons, drag), classic with the standard widgets option (the viewer and the report stay; the slider follows
   the pointer), Nodes 2.0 / Vue (viewer and report shown; the slider moves on click and drag, not on hover: Vue does not pass
-  the pointer to the node; the canvas repaints through the widget's triggerDraw). Report read-only. A cached run repaints the
+  the pointer to the node; the canvas repaints through the widget's triggerDraw; superseded below: the slider now follows the
+  pointer in Nodes 2.0 too). Report read-only. A cached run repaints the
   view. Save / reload keeps the one serialized value (threshold). Not tested: manual resizing in Vue, other zoom levels than 75 %.
+- **Slider as rgthree's (same day, two reports from the user: leaving the image fast through the top or the bottom left the
+  bar wherever the last pointer event was; a first fix that sent it back to the middle outside the image made a fast pass end
+  in the middle):** anywhere over the node the bar is at the pointer's x, whatever its y, clamped to the image; out of the node
+  (LiteGraph's onMouseLeave; over the report's text box too, which is a DOM element) A is shown whole, no bar. In Nodes 2.0
+  the viewer is drawn on a canvas of its own (WidgetLegacy) that passes only clicks and drags: the widget now listens to that
+  canvas's pointermove / pointerleave, so the slider follows the pointer there too. Also fixed in Nodes 2.0: after a page
+  reload the viewer stayed two rows high (WidgetLegacy sizes it from computedHeight, stored before the images load; now always
+  the current size). Checked on the 8189 with jumps of the pointer (no events in between): classic canvas, inside 0.19, over
+  the report rest, out of the node rest, back in 0.37, out through the top of the window rest; Nodes 2.0 after a reload,
+  viewer full size, inside 0.20, 0.87, out through the top rest, ZOOM button and hover 0.31. Widget test extended.
 - **Face Detailer example with it** (8189, the user's own ComfyUI holding the GPU, 29 GB in use): the KSampler image is
   identical to the measured one (max 0); Qwen's face box came out one unit off (bbox_2d [462, 158, 540, 245] against [461, 157,
   541, 245]), so the redrawn face differs (max 55, mean 0.028 over the image). Image Compare on that run: SSIM 0.9997, changed

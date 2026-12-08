@@ -9,6 +9,8 @@ import { HADES_FONT, HADES_THEME, drawRoundedRect } from "./moss_widgets.js";
 
 const ROW_H = 28;
 const MAX_VIEW_H = 720;
+// at rest (the pointer not over the node, or in Nodes 2.0 not over the viewer) A is shown whole, as rgthree's Image Comparer does
+export const REST = 1;
 const MODES = [["slider", "A | B SLIDER"], ["zoom", "ZOOM ON THE CHANGE"], ["diff", "WHAT CHANGED"]];
 
 const viewUrl = (img) => (img ? api.apiURL(`/view?filename=${encodeURIComponent(img.filename)}&type=${img.type}&subfolder=${encodeURIComponent(img.subfolder || "")}`) : null);
@@ -23,7 +25,7 @@ export function viewFrame(widgetWidth, y, iw, ih) {
 }
 
 export function createImageCompareWidget(node) {
-    const state = { urls: {}, box: null, split: 0.5, mode: "slider" };
+    const state = { urls: {}, box: null, split: null, mode: "slider" };  // split null: at rest
     const images = new Map();
     const imageFor = (url) => {
         if (!url) return null;
@@ -49,6 +51,14 @@ export function createImageCompareWidget(node) {
 
     // Nodes 2.0 draws a legacy widget on its own canvas, repainted only when asked (triggerDraw, set by the frontend)
     const repaint = (n) => { n.setDirtyCanvas(true, true); widget.triggerDraw?.(); };
+    // Nodes 2.0 draws this widget on a canvas of its own (WidgetLegacy), which passes the node only clicks and drags: the pointer
+    // over that canvas is read here, in the widget's own coordinates (the same as its zones there)
+    const hoverOwnCanvas = (el) => {
+        if (!el || el === app?.canvas?.canvas || el._hadesCompareHover || !el.addEventListener) return;
+        el._hadesCompareHover = true;
+        el.addEventListener("pointermove", (e) => { if (!e.buttons) widget.follow(e.offsetX, e.offsetY, node); });
+        el.addEventListener("pointerleave", () => widget.rest(node));
+    };
     const widget = {
         name: "hades_image_compare",
         type: "custom",
@@ -74,6 +84,7 @@ export function createImageCompareWidget(node) {
         },
 
         draw(ctx, n, widgetWidth, y) {
+            hoverOwnCanvas(ctx.canvas);
             const zones = [];
             const x = 12, w = widgetWidth - 24;
             ctx.save();
@@ -113,7 +124,8 @@ export function createImageCompareWidget(node) {
             } else {
                 put(a);
                 const b = imageFor(state.urls.b);
-                const sx = f.x + f.w * state.split;
+                const split = state.split ?? REST;
+                const sx = f.x + f.w * split;
                 if (b) {
                     ctx.save();
                     ctx.beginPath();
@@ -122,12 +134,14 @@ export function createImageCompareWidget(node) {
                     put(b);
                     ctx.restore();
                 }
-                ctx.strokeStyle = "#ffffffcc";
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.moveTo(sx + 0.5, f.y);
-                ctx.lineTo(sx + 0.5, f.y + f.h);
-                ctx.stroke();
+                if (split > 0 && split < 1) {
+                    ctx.strokeStyle = "#ffffffcc";
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(sx + 0.5, f.y);
+                    ctx.lineTo(sx + 0.5, f.y + f.h);
+                    ctx.stroke();
+                }
                 ctx.font = HADES_FONT.label;
                 for (const [label, lx, align] of [["A", f.x + 6, "left"], ["B", f.x + f.w - 6, "right"]]) {
                     ctx.textAlign = align;
@@ -142,12 +156,21 @@ export function createImageCompareWidget(node) {
             this._zones = zones;
         },
 
-        // pos in node coordinates, as the zones (draw gets the widget's y within the node)
+        // pos in node coordinates, as the zones. As in rgthree's Image Comparer: anywhere over the node the slider is at the
+        // pointer's x (clamped to the image), whatever its y, so a fast pass never leaves it behind; out of the node it rests
+        // (user's reports, 2026-12-08: the bar stayed wherever the last event was, then snapped to the middle on a fast pass)
         follow(px, py, n) {
             const view = this._zones.find((z) => z.kind === "view");
             if (!view || state.mode === "diff") return;
-            if (px < view.x || px > view.x + view.w || py < view.y || py > view.y + view.h) return;
-            state.split = Math.max(0, Math.min(1, (px - view.f.x) / view.f.w));
+            const split = Math.max(0, Math.min(1, (px - view.f.x) / view.f.w));
+            if (split === state.split) return;
+            state.split = split;
+            repaint(n);
+        },
+
+        rest(n) {
+            if (state.split === null) return;
+            state.split = null;
             repaint(n);
         },
 
@@ -170,6 +193,13 @@ export function createImageCompareWidget(node) {
             return false;
         },
     };
+    // Nodes 2.0 (WidgetLegacy) sizes the widget from computedHeight first, a value LiteGraph stores when it lays the node out:
+    // set before the images load, it kept the viewer two rows high after a page reload. Always the current computeSize.
+    Object.defineProperty(widget, "computedHeight", {
+        get() { return widget.computeSize(node.size?.[0])[1]; },
+        set() {},
+        configurable: true,
+    });
     return widget;
 }
 
@@ -202,6 +232,12 @@ export function installImageCompare(node) {
     node.onMouseMove = function (event, pos) {
         previousMove?.apply(this, arguments);
         if (Array.isArray(pos) || pos?.length === 2) view.follow?.(pos[0], pos[1], this);
+    };
+    // out of the node altogether (no more move events reach it): back to the middle
+    const previousLeave = node.onMouseLeave;
+    node.onMouseLeave = function () {
+        previousLeave?.apply(this, arguments);
+        view.rest(this);
     };
     const previous = node.onExecuted;
     node.onExecuted = function (message) {
