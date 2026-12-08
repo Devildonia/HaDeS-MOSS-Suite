@@ -3024,5 +3024,14 @@ class TestAudit106(unittest.TestCase):
             metadata._read_header(real)
 
 
+    def test_registry_description_fits(self):
+        """2026-12-08: `comfy node publish` of 1.0.6 refused a 1103-character description ("description is too long"); 1.0.5's
+        964 passed. Kept under 1000."""
+        import tomllib
+        with open(os.path.join(PACK_DIR, "pyproject.toml"), "rb") as fh:
+            description = tomllib.load(fh)["project"]["description"]
+        self.assertLessEqual(len(description), 1000)
+
+
 if __name__ == "__main__":
     unittest.main(argv=TEST_ARGV, verbosity=2)
