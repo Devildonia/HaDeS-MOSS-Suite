@@ -33,6 +33,10 @@ _LAYER_MODULE_RES = [(n, _name_re(n)) for n in _LAYER_MODULES]
 _OTHER_MODULE_RES = [(n, _name_re(n)) for n in _OTHER_MODULES]
 
 
+# bytes per element of the safetensors dtypes; a dtype not listed (packed 4 / 6 bit) is not checked for its byte count
+_DTYPE_BYTES = {"BOOL": 1, "U8": 1, "I8": 1, "F8_E5M2": 1, "F8_E4M3": 1, "F8_E8M0": 1, "I16": 2, "U16": 2, "F16": 2, "BF16": 2,
+                "I32": 4, "U32": 4, "F32": 4, "I64": 8, "U64": 8, "F64": 8, "C64": 8}
+
 _HEADERS = {}  # (path, size, mtime) -> parsed header: a recipe naming the same source many times reads it once
 
 
@@ -74,6 +78,20 @@ def _read_header(path):
                 and all(isinstance(o, int) and not isinstance(o, bool) for o in offsets) and 0 <= offsets[0] <= offsets[1]):
             raise ValueError(f"HaDeS MOSS Metadata Reader: '{os.path.basename(path)}' has an invalid safetensors header "
                              f"(tensor {str(k)[:80]!r} lacks a valid dtype, shape or data_offsets).")
+    # each tensor's bytes must match its dtype and shape, and the tensors must follow one another with no gap or overlap, as the
+    # safetensors library requires: a header it would refuse is not reported as a valid file (audit 1.0.5 #10)
+    pos = 0
+    for k, t in sorted(header.items(), key=lambda kv: kv[1]["data_offsets"]):
+        a, b = t["data_offsets"]
+        size = _DTYPE_BYTES.get(t["dtype"])
+        count = 1
+        for d in t["shape"]:
+            count *= d
+        if a != pos or (size is not None and b - a != count * size):
+            raise ValueError(f"HaDeS MOSS Metadata Reader: '{os.path.basename(path)}' has an invalid safetensors header (tensor "
+                             f"{str(k)[:80]!r}: {t['dtype']} {t['shape']} does not match its bytes {a}-{b}). The safetensors library "
+                             "would not load it.")
+        pos = b
     # the tensors the header announces must fit in the file: a cut download has a whole header and missing weights (audit 1.0.4 B3)
     end = 8 + n + max((t["data_offsets"][1] for t in header.values()), default=0)
     size = os.path.getsize(path)

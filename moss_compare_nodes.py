@@ -15,11 +15,16 @@ from comfy.cli_args import args
 
 import comfy.samplers
 
-from .moss_common import format_info, parse_info_meta, save_png
+from .moss_common import format_info, parse_info_meta, save_png, write_atomic
 from .moss_sampler_nodes import DENOISE_CORE, SLG_MODES, HaDeSMossKSampler, anchor_sigs, model_files, model_loras
 
 SLOTS = "ABCD"
 GAP, PAD = 16, 12
+
+
+def _write_text(path, text):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
 
 
 def branch_metas(text):
@@ -311,8 +316,18 @@ class HaDeSMossCompareSheet:
                 if blind and not args.disable_metadata:
                     key_rec = {**record, "blind_seed": blind_seed, "sheet": file,
                                **({"prompt": prompt, "extra_pnginfo": extra_pnginfo} if embed_workflow else {})}
-                    with open(os.path.join(full_folder, file[:-4] + "_key.json"), "w", encoding="utf-8") as kf:
-                        json.dump(key_rec, kf, ensure_ascii=False, indent=1)
+                    # the key is the only way back from a vote to the branches: written atomically, and if it cannot be written
+                    # the sheet it belongs to is removed, so no sheet is left without its key (audit 1.0.5 #15)
+                    try:
+                        key_text = json.dumps(key_rec, ensure_ascii=False, indent=1)
+                        write_atomic(os.path.join(full_folder, file[:-4] + "_key.json"),
+                                     lambda tmp: _write_text(tmp, key_text))
+                    except BaseException:
+                        try:
+                            os.remove(os.path.join(full_folder, file))
+                        except OSError:
+                            pass
+                        raise
                     key_files.append(file[:-4] + "_key.json")
                 counter += 1
             else:

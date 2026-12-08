@@ -1,11 +1,13 @@
 """Checks that two images form a fair A / B pair before they are compared: same size and the same declared sampling settings.
 
-    python tools/moss_pair_check.py reference.png candidate.png [--no-prompt] [--strict]
+    python tools/moss_pair_check.py reference.png candidate.png [--no-prompt] [--strict] [--detailer-test]
     python tools/moss_pair_check.py sheet.png:A sheet.png:B        (two branches of a MOSS Compare Sheet / Compare Sampler PNG)
 
 Each side is a PNG saved by the MOSS Image Saver (its `hades_moss_primary_stage` chunk when present, else `hades_moss`), a Suite
 Telemetry json file, or a text file with one MOSS info output. A different model or LoRA is what an A / B test changes, so it is
-listed, not rejected. Verdicts (audit 0.9.6 F16: "fair pair" was printed even with fields it could not check):
+listed, not rejected. A MOSS Face Detailer pass is part of the final image: when only one side has it, or the two passes
+differ, the pair is a MISMATCH, also when the PNG's primary stage is read (the pass comes after it); --detailer-test lists it
+instead, for a test whose object is the detailer itself (audit 1.0.5 #1). Verdicts (audit 0.9.6 F16: "fair pair" was printed even with fields it could not check):
   fair pair: every field compared and equal (exit 0)
   fair on what was recorded: no difference, some optional fields unverified, listed (exit 0; exit 2 with --strict)
   NOT ENOUGH EVIDENCE: a field every pair needs (seed, steps, CFG, sampler, scheduler, size) could not be compared (exit 2)
@@ -26,6 +28,12 @@ PROMPT = ("prompt", "negative")
 ALLOWED = (("loader", "model_file"), ("multi_lora", "loras"), ("ksampler", "turbo"))
 PREFIX = "HADES_META "
 REQUIRED = ("seed", "steps", "cfg", "sampler", "scheduler", "width", "height")
+# a MOSS KSampler that records denoise_mode writes these only when they apply: absent means steps_run = steps and no shortened core
+# schedule (audit 1.0.5 #8: a plain pass could never be closed with --strict)
+IMPLIED = {"steps_run": lambda ks: ks.get("steps"), "schedule_steps": lambda ks: None}
+# what makes two face passes the same; "redrawn" is left out: it follows from the image, not from the settings
+DETAILER = ("denoise", "steps", "cfg", "sampler", "scheduler", "crop_factor", "crop_size", "feather", "max_faces", "seed", "turbo",
+            "turbo_strength")
 
 
 def metas_from_text(text):
@@ -68,12 +76,17 @@ def load_side(path):
         text = chunks.get("hades_moss_primary_stage") or chunks.get("hades_moss")
         if text is None:
             raise ValueError(f"{path.name}: no hades_moss chunk (not saved by the MOSS Image Saver, or saved with --disable-metadata)")
-        return metas_from_text(text), size
+        metas = metas_from_text(text)
+        if chunks.get("hades_moss_primary_stage") and chunks.get("hades_moss") and not any(m["node"] == "face_detailer" for m in metas):
+            # the primary stage is one stage; a face pass made after it still changed the saved pixels (audit 1.0.5 #1)
+            metas += [m for m in metas_from_text(chunks["hades_moss"]) if m["node"] == "face_detailer"]
+        return metas, size
     return metas_from_text(path.read_text(encoding="utf-8")), None
 
 
-def check_pair(reference, candidate, compare_prompt=True):
-    """{"mismatches", "matched", "unverified", "differences"} for two (metas, size) sides; a fair pair has no mismatches."""
+def check_pair(reference, candidate, compare_prompt=True, detailer_test=False):
+    """{"mismatches", "matched", "unverified", "differences"} for two (metas, size) sides; a fair pair has no mismatches.
+    detailer_test: a Face Detailer pass on one side only, or with other settings, is listed instead of being a mismatch."""
     out = {"mismatches": [], "matched": [], "unverified": [], "differences": []}
     sides = []
     for name, (metas, size) in (("reference", reference), ("candidate", candidate)):
@@ -94,8 +107,18 @@ def check_pair(reference, candidate, compare_prompt=True):
         else:
             fields += [(f, a_enh, b_enh) for f in PROMPT]
     for field, a, b in fields:
+        if field in IMPLIED and "denoise_mode" in a and "denoise_mode" in b:
+            va = a[field] if field in a else IMPLIED[field](a)
+            vb = b[field] if field in b else IMPLIED[field](b)
+            if va != vb:
+                out["mismatches"].append(f"{field}: {va!r} against {vb!r}")
+            else:
+                out["matched"].append(field)
+            continue
         if field not in a and field not in b:
             out["unverified"].append(field)
+        elif a.get(field) is None and b.get(field) is None:  # recorded as unknown on both sides: two unknowns are not equal
+            out["unverified"].append(f"{field} (unknown on both sides)")
         elif field in ("denoise_mode", "start_sigma") and (field not in a or field not in b):
             out["unverified"].append(f"{field} (one side was saved before the Suite recorded it)")
         elif a.get(field) != b.get(field):
@@ -107,6 +130,15 @@ def check_pair(reference, candidate, compare_prompt=True):
         b = [m.get(field) for m in b_metas if m["node"] == node]
         if a != b:
             out["differences"].append(f"{node} {field}: {a!r} against {b!r}")
+    passes = [[{k: m.get(k) for k in DETAILER} for m in metas if m["node"] == "face_detailer"] for metas in (a_metas, b_metas)]
+    if passes[0] != passes[1]:
+        if not passes[0] or not passes[1]:
+            text = f"face detailer only on the {'reference' if passes[0] else 'candidate'}"
+        else:
+            diff = sorted({k for pa, pb in zip(passes[0], passes[1]) for k in DETAILER if pa.get(k) != pb.get(k)})
+            text = (f"face detailer: {len(passes[0])} pass(es) against {len(passes[1])}" if len(passes[0]) != len(passes[1])
+                    else "face detailer differs in " + ", ".join(diff))
+        out["differences" if detailer_test else "mismatches"].append(text)
     return out
 
 
@@ -116,8 +148,10 @@ def main(argv=None):
     p.add_argument("candidate")
     p.add_argument("--no-prompt", action="store_true", help="do not compare the prompt texts (e.g. a prompt A / B test)")
     p.add_argument("--strict", action="store_true", help="exit 2 when any field could not be compared, not only the required ones")
+    p.add_argument("--detailer-test", action="store_true", help="the Face Detailer is what the pair tests: list its differences")
     args = p.parse_args(argv)
-    result = check_pair(load_side(args.reference), load_side(args.candidate), compare_prompt=not args.no_prompt)
+    result = check_pair(load_side(args.reference), load_side(args.candidate), compare_prompt=not args.no_prompt,
+                        detailer_test=args.detailer_test)
     text, code = verdict(result, args.strict)
     print(text + f" | matched: {', '.join(result['matched']) or 'none'}")
     for key, label in (("mismatches", "differs"), ("differences", "compared"), ("unverified", "unverified")):

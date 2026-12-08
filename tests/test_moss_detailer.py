@@ -173,6 +173,44 @@ class TestNode(unittest.TestCase):
             self.run_node("[]", clip=object())
 
 
+    # audit 1.0.5 (2026-12-08) #4, #5, #6, #13
+    def test_denoise_zero_returns_the_image_untouched(self):
+        image = torch.rand(1, 320, 240, 3)
+        img, mask, boxes, info = self.run_node("[[400, 200, 600, 400]]", image=image, denoise=0.0)
+        self.assertTrue(torch.equal(img, image))
+        self.assertEqual(fake_ksampler.calls, [])
+        meta = common.parse_info_meta(info)
+        self.assertEqual((meta["found"], meta["redrawn"]), (1, 0))
+        self.assertEqual(meta["images"][0]["faces"][0]["skipped"], "denoise 0")
+
+    def test_max_faces_counts_only_faces_redrawn(self):
+        # 640 x 640, crop_size 512: the large face's crop is too big and skipped, the small one still fits max_faces 1
+        img, mask, boxes, info = self.run_node("[[100, 100, 900, 900], [10, 10, 110, 110]]", image=torch.full((1, 640, 640, 3), 0.2),
+                                               crop_size=512, max_faces=1)
+        meta = common.parse_info_meta(info)
+        self.assertEqual((meta["found"], meta["redrawn"]), (2, 1))
+        self.assertIn("already larger", meta["images"][0]["faces"][0]["skipped"])
+        self.assertEqual(len(fake_ksampler.calls), 1)
+
+    def test_repeated_box_is_one_face(self):
+        img, mask, boxes, info = self.run_node("[[400, 200, 600, 400], [400, 200, 600, 400], [402, 201, 601, 402]]")
+        self.assertEqual(len(fake_ksampler.calls), 1)
+        self.assertEqual(common.parse_info_meta(info)["found"], 1)
+
+    def test_unreadable_answer_is_reported(self):
+        image = torch.rand(1, 64, 64, 3)
+        img, mask, boxes, info = self.run_node("invalid output", image=image)
+        self.assertTrue(torch.equal(img, image))
+        meta = common.parse_info_meta(info)
+        self.assertEqual((meta["unreadable"], meta["images"][0]["read"]), (1, "unreadable"))
+        self.assertIn("answer not understood", info)
+        meta = common.parse_info_meta(self.run_node("[]", image=image)[3])
+        self.assertEqual((meta["unreadable"], meta["images"][0]["read"]), (0, "none"))
+
+    def test_seed_wraps_inside_the_widget_range(self):
+        self.run_node("[[100, 100, 300, 300], [600, 600, 800, 800]]", seed=0xFFFFFFFFFFFFFFFF)
+        self.assertEqual([c["seed"] for c in fake_ksampler.calls], [0xFFFFFFFFFFFFFFFF, 0])
+
 if __name__ == "__main__":
     sys.argv = TEST_ARGV
     unittest.main(verbosity=2)

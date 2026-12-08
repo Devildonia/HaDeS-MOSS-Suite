@@ -31,7 +31,9 @@ def file_identity(path, legacy=False):
     """Folders: every file's relative path, size and modification time, and the content hash of its manifests (.json), so an image
     or a pairs.json replaced by another of the same size changes the identity (audit 1.0.4 A4). Files: the SHA-256 below SMALL;
     larger ones (models) by name, size and modification time. legacy=True gives the identity of the guard before 1.0.4 (paths and
-    sizes; models by name and size), only to recognise run_identity.json files written by it."""
+    sizes; models by name and size), only to recognise run_identity.json files written by it.
+    Known limit (audit 1.0.5 #16): an image whose bytes change while its size and modification time stay the same (a copy or a
+    sync that restores dates) keeps the same identity; images are not hashed so a resume does not reread the whole dataset."""
     if path is None:
         return None
     if os.path.isdir(path):

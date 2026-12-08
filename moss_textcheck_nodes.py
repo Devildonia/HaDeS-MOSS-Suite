@@ -70,11 +70,33 @@ def clean_answer(answer, expected=()):
     return answer
 
 
+def best_span(expected, lines, used=frozenset()):
+    """(similarity, line, line indices) of the read line closest to `expected`; a text split over up to four consecutive read
+    lines (a title on three lines, a year set apart) is tried joined too. Lines in `used` were already given to another text and
+    are not read again (audit 1.0.5 #3: "NEW / YORK" passed both "NEW YORK" and "YORK"). Of equally close readings, the one
+    written letter for letter wins (audit 1.0.5 #2: "OPEN!" was taken for "OPEN" when both were read)."""
+    want = literal(expected)
+    best = (0.0, False, "", ())
+    for n in range(1, 5):
+        for i in range(len(lines) - n + 1):
+            span = tuple(range(i, i + n))
+            if used.intersection(span):
+                continue
+            c = " ".join(lines[i:i + n])
+            cand = (similarity(expected, c), literal(c) == want, c, span)
+            if cand[:2] > best[:2]:
+                best = cand
+    return best[0], best[2], best[3]
+
+
 def best_line(expected, lines):
-    """(similarity, line) of the read line closest to `expected`; a text split over up to four consecutive read lines (a
-    title on three lines, a year set apart) is tried joined too."""
-    cands = [" ".join(lines[i:i + n]) for n in range(1, 5) for i in range(len(lines) - n + 1)]
-    return max(((similarity(expected, c), c) for c in cands), default=(0.0, ""))
+    """(similarity, line) of best_span over every read line."""
+    return best_span(expected, lines)[:2]
+
+
+def closest(expected, *readings):
+    """The (similarity, text) reading closest to `expected`, the literal one first among equals."""
+    return max(readings, key=lambda r: (r[0], literal(r[1]) == literal(expected)))
 
 
 def verdict(sim):
@@ -159,7 +181,7 @@ def check(clip, image, layout="", expected_text="", max_tokens=96, reader=read):
             crop, pix = crop_box(image, box, (cw, chh))
             got = clean_answer(reader(clip, crop, READ_BOX, max_tokens), [text])
             # the box may hold other text too: the best read line (or the whole answer) counts
-            sim, got = max(best_line(text, [ln.strip() for ln in got.splitlines() if ln.strip()]), (similarity(text, got), got))
+            sim, got = closest(text, best_line(text, [ln.strip() for ln in got.splitlines() if ln.strip()]), (similarity(text, got), got))
             rows.append({"text": text, "read": got, "similarity": round(sim, 3), "verdict": verdict(sim), "box": list(box),
                          "pixel_box": list(pix), "literal": literal(text) == literal(got)})
             boxes.append(pix)
@@ -181,15 +203,26 @@ def check(clip, image, layout="", expected_text="", max_tokens=96, reader=read):
                 r.update(verdict="outside its box", read_elsewhere=line, similarity_elsewhere=round(sim, 3))
             x1, y1, x2, y2 = pix
             mask[0, y1:y2, x1:x2] = 1.0
-    # a text asked for twice needs two readings: one read line counts for one of them only (audit 1.0.4 B2)
-    taken = {}
-    for text in expected:
-        sim, line = best_line(text, lines)
-        if line and taken.get(line, 0) >= max(1, lines.count(line)):
-            rows.append({"text": text, "read": "", "similarity": 0.0, "verdict": "missing", "box": None, "literal": False,
-                         "note": f"asked {expected.count(text)} times; {line!r} was read fewer times"})
+    # each read line is given to one text only, the closest texts first: a text asked for twice needs two readings (audit 1.0.4
+    # B2), and a line read as part of a longer text is not read again as a text of its own (audit 1.0.5 #3)
+    used = set()
+    found = {}
+    for k in sorted(range(len(expected)), key=lambda k: (best_line(expected[k], lines)[0], len(expected[k])), reverse=True):
+        sim, line, span = best_span(expected[k], lines, frozenset(used))
+        whole_sim = best_line(expected[k], lines)[0]
+        if verdict(sim) == "missing" and verdict(whole_sim) != "missing":  # what matched was already given to another text
+            found[k] = (sim, line, f"asked {expected.count(expected[k])} times, or its reading is part of another text asked for; "
+                                   f"no read line is left for it")
+            used.update(span)
             continue
-        taken[line] = taken.get(line, 0) + 1
+        used.update(span)
+        found[k] = (sim, line, None)
+    for k, text in enumerate(expected):
+        sim, line, note = found[k]
+        if note:
+            rows.append({"text": text, "read": line, "similarity": round(sim, 3), "verdict": "missing", "box": None, "literal": False,
+                         "note": note})
+            continue
         rows.append({"text": text, "read": line, "similarity": round(sim, 3), "verdict": verdict(sim), "box": None,
                      "literal": literal(text) == literal(line)})
     return rows, mask, lines

@@ -71,7 +71,8 @@ def sampled_model(metas):
 
 def resources(metas):
     """[(kind, folder, file name, strength)] the image was made with: the diffusion model the KSampler sampled with (see
-    sampled_model) and every LoRA (Multi-LoRA rows, LoRA Block Weight, the KSampler's turbo input), each LoRA file once."""
+    sampled_model) and every LoRA (Multi-LoRA rows, LoRA Block Weight, the turbo input of the KSampler and of the Face Detailer),
+    each LoRA file once."""
     out = []
     model = sampled_model(metas)
     if model:
@@ -83,7 +84,7 @@ def resources(metas):
             rows = [(r["name"], r.get("strength", 1.0)) for r in m.get("loras", [])]
         elif m.get("node") == "lora_block_weight" and m.get("applied_weights", 1):
             rows = [(m["lora"], m.get("strength_model", 1.0))]
-        elif m.get("node") == "ksampler" and m.get("turbo"):
+        elif m.get("node") in ("ksampler", "face_detailer") and m.get("turbo"):  # a turbo used on the faces only (audit 1.0.5 #7)
             rows = [(m["turbo"], m.get("turbo_strength", 1.0))]
         for name, strength in rows:
             if name not in seen:  # one LoRA in two stages (a turbo on the generation and on an upscale pass) is one resource
@@ -105,6 +106,8 @@ def recorded_sigs(metas):
         found = []
         if node == "loader" and m.get("model_sig"):
             found.append((("diffusion_models", m.get("model_file")), m["model_sig"]))
+        elif node == "face_detailer" and m.get("turbo_sig"):
+            found.append((("loras", m.get("turbo")), m["turbo_sig"]))
         elif node == "ksampler":
             for f in m.get("model_files") or []:
                 if isinstance(f, dict) and f.get("sig"):
@@ -182,6 +185,13 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True):
         fields.append(("Steps run", ks["steps_run"]))
     if ks:
         fields.append(("Shift", f"{ks['flow_shift']:g}"))
+    for fd in [m for m in metas if m.get("node") == "face_detailer"]:
+        # the faces were sampled again after the KSampler: a reader of this line alone would not know (audit 1.0.5 #7)
+        parts = [f"denoise {fd.get('denoise', 0):g}", f"{fd.get('steps')} steps", f"CFG {fd.get('cfg', 0):g}",
+                 f"{fd.get('redrawn', 0)} of {fd.get('found', 0)} faces"]
+        if fd.get("turbo"):
+            parts.append(f"turbo {stem(fd['turbo'])} x {fd.get('turbo_strength', 1.0):g}")
+        fields.append(("Face detailer", '"' + ", ".join(parts) + '"'))
     if loader:
         fields += [("VAE", stem(loader["vae"])), ("Text encoder", stem(loader["text_encoder"]))]
     if lora_hashes:

@@ -10,6 +10,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import types
 import unittest
 from unittest.mock import patch
@@ -433,6 +434,18 @@ class TestLoras(unittest.TestCase):
         bw_meta = common.parse_info_meta(bw)
         self.assertEqual(bw_meta["applied_weights"], 0)
         self.assertEqual(importlib.import_module(f"{PACK}.moss_image_saver_nodes").resources([bw_meta]), [])
+
+    def test_face_detailer_turbo_is_a_resource_and_its_pass_is_in_the_a1111_line(self):
+        """Audit 1.0.5 #7: a turbo used only on the faces is listed with the LoRAs, and the A1111 line says the faces were redrawn."""
+        isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")
+        fd = {"node": "face_detailer", "found": 2, "redrawn": 1, "denoise": 0.5, "steps": 8, "cfg": 1.0,
+              "turbo": "turbo_fd.safetensors", "turbo_strength": 0.8, "turbo_sig": [10, 20]}
+        self.assertEqual(isaver.resources([fd]), [("lora", "loras", "turbo_fd.safetensors", 0.8)])
+        self.assertEqual(isaver.recorded_sigs([fd]), {("loras", "turbo_fd.safetensors"): [10, 20]})
+        ks = {"node": "ksampler", "steps": 8, "sampler": "euler", "scheduler": "simple", "cfg": 1.0, "seed": 7, "width": 64,
+              "height": 64, "flow_shift": 5.0}
+        params = isaver.a1111_parameters([ks, fd], "A face.", "", with_hashes=False)[0]
+        self.assertIn('Face detailer: "denoise 0.5, 8 steps, CFG 1, 1 of 2 faces, turbo turbo_fd x 0.8"', params)
 
     def test_layout_editor_outputs_a_compilable_draft(self):
         # an output node: the editor's DRAFT LAYOUT button runs the graph only up to it (partial execution)
@@ -1732,7 +1745,9 @@ class TestTextCheck(unittest.TestCase):
         self.assertEqual([b["exact"] for b in meta["batch"]], [1, 2, 2, 0])
         self.assertIn("image 2: 2/2 exact <- best", report)
         self.assertIn("image 1: 1/2 exact; 'NORTH SEA' close", report)  # which text failed, per image
-        self.assertEqual(meta["batch"][3]["not_exact"], [{"text": "NORTH SEA", "verdict": "close"}, {"text": "HaDeS", "verdict": "close"}])
+        # image 4 read "NORTH" and "HaDe": "HaDe" is HaDeS's reading, so NORTH SEA has "NORTH" alone (audit 1.0.5 #3: it was
+        # passed as close on "NORTH HaDe", one line read for two texts)
+        self.assertEqual(meta["batch"][3]["not_exact"], [{"text": "NORTH SEA", "verdict": "missing"}, {"text": "HaDeS", "verdict": "close"}])
         # with no image exact, the closest reading wins: NORTH SEE (0.89) beats NORTH (0.56)
         answers.update({2: "NORTH\nHaDe", 3: "NONE"})
         with patch.object(tc, "check", lambda c, image, layout, expected, mt: check(c, image, layout, expected, mt, reader)):
@@ -2889,6 +2904,87 @@ class TestAudit104(unittest.TestCase):
         full = {**ks, "denoise": 1.0, "steps_run": 149, "steps": 150}
         text, _ = self.isaver.a1111_parameters([full], positive="x", with_hashes=False)
         self.assertIn("Steps run: 149", text)
+
+
+
+class TestAudit105(unittest.TestCase):
+    """Audit 1.0.5 (2026-12-08): the findings fixed in the Suite's nodes, each with the case the audit reproduced."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tc = importlib.import_module(f"{PACK}.moss_textcheck_nodes")
+
+    def check(self, expected, answer):
+        rows, _, _ = self.tc.check(None, torch.rand(1, 64, 64, 3), "", expected, 64, lambda *a: answer)
+        return rows
+
+    def test_2_the_literal_reading_wins_among_equals(self):
+        rows = self.check("OPEN", "OPEN\nOPEN!")
+        self.assertEqual((rows[0]["read"], rows[0]["literal"]), ("OPEN", True))
+        self.assertTrue(self.tc.row_ok(rows[0], strict=True))
+        rows = self.check("OPEN\nOPEN", "OPEN!\nOPEN")  # the second one asked gets the next reading, not "missing"
+        self.assertEqual([(r["read"], r["verdict"]) for r in rows], [("OPEN", "exact"), ("OPEN!", "exact")])
+        rows = self.check("OPEN\nOPEN", "OPEN")  # audit 1.0.4 B2 still holds
+        self.assertEqual([r["verdict"] for r in rows], ["exact", "missing"])
+
+    def test_3_one_reading_does_not_pass_two_texts(self):
+        for expected in ("NEW YORK\nYORK", "YORK\nNEW YORK"):
+            rows = {r["text"]: r for r in self.check(expected, "NEW\nYORK")}
+            self.assertEqual(rows["NEW YORK"]["verdict"], "exact")
+            self.assertEqual(rows["YORK"]["verdict"], "missing")
+            self.assertIn("no read line is left", rows["YORK"]["note"])
+        rows = self.check("NEW YORK\nYORK", "NEW\nYORK\nYORK")
+        self.assertEqual([r["verdict"] for r in rows], ["exact", "exact"])
+
+    def test_9_shared_branches_are_walked_once(self):
+        sampler = importlib.import_module(f"{PACK}.moss_sampler_nodes")
+        graph = {"0": {"class_type": "UNETLoader", "inputs": {"unet_name": "m.safetensors", "weight_dtype": "default"}}}
+        for i in range(1, 41):  # each merger takes the previous one in both inputs: 2^40 paths through 40 outputs
+            graph[str(i)] = {"class_type": "ModelMergeSimple", "inputs": {"model1": [str(i - 1), 0], "model2": [str(i - 1), 0], "ratio": 0.5}}
+        graph["k"] = {"class_type": "X", "inputs": {"model": ["40", 0]}}
+        t = time.perf_counter()
+        self.assertEqual([f["file"] for f in sampler.model_files(graph, "k")], ["m.safetensors"])
+        self.assertLess(time.perf_counter() - t, 1.0)
+
+    def test_10_a_header_whose_bytes_do_not_match_its_tensors_is_invalid(self):
+        import struct
+
+        def write(name, entries, data):
+            path = os.path.join(TMP, name)
+            header = json.dumps(entries).encode("utf-8")
+            with open(path, "wb") as fh:
+                fh.write(struct.pack("<Q", len(header)) + header + data)
+            return path
+        with self.assertRaisesRegex(ValueError, "does not match its bytes"):  # F32 x 10 declared over 4 bytes
+            metadata._read_header(write("a105_short.safetensors", {"w": {"dtype": "F32", "shape": [10], "data_offsets": [0, 4]}}, b"\0" * 4))
+        with self.assertRaisesRegex(ValueError, "does not match its bytes"):  # a gap between two tensors
+            metadata._read_header(write("a105_gap.safetensors", {"a": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]},
+                                                                  "b": {"dtype": "F32", "shape": [1], "data_offsets": [8, 12]}}, b"\0" * 12))
+        ok = write("a105_ok.safetensors", {"a": {"dtype": "BF16", "shape": [2, 2], "data_offsets": [0, 8]},
+                                            "b": {"dtype": "F32", "shape": [], "data_offsets": [8, 12]}}, b"\0" * 12)
+        self.assertEqual(metadata._read_header(ok)[0], {})
+        real = os.path.join(TMP, "a105_real.safetensors")
+        safetensors.torch.save_file({"x": torch.zeros(3, 5), "y": torch.zeros(2, dtype=torch.bfloat16)}, real)
+        self.assertEqual(len(metadata._read_header(real)[1]), 2)
+
+    def test_11_every_test_battery_runs_in_ci(self):
+        with open(os.path.join(PACK_DIR, ".github", "workflows", "ci.yml"), encoding="utf-8") as fh:
+            ci = fh.read()
+        for path in glob.glob(os.path.join(PACK_DIR, "tests", "test_*.*")):
+            self.assertIn(f"tests/{os.path.basename(path)}", ci, f"{os.path.basename(path)} is not run by CI")
+
+    def test_15_no_blind_sheet_is_left_without_its_key(self):
+        cmp = importlib.import_module(f"{PACK}.moss_compare_nodes")
+        infos = {f"info_{s}": common.format_info("x", "lora_block_weight", lora=f"l_{s}.safetensors", strength_model=1.0, weights="")
+                 for s in "AB"}
+        folder = os.path.join(TMP, "tests")
+        before = set(os.listdir(folder)) if os.path.isdir(folder) else set()
+        with patch.object(cmp, "_write_text", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                cmp.HaDeSMossCompareSheet().compare(torch.zeros(1, 16, 16, 3), "tests/a105_blind", True, True, footer="", blind=True,
+                                                    blind_seed=3, image_B=torch.full((1, 16, 16, 3), 0.5), **infos)
+        after = set(os.listdir(folder)) if os.path.isdir(folder) else set()
+        self.assertEqual([f for f in after - before if f.startswith("a105_blind")], [])
 
 
 if __name__ == "__main__":

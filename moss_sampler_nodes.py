@@ -36,11 +36,16 @@ def model_files(prompt, node_id, input_name="model"):
     node = (prompt or {}).get(str(node_id))
     if node is None:
         return []
-    out, seen = [], set()
+    out, seen, visited = [], set(), set()
 
     def walk(link, depth):
         if not (isinstance(link, list) and len(link) == 2) or depth > 64:
             return
+        # each node output is walked once: mergers that reuse one branch in both inputs no longer double the work at every
+        # level (audit 1.0.5 #9)
+        if (str(link[0]), link[1]) in visited:
+            return
+        visited.add((str(link[0]), link[1]))
         src = (prompt or {}).get(str(link[0]))
         if src is None:
             return

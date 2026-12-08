@@ -87,6 +87,47 @@ class TestPairCheck(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "no branch C"):
                 pc.load_side(f"{png}:C")
 
+    # audit 1.0.5 (2026-12-08) #1, #8
+    def test_modern_plain_pass_closes_in_strict_mode(self):
+        a, b = stage(), stage()
+        for side in (a, b):
+            side[-1].update(denoise_mode="core", start_sigma=1.0)  # denoise 1: no steps_run, no schedule_steps, as the sampler writes
+        out = pc.check_pair((a, (32, 16)), (b, (32, 16)))
+        self.assertIn("steps_run", out["matched"])
+        self.assertIn("schedule_steps", out["matched"])
+        self.assertEqual(pc.verdict(out, strict=True), ("fair pair", 0))
+        b[-1]["steps_run"] = 7  # one side ran fewer steps
+        self.assertIn("steps_run: 8 against 7", pc.check_pair((a, None), (b, None))["mismatches"])
+
+    def test_unknown_seed_on_both_sides_is_not_matched(self):
+        a, b = stage(seed=None), stage(seed=None)
+        out = pc.check_pair((a, None), (b, None))
+        self.assertNotIn("seed", out["matched"])
+        self.assertIn("seed (unknown on both sides)", out["unverified"])
+        self.assertEqual(pc.verdict(out)[1], 2)
+
+    def test_face_detailer_on_one_side_is_a_mismatch(self):
+        fd = {"node": "face_detailer", "denoise": 0.5, "steps": 8, "cfg": 1.0, "redrawn": 1, "seed": 7}
+        a, b = stage(), stage() + [fd]
+        out = pc.check_pair((a, None), (b, None))
+        self.assertIn("face detailer only on the candidate", out["mismatches"])
+        self.assertEqual(pc.verdict(out)[1], 1)
+        out = pc.check_pair((a, None), (b, None), detailer_test=True)
+        self.assertEqual(out["mismatches"], [])
+        self.assertIn("face detailer only on the candidate", out["differences"])
+        self.assertIn("denoise", pc.check_pair((stage() + [dict(fd, denoise=0.4)], None), (b, None))["mismatches"][0])
+        self.assertEqual(pc.check_pair((stage() + [dict(fd, redrawn=2)], None), (b, None))["mismatches"], [])
+        with tempfile.TemporaryDirectory() as tmp:  # read from the full chunk when the PNG's primary stage is the one compared
+            info = PngInfo()
+            info.add_text("hades_moss", json.dumps(b))
+            info.add_text("hades_moss_primary_stage", json.dumps(stage()))
+            png = pathlib.Path(tmp, "a.png")
+            Image.new("RGB", (32, 16)).save(png, pnginfo=info)
+            self.assertEqual(pc.load_side(png)[0][-1]["node"], "face_detailer")
+            tel = pathlib.Path(tmp, "b.json")
+            tel.write_text(json.dumps({"nodes": stage(), "findings": []}), encoding="utf-8")
+            self.assertEqual(pc.main([str(png), str(tel), "--strict"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
