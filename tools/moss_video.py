@@ -5,11 +5,12 @@ types, clicks the Suite's canvas buttons and drags boxes, while Chrome's screenc
 says its caption (English and Spanish) and waits (a draft, a render) are marked fast; the edit then speeds those up with a small
 badge, burns the captions in and writes .srt files in both languages for YouTube's caption tracks.
 
-With --voice en|es each caption is also spoken: before recording, Qwen3-TTS (Base, voice clone from --ref, timbre only) reads every
+With --voice en|es each caption is also spoken: before recording, Qwen3-TTS (Base, voice clone from --ref; ICL when <ref>.txt holds the words read
+in it, else timbre only) reads every
 line of the scene in ComfyUI's Python, where qwen-tts is installed; the scene then waits for each line to end before the next one,
 counted in video time, so voices never overlap even across fast parts. Voices are cached by text, language and reference.
 
-    python tools/moss_video.py layout_test --out I:/HaDeS_MOSS/videos --voice en --ref I:/HaDeS_MOSS/videos/voice/ref_norm.wav
+    python tools/moss_video.py layout_test --out I:/HaDeS_MOSS/videos --voice en --ref I:/HaDeS_MOSS/videos/voice/ref_en.wav
 
 Needs Playwright with Chromium and ffmpeg (with libass) on PATH. Talks only to the given ComfyUI URL (default localhost).
 Runs on the ComfyUI queue: a scene that drafts or generates uses the GPU like a click in the browser would."""
@@ -205,7 +206,7 @@ class Director:
         if UNTIL is not None and i > UNTIL:
             raise StopScene
         en, es = self.lines[i][:2]
-        self.captions.append((time.time(), en, es))
+        self.captions.append((time.time(), en, es, i))
         if i in self.voice_lens:
             self.spoken.append((time.time(), i))
             self.voice_end = self.now() + self.voice_lens[i]
@@ -10011,6 +10012,399 @@ async def st_prepare(page):
 styles_video.prepare = st_prepare
 
 
+# ---- face_detailer (Basic Tutorial 13) ----
+
+FD_LINES = [
+    ("Hi, I'm HaDeS, and welcome back to the channel.", 'Hola, soy HaDeS, y bienvenido de nuevo al canal.'),
+    ("Today we're going to fix faces in MOSS-Image, the way ADetailer does, but without downloading any face detection model.", 'Hoy vamos a arreglar caras en MOSS-Image, como hace ADetailer, pero sin descargar ningún modelo de detección de caras.'),
+    ("And at the end, we won't just say it looks better. We'll measure exactly what changed, and where.", 'Y al final no nos quedaremos en que "se ve mejor": mediremos exactamente qué ha cambiado y dónde.'),
+    ('As always, everything is free, and all the links are in the description.', 'Como siempre, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ('First, a question: why do faces in full-body images so often come out with little detail?', 'Primero, una pregunta: ¿por qué las caras en imágenes de cuerpo entero salen tantas veces con poco detalle?'),
+    ("Well, in a full-body image, the face is a very small part of the picture. Here it's only about 135 pixels tall, so the model has very little room to draw the eyes, the mouth and the skin.", 'Pues porque en una imagen de cuerpo entero la cara es una parte muy pequeña. Aquí mide solo unos 135 píxeles de alto, así que el modelo tiene muy poco espacio para dibujar los ojos, la boca y la piel.', "Well, in a full-body image, the face is a very small part of the picture. Here it's only about one hundred and thirty-five pixels tall, so the model has very little room to draw the eyes, the mouth and the skin."),
+    ('A face detailer fixes that. It finds each face, cuts it out with some space around it, enlarges it, draws it again at full resolution, and pastes it back with a soft edge.', 'Un face detailer lo arregla. Encuentra cada cara, la recorta con algo de espacio alrededor, la amplía, la vuelve a dibujar a resolución completa y la pega de nuevo con un borde suave.'),
+    ("The rest of the image is not touched at all. And at the end of the video, we'll prove it with numbers.", 'El resto de la imagen no se toca en absoluto. Y al final del vídeo lo demostraremos con cifras.'),
+    ("Let's build it from an empty canvas. If you're new to the Suite, the first tutorial explains these nodes in detail. Here we'll go a bit faster.", 'Vamos a montarlo desde un lienzo vacío. Si eres nuevo en la Suite, el primer tutorial explica estos nodos con detalle; aquí iremos un poco más rápido.'),
+    ('MOSS Loader, with MOSS-Image Base, the int8 text encoder and the Flux 2 VAE.', 'MOSS Loader, con MOSS-Image Base, el text encoder int8 y el VAE de Flux 2.'),
+    ('Then the Prompt Enhancer, as written. Our prompt: a full-body photograph of an adult woman in a red dress, standing by a stone fountain in a town square.', 'Luego el Prompt Enhancer, en "as written". Nuestro prompt: una fotografía de cuerpo entero de una mujer adulta con vestido rojo, junto a una fuente de piedra en una plaza.'),
+    ('MOSS Latent at 1152 x 1536, a portrait size, with seed 7 fixed, so you can get the same image at home.', 'MOSS Latent a 1152 por 1536, formato vertical, con la semilla 7 fija, para que puedas sacar la misma imagen en casa.', 'MOSS Latent at eleven fifty-two by fifteen thirty-six, a portrait size, with seed seven fixed, so you can get the same image at home.'),
+    ('And MOSS KSampler with my Turbo 8-steps v2.0 LoRA: 8 steps, CFG 1.', 'Y MOSS KSampler con mi LoRA Turbo 8-steps versión dos: ocho pasos, CFG uno.', 'And MOSS KSampler with my Turbo 8-steps version two LoRA: eight steps, CFG one.'),
+    ("Let's run it.", 'Vamos a ejecutarlo.'),
+    ("About 6 seconds, reading the prompt included. The image is nice, but let's zoom in on the face.", 'Unos seis segundos, contando la lectura del prompt. La imagen está bien, pero hagamos zoom a la cara.', "About six seconds, reading the prompt included. The image is nice, but let's zoom in on the face."),
+    ("You see? From far away it's fine, but up close the eyes are a little uneven, and the skin is grainy. This is exactly the job of a face detailer.", '¿Lo ves? De lejos está bien, pero de cerca los ojos están un poco desiguales y la piel tiene grano. Este es justo el trabajo de un face detailer.'),
+    ('Now the star of today: MOSS Face Detailer.', 'Ahora el protagonista de hoy: MOSS Face Detailer.'),
+    ('First, the image to fix, from the KSampler.', 'Primero, la imagen que vamos a arreglar, desde el KSampler.'),
+    ('Then model, clip and VAE, from the same loader.', 'Después model, clip y VAE, del mismo loader.'),
+    ("Why does it need clip? Here's the trick. MOSS-Image's text encoder is Qwen 3.5, and Qwen can also see images. So the node asks Qwen where the faces are.", '¿Por qué necesita clip? Aquí está el truco. El text encoder de MOSS-Image es Qwen 3.5, y Qwen también ve imágenes. Así que el nodo le pregunta a Qwen dónde están las caras.'),
+    ("That's why you don't need YOLO, SAM, or any other node pack. The model you already have does the detection.", 'Por eso no necesitas YOLO, ni SAM, ni ningún otro paquete de nodos. El modelo que ya tienes hace la detección.'),
+    ("Is it accurate? In my tests on twelve full-body images, it found all fourteen faces that Impact Pack's YOLO detector found, plus two small faces in the background.", '¿Es preciso? En mis pruebas con doce imágenes de cuerpo entero, encontró las catorce caras que encontró el detector YOLO de Impact Pack, y además dos caras pequeñas del fondo.'),
+    ("Next, positive and negative. Here we connect the image's own prompt, the same one we used to make it.", 'Lo siguiente, positive y negative. Aquí conectamos el prompt de la propia imagen, el mismo que usamos para crearla.'),
+    ("And the turbo input, the same Turbo LoRA as the KSampler. Look: steps and CFG fade out, and the banner shows the turbo's settings. The turbo is in charge now.", 'Y la entrada turbo, la misma LoRA Turbo que el KSampler. Fíjate: steps y CFG se atenúan y el cartel muestra los ajustes del turbo. Ahora manda el turbo.'),
+    ('Now the settings. The most important one is denoise.', 'Ahora los ajustes. El más importante es denoise.'),
+    ('What does it do? It says how much of the face is drawn again. At zero, nothing changes. The higher you go, the more the face can change.', '¿Qué hace? Dice cuánto de la cara se vuelve a dibujar. En cero no cambia nada. Cuanto más alto, más puede cambiar la cara.'),
+    ('I measured it. 0.4 keeps the face closest to the original. 0.55 was my favourite in a blind test, but it changed some faces a bit too much. So the default is 0.5, right in between.', 'Lo medí. Cero coma cuatro deja la cara más parecida al original. Cero coma cincuenta y cinco fue mi favorito en una prueba a ciegas, pero cambiaba algunas caras demasiado. Así que el valor por defecto es cero coma cinco, justo en medio.', 'I measured it. Zero point four keeps the face closest to the original. Zero point five five was my favourite in a blind test, but it changed some faces a bit too much. So the default is zero point five, right in between.'),
+    ('Crop factor is how much space around the face goes into the crop. At 1.6, the model sees some hair and neck, so the new face fits its surroundings.', 'Crop factor es cuánto espacio alrededor de la cara entra en el recorte. Con uno coma seis, el modelo ve algo de pelo y cuello, y así la cara nueva encaja con lo que la rodea.', 'Crop factor is how much space around the face goes into the crop. At one point six, the model sees some hair and neck, so the new face fits its surroundings.'),
+    ("Crop size: the crop is enlarged until its long side is 1024 pixels. That's the size where MOSS draws best, about one megapixel.", 'Crop size: el recorte se amplía hasta que su lado largo mide 1024 píxeles. Es el tamaño en el que mejor dibuja MOSS, más o menos un megapíxel.', "Crop size: the crop is enlarged until its long side is ten twenty-four pixels. That's the size where MOSS draws best, about one megapixel."),
+    ("Feather is the soft edge when the face is pasted back, so you don't see a seam.", 'Feather es el borde suave al pegar la cara de vuelta, para que no se note la costura.'),
+    ('And max faces: how many faces it redraws, largest first. For a group photo you can raise it.', 'Y max faces: cuántas caras redibuja, empezando por la más grande. Para una foto de grupo puedes subirlo.'),
+    ("You don't need to touch any of this for a first try. The defaults come from these measurements.", 'No hace falta tocar nada de esto para una primera prueba. Los valores por defecto salen de estas mediciones.'),
+    ('The node has four outputs. Image is the fixed picture. Mask shows where faces were redrawn. And boxes shows the faces Qwen found.', 'El nodo tiene cuatro salidas. Image es la imagen arreglada. Mask muestra dónde se han redibujado caras. Y boxes muestra las caras que ha encontrado Qwen.'),
+    ("I connect boxes to a Preview Image, and image to the MOSS Image Saver. Let's run it.", 'Conecto boxes a un Preview Image, e image al MOSS Image Saver. Vamos a ejecutarlo.'),
+    ('Notice that only the new part runs: the base image comes from the cache. The face pass, with Qwen finding the face, took about 4 seconds.', 'Fíjate en que solo se ejecuta la parte nueva: la imagen base sale de la caché. La pasada de la cara, con Qwen buscándola, ha tardado unos cuatro segundos.', 'Notice that only the new part runs: the base image comes from the cache. The face pass, with Qwen finding the face, took about four seconds.'),
+    ('Here are the boxes: Qwen found the face, and the node drew a frame around it. A grey frame would mean a face that was skipped.', 'Aquí están las cajas: Qwen ha encontrado la cara y el nodo ha dibujado un marco alrededor. Un marco gris sería una cara que se ha saltado.'),
+    ('And the info output lists every face: its box, the crop size and the seed it used.', 'Y la salida info lista cada cara: su caja, el tamaño del recorte y la semilla que ha usado.'),
+    ("So, did it really work? Let's not guess. Let's check it with MOSS Image Compare.", 'Bueno, ¿ha funcionado de verdad? No lo adivinemos. Vamos a comprobarlo con MOSS Image Compare.'),
+    ("Image A is the original from the KSampler. Image B is the result of the Face Detailer. And I connect the detailer's mask too. Why? Because then it measures inside and outside the faces separately.", 'La imagen A es la original del KSampler. La imagen B es el resultado del Face Detailer. Y conecto también la máscara del detailer. ¿Por qué? Porque así mide por separado dentro y fuera de las caras.'),
+    ('Move the mouse over the image: left of the line is before, right of the line is after.', 'Pasa el ratón por encima de la imagen: a la izquierda de la línea, el antes; a la derecha, el después.'),
+    ('But the face is small, so let\'s press "Zoom on the change". Now the same slider works on the area that changed.', 'Pero la cara es pequeña, así que pulsamos "Zoom on the change". Ahora el mismo deslizador funciona sobre la zona que ha cambiado.'),
+    ('And "What changed" shows a heat map: grey means nothing changed, yellow to red is where the pixels moved. Everything happened in the face.', 'Y "What changed" muestra un mapa de calor: gris es que no ha cambiado nada, de amarillo a rojo es donde se han movido los píxeles. Todo ha pasado en la cara.'),
+    ('Now the numbers. Inside the mask, 43 % of the pixels changed. Outside the mask: 0.00 %. The rest of the image is exactly the same.', 'Ahora las cifras. Dentro de la máscara ha cambiado el cuarenta y tres por ciento de los píxeles. Fuera de la máscara: cero coma cero cero por ciento. El resto de la imagen es exactamente igual.', 'Now the numbers. Inside the mask, forty-three percent of the pixels changed. Outside the mask: zero point zero zero percent. The rest of the image is exactly the same.'),
+    ('And look at sharpness: below one inside the face. Is the new face blurrier? No: the grain is gone, and this number counts grain as detail.', 'Y mira la nitidez: por debajo de uno dentro de la cara. ¿La cara nueva está más borrosa? No: el grano ha desaparecido, y esta cifra cuenta el grano como detalle.'),
+    ("That's the important lesson: these numbers tell you how much and where two images differ. They don't tell you which one is better. That's still your eye's decision.", 'Esa es la lección importante: estas cifras te dicen cuánto y dónde se diferencian dos imágenes. No te dicen cuál es mejor. Eso sigue siendo decisión de tu ojo.'),
+    ("Let's use Compare for something more useful: choosing the denoise. I set it to 0.4 and run it again.", 'Usemos Compare para algo más útil: elegir el denoise. Lo pongo en cero coma cuatro y lo ejecuto otra vez.', "Let's use Compare for something more useful: choosing the denoise. I set it to zero point four and run it again."),
+    ('33 % changed inside the face. The face is cleaner, but very close to the original.', 'Ha cambiado el treinta y tres por ciento dentro de la cara. La cara está más limpia, pero muy cerca del original.', 'Thirty-three percent changed inside the face. The face is cleaner, but very close to the original.'),
+    ('Now 0.55. More changes: 49 %. Look at the shape of the face and the smile: it starts to become a slightly different face.', 'Ahora cero coma cincuenta y cinco. Más cambios: el cuarenta y nueve por ciento. Mira la forma de la cara y la sonrisa: empieza a ser una cara un poco distinta.', 'Now zero point five five. More changes: forty-nine percent. Look at the shape of the face and the smile: it starts to become a slightly different face.'),
+    ("My advice: start at 0.5. If the face changes too much, go down. If it still isn't clean enough, go up a little.", 'Mi consejo: empieza en cero coma cinco. Si la cara cambia demasiado, bájalo. Si todavía no está lo bastante limpia, súbelo un poco.', "My advice: start at zero point five. If the face changes too much, go down. If it still isn't clean enough, go up a little."),
+    ('What about VRAM? The face pass needs about the same memory as making the image, whatever its size. Redrawing the whole image at twice the size took 6 to 7 times as long, and much more memory.', '¿Y la VRAM? La pasada de la cara necesita más o menos la misma memoria que crear la imagen, sea del tamaño que sea. Redibujar la imagen entera al doble de tamaño tardó de seis a siete veces más, y mucha más memoria.', 'What about VRAM? The face pass needs about the same memory as making the image, whatever its size. Redrawing the whole image at twice the size took six to seven times as long, and much more memory.'),
+    ("As always, Suite Telemetry reads every node and checks the workflow against what's been measured. No findings: everything is as measured.", 'Como siempre, Suite Telemetry lee cada nodo y comprueba el workflow con lo que está medido. Sin avisos: todo está como se midió.'),
+    ('And the limits, to be honest: hands are not measured yet, and very small faces, in the far background, have little to gain.', 'Y los límites, para ser sinceros: las manos todavía no están medidas, y las caras muy pequeñas, al fondo del todo, tienen poco que ganar.'),
+    ("That's it: faces fixed in MOSS-Image with the model you already have, and the proof of what changed.", 'Y ya está: caras arregladas en MOSS-Image con el modelo que ya tienes, y la prueba de lo que ha cambiado.'),
+    ('This exact workflow is free to download from the description.', 'Este mismo workflow se puede descargar gratis desde la descripción.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!", 'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.', 'Gracias por verlo, y nos vemos en el próximo.'),
+]
+
+FD_TURBO = "MOSS\\HaDeS - Turbo Base v2.0\\HaDeS-MOSS-Turbo-8steps-v2.0.safetensors"
+FD_PROMPT = "A full-body photograph of an adult woman in a red dress standing by a stone fountain in a town square, daylight."
+FD_SEED = 7
+FD_MEASURE = Path(r"I:\HaDeS_MOSS\videos\face_detailer\measure")  # measure_take.py: the same images, for the opening and part 2
+FD_FACE = (490, 190, 670, 430)  # around Qwen's face box [532, 241, 624, 376] in the 1152 x 1536 image (RESULTS, the video's take)
+FD_POS = {"loader": (0, 0), "enhancer": (440, 0), "latent": (940, 0), "turbo": (940, 460), "ks": (1380, 0), "ks_prev": (1380, 560),
+          "fd": (1820, 0), "boxes": (1820, 700), "saver": (2260, 0), "telemetry": (2260, 760), "report": (2700, 760),
+          "cmp": (3220, 0)}
+FD_BOX = [-60, -60, 3880, 1300]
+
+
+def fd_data(path):
+    return "data:image/png;base64," + base64.b64encode(Path(path).read_bytes()).decode()
+
+
+def fd_crop(url, label, h=760, box=FD_FACE, iw=1152, ih=1536):
+    """One crop of an image (pixel box in an iw x ih image) shown h px tall, with its label above."""
+    s = h / (box[3] - box[1])
+    w = round((box[2] - box[0]) * s)
+    return (f'<div style="text-align:center"><div style="color:#fff;font:600 26px Segoe UI,sans-serif;margin-bottom:12px">{label}</div>'
+            f'<div style="width:{w}px;height:{h}px;overflow:hidden;border-radius:8px;border:3px solid #333;position:relative">'
+            f'<img src="{url}" style="position:absolute;left:{-box[0] * s:.0f}px;top:{-box[1] * s:.0f}px;width:{iw * s:.0f}px;height:{ih * s:.0f}px"></div></div>')
+
+
+def fd_row(*cells):
+    return f'<div style="display:flex;gap:40px;align-items:flex-end">{"".join(cells)}</div>'
+
+
+def fd_full(url, label, h=760):
+    return (f'<div style="text-align:center"><div style="color:#fff;font:600 26px Segoe UI,sans-serif;margin-bottom:12px">{label}</div>'
+            f'<img src="{url}" style="height:{h}px;border-radius:8px;border:3px solid #333"></div>')
+
+
+async def fd_zone(d, node, kind, mode=None):
+    """Screen point at the centre of one of Image Compare's zones (a mode button, or the image: kind 'view')."""
+    return await d.js("""([id, kind, mode]) => { const n = window.__hv.node(id), w = n.widgets.find(w => w.name === 'hades_image_compare');
+        const z = (w._zones || []).find(z => z.kind === kind && (!mode || z.mode === mode)); if (!z) return null;
+        const f = z.f || z; return window.__hv.screen(id, f.x + f.w / 2, f.y + f.h / 2); }""", [node, kind, mode])
+
+
+async def fd_sweep(d, node, passes=2, ms=1600):
+    """The pointer over the compare image, left to right and back, as a hand would show before / after."""
+    r = await d.js("""(id) => { const n = window.__hv.node(id), w = n.widgets.find(w => w.name === 'hades_image_compare');
+        const z = (w._zones || []).find(z => z.kind === 'view'); if (!z) return null; const f = z.f;
+        return [window.__hv.screen(id, f.x + f.w * 0.12, f.y + f.h * 0.4), window.__hv.screen(id, f.x + f.w * 0.88, f.y + f.h * 0.4)]; }""", node)
+    if not r:
+        raise SystemExit("Image Compare shows no image to slide over")
+    (x0, y0), (x1, y1) = r
+    await d.move(x0, y0, 700)
+    for k in range(passes):
+        await d.move(x1, y1, ms) if k % 2 == 0 else await d.move(x0, y0, ms)
+    await d.move((x0 + x1) / 2, y0, ms / 2)
+
+
+async def fd_press(d, node, mode):
+    xy = await fd_zone(d, node, "mode", mode)
+    if not xy:
+        raise SystemExit(f"Image Compare has no {mode} button on screen")
+    await d.click(*xy)
+    await d.hold(0.6)
+
+
+async def fd_report_camera(d, node, ms=900):
+    """The camera on the lower part of a node (Image Compare's figures under its viewer)."""
+    r = await d.js("(id) => { const n = window.__hv.node(id); return [n.pos[0], n.pos[1], n.size[0], n.size[1]]; }", node)
+    x, y, w, h = r
+    await d.camera({"box": [x - 20, y + h * 0.62, x + w + 20, y + h + 20]}, ms, pad=40, top=60)
+
+
+async def fd_prepare(page):
+    """Off camera: one run of the whole pipeline at another seed (models, turbo, Qwen, Image Saver hashes loaded), so the takes
+    on camera last what measure_take.py measured with the models loaded."""
+    await page.evaluate("() => window.__hv.app().extensionManager.command.execute('Comfy.RefreshNodeDefinitions')")
+    await asyncio.sleep(0.5)
+    g = {
+        "1": {"class_type": "HaDeSMossLoader", "inputs": dict(BASIC_LOADER, weight_dtype="default", clip_device="default")},
+        "2": {"class_type": "HaDeSMossPromptEnhancer", "inputs": {
+            "clip": ["1", 1], "idea": FD_PROMPT, "mode": "as written", "width": 1024, "height": 1024,
+            "temperature": 0.7, "seed": 1, "max_tokens": 1024, "negative": ""}},
+        "3": {"class_type": "HaDeSMossLatent", "inputs": {
+            "aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1152, "custom_height": 1536, "batch_size": 1, "seed": 8}},
+        "4": {"class_type": "HaDeSMossTurbo", "inputs": {
+            "lora_name": FD_TURBO, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"}},
+        "5": {"class_type": "HaDeSMossKSampler", "inputs": {
+            "model": ["1", 0], "positive": ["2", 0], "negative": ["2", 1], "latent_image": ["3", 0], "vae": ["1", 2],
+            "turbo": ["4", 0], "seed": ["3", 4], "steps": 25, "cfg": 2.5, "sampler_name": "er_sde", "scheduler": "simple",
+            "denoise": 1.0, "flow_shift": 0.0, "slg": "off"}},
+        "6": {"class_type": "HaDeSMossFaceDetailer", "inputs": {
+            "image": ["5", 1], "model": ["1", 0], "clip": ["1", 1], "vae": ["1", 2], "positive": ["2", 0], "negative": ["2", 1],
+            "seed": 1, "denoise": 0.5, "steps": 8, "cfg": 1.0, "crop_factor": 1.6, "crop_size": 1024, "feather": 20, "max_faces": 8,
+            "turbo": ["4", 0]}},
+        "7": {"class_type": "HaDeSMossImageCompare", "inputs": {"image_a": ["5", 1], "image_b": ["6", 0], "threshold": 8, "mask": ["6", 1]}},
+        "8": {"class_type": "HaDeSMossSuiteTelemetry", "inputs": {
+            "report_title": "Warmup", "info_1": ["1", 3], "info_2": ["2", 6], "info_3": ["3", 3], "info_4": ["5", 2],
+            "info_5": ["4", 1], "info_6": ["6", 3]}},
+        "9": {"class_type": "HaDeSMossImageSaver", "inputs": {
+            "images": ["6", 0], "metadata": ["8", 1], "filename_prefix": "MOSS/warmup_fd", "hashes": True, "embed_workflow": False}},
+    }
+    print("warm-up run:", await page.evaluate(UP_WARM_JS, g), flush=True)
+
+
+async def face_detailer_video(d: Director):
+    """Basic Tutorial 13: MOSS Face Detailer built from an empty canvas, ending on MOSS Image Compare (GUION.md in the scene folder)."""
+    P = FD_POS
+    await d.camera({"box": FD_BOX}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+    before, after = fd_data(FD_MEASURE / "img_orig.png"), fd_data(FD_MEASURE / "img_0.50.png")
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite", "Fix faces: Face Detailer + Image Compare", 7.0)
+    await d.say(0)
+    await d.say(1)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(before, "Before"), fd_crop(after, "After · MOSS Face Detailer")))
+    await d.say(2)
+    await d.js("() => window.__hv.hide()")
+    await d.say(3)
+
+    # 2. what a face detailer is
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_full(before, "Full body · 1152 x 1536")))
+    await d.say(4)
+    await d.say(5)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_full(before, "Full body · 1152 x 1536"), fd_crop(before, "The face · 92 x 135 px")))
+    await d.say(6)
+    await d.say(7)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. the base image, from scratch
+    await d.camera({"box": [-60, -60, 1860, 1100]}, 900, pad=60, top=60)
+    await d.say(8)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.camera([loader], 900, pad=180, top=60)
+    await d.say(9)
+    await basic_point(d, loader, "unet_name")
+    await d.hold(0.3)
+    await basic_point(d, loader, "clip_name")
+    await d.hold(0.3)
+    await basic_point(d, loader, "vae_name")
+
+    await d.camera({"box": [-40, -40, 1400, 900]}, 900, pad=80, top=60)
+    enhancer = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enhancer"])
+    await basic_link(d, loader, "CLIP", enhancer, "clip", 800)
+    await basic_point(d, enhancer, "mode", {"mode": "as written"})
+    await d.camera([enhancer], 900, pad=160, top=60)
+    box = await d.js("""(id) => { const w = window.__hv.widget(id, 'idea'); w.value = ''; if (w.element) w.element.value = '';
+        const r = w.element.getBoundingClientRect(); return [r.left, r.top]; }""", enhancer)
+    await d.click(box[0] + 40, box[1] + 30)
+    if not await d.js("() => document.activeElement?.tagName === 'TEXTAREA'"):
+        raise SystemExit("the prompt box is not focused; nothing typed")
+    await d.say(10)
+    async with d.fast(2.0):
+        await d.page.keyboard.type(FD_PROMPT, delay=10)
+
+    await d.camera({"box": [840, -40, 1380, 1000]}, 900, pad=80, top=60)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1152, "custom_height": 1536,
+                             "seed": FD_SEED, "control_after_generate": "fixed"})
+    await d.say(11)
+    await basic_point(d, latent, "custom_width")
+    await d.hold(0.3)
+    await basic_point(d, latent, "seed")
+
+    await d.camera({"box": [840, -60, 1860, 1100]}, 900, pad=60, top=60)
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    turbo = await basic_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"})
+    await d.say(12)
+    async with d.fast(5.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enhancer, "positive", "positive"), (enhancer, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, ks, inp, 650)
+        ks_prev = await basic_add(d, "PreviewImage", "Preview Image", P["ks_prev"])
+        await d.js("(id) => { const n = window.__hv.node(id); n.setSize([380, 520]); n.setDirtyCanvas(true, true); }", ks_prev)
+        await basic_link(d, ks, "image", ks_prev, "images", 700)
+    await d.say(13)
+    url_base, t_base = await basic_run(d, ks_prev)
+    await d.camera([ks_prev], 900, pad=100, top=60)
+    await d.say(14)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Up close")))
+    await d.say(15)
+    await d.hold(0.8)
+    await d.js("() => window.__hv.hide()")
+
+    # 4. MOSS Face Detailer: the connections
+    await d.camera({"box": [1300, -60, 2260, 1300]}, 900, pad=60, top=60)
+    await d.say(16)
+    fd = await basic_add(d, "HaDeSMossFaceDetailer", "MOSS Face Detailer", P["fd"])
+    await up_set(d, fd, {"seed": 1, "control_after_generate": "fixed", "denoise": 0.5})  # the measured take (seed 1, fixed)
+    await d.camera({"box": [-60, -60, 2260, 1100]}, 900, pad=60, top=60)
+    await d.say(17)
+    await basic_link(d, ks, "image", fd, "image", 800)
+    await d.say(18)
+    async with d.fast(3.0):
+        for out, inp in (("MODEL", "model"), ("CLIP", "clip"), ("VAE", "vae")):
+            await basic_link(d, loader, out, fd, inp, 700)
+    await d.camera([fd], 900, pad=200, top=60)
+    await d.say(19)
+    await d.say(20)
+    await d.say(21)
+    await d.camera({"box": [380, -60, 2260, 1100]}, 900, pad=60, top=60)
+    await d.say(22)
+    async with d.fast(3.0):
+        await basic_link(d, enhancer, "positive", fd, "positive", 700)
+        await basic_link(d, enhancer, "negative", fd, "negative", 700)
+    await d.say(23)
+    await basic_link(d, turbo, "turbo", fd, "turbo", 800)
+    await d.camera([fd], 900, pad=160, top=60)
+    await basic_point(d, fd, "steps")
+    await d.hold(0.3)
+    await basic_point(d, fd, "cfg")
+
+    # 5. the settings
+    await d.say(24)
+    await basic_point(d, fd, "denoise")
+    await d.say(25)
+    await d.say(26)
+    await basic_point(d, fd, "crop_factor")
+    await d.say(27)
+    await basic_point(d, fd, "crop_size")
+    await d.say(28)
+    await basic_point(d, fd, "feather")
+    await d.say(29)
+    await basic_point(d, fd, "max_faces")
+    await d.say(30)
+    await d.say(31)
+
+    # 6. run and look at the outputs
+    await d.camera({"box": [1300, -60, 3240, 1300]}, 900, pad=60, top=60)
+    await d.say(32)
+    boxes = await basic_add(d, "PreviewImage", "Preview Image", P["boxes"])
+    await d.js("(id) => { const n = window.__hv.node(id); n.setSize([380, 520]); n.setDirtyCanvas(true, true); }", boxes)
+    await basic_link(d, fd, "boxes", boxes, "images", 700)
+    saver = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["saver"])
+    await up_set(d, saver, {"filename_prefix": "MOSS/HaDeS_MOSS_face_detailer_%seed%"})
+    await basic_link(d, fd, "image", saver, "images", 700)
+    await d.say(33)
+    async with d.fast(5.0):  # Telemetry, as in every tutorial: its report is read in part 9
+        await d.camera({"box": FD_BOX}, 700, pad=60, top=60)  # the loader and the prompt are wired too: all on screen
+        telemetry = await basic_add(d, "HaDeSMossSuiteTelemetry", "MOSS Suite Telemetry", P["telemetry"])
+        for k, (n, out) in enumerate(((loader, "info"), (enhancer, "info"), (latent, "info"), (ks, "info"), (turbo, "info"), (fd, "info"))):
+            await basic_link(d, n, out, telemetry, f"info_{k + 1}", 600)
+        report = await basic_add(d, "PreviewAny", "Preview as Text", P["report"])
+        await d.js("(id) => { const n = window.__hv.node(id); n.setSize([460, 440]); n.setDirtyCanvas(true, true); }", report)
+        await basic_link(d, telemetry, "report", report, "source", 700)
+        await basic_link(d, telemetry, "json", saver, "metadata", 700)
+    url_050, t_fd = await basic_run(d, saver)
+    await d.say(34)
+    await d.camera([boxes], 900, pad=100, top=60)
+    await d.say(35)
+    await d.hold(0.6)
+    await d.camera([fd], 900, pad=160, top=60)
+    await d.say(36)
+
+    # 7. MOSS Image Compare
+    await d.camera({"box": [1300, -60, 3880, 1300]}, 900, pad=60, top=60)
+    await d.say(37)
+    cmp = await basic_add(d, "HaDeSMossImageCompare", "MOSS Image Compare", P["cmp"])
+    await d.js("(id) => { const n = window.__hv.node(id); n.setSize([600, n.size[1]]); n.setDirtyCanvas(true, true); }", cmp)
+    await d.say(38)
+    await basic_link(d, ks, "image", cmp, "image_a", 900)
+    await basic_link(d, fd, "image", cmp, "image_b", 900)
+    await basic_link(d, fd, "mask", cmp, "mask", 900)
+    await basic_run(d, saver)  # only Image Compare runs: everything else is cached
+    await d.camera([cmp], 900, pad=60, top=60)
+    await d.say(39)
+    await fd_sweep(d, cmp)
+    await d.say(40)
+    await fd_press(d, cmp, "zoom")
+    await fd_sweep(d, cmp, passes=3, ms=1400)
+    await d.say(41)
+    await fd_press(d, cmp, "diff")
+    await d.hold(1.0)
+    await fd_report_camera(d, cmp)
+    await d.say(42)
+    await d.hold(0.6)
+    await d.say(43)
+    await d.say(44)
+    await d.hold(0.8)
+
+    # 8. denoise 0.40 against 0.55
+    await d.camera([fd, cmp], 900, pad=80, top=60)
+    await fd_press(d, cmp, "slider")
+    await d.say(45)
+    await basic_point(d, fd, "denoise", {"denoise": 0.4})
+    url_040, _ = await basic_run(d, saver)
+    await d.camera([cmp], 900, pad=60, top=60)
+    await fd_press(d, cmp, "zoom")
+    await fd_sweep(d, cmp, passes=2, ms=1300)
+    await fd_report_camera(d, cmp)
+    await d.say(46)
+    await d.camera([fd, cmp], 900, pad=80, top=60)
+    await basic_point(d, fd, "denoise", {"denoise": 0.55})
+    url_055, _ = await basic_run(d, saver)
+    await fd_report_camera(d, cmp)
+    await d.say(47)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Original", 560), fd_crop(url_040, "0.40", 560),
+                                                   fd_crop(url_050, "0.50", 560), fd_crop(url_055, "0.55", 560)))
+    await d.hold(1.5)
+    await d.say(48)
+    await d.js("() => window.__hv.hide()")
+    await basic_point(d, fd, "denoise", {"denoise": 0.5})
+
+    # 9. VRAM, Telemetry, limits
+    await d.camera({"box": FD_BOX}, 900, pad=60, top=60)
+    await d.say(49)
+    await d.camera([telemetry, report], 900, pad=80, top=60)
+    await d.say(50)
+    await d.hold(0.8)
+    await d.camera({"box": FD_BOX}, 900, pad=60, top=60)
+    await d.say(51)
+
+    # 10. closing
+    await d.say(52)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1200px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (link in the description)</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Face Detailer.json</div></div>')
+    await d.say(53)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               f'<div style="display:flex;align-items:center;gap:80px;margin-top:40px"><img src="{url_050}" style="height:780px;border-radius:6px">'
+               '<div style="color:#fff;max-width:640px"><div style="font:900 72px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+               '<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Fix faces: Face Detailer + Image Compare</div>'
+               '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:44px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(54)
+    await d.say(55)
+    await d.end(1.5)
+
+
+face_detailer_video.prepare = fd_prepare
+
+# ---- end face_detailer ----
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -10035,7 +10429,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_anime2photo": (None, anime_to_photo, A7_LINES),
           "adv_photo2anime": (None, photo_to_anime, A8_LINES),
           "finetune_compare": (None, finetune_compare, FC_LINES),
-          "styles_video": (None, styles_video, STYLES_LINES)}
+          "styles_video": (None, styles_video, STYLES_LINES),
+          "face_detailer": (None, face_detailer_video, FD_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
@@ -10043,17 +10438,30 @@ SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
 
 # ---- voice ----
 
+TTS_LANG = {"en": "english", "es": "spanish", "it": "italian", "fr": "french", "de": "german", "ja": "japanese"}
+
+
+def ref_transcript(ref):
+    """The words read in the reference, from <ref>.txt next to it: present -> ICL clone (timbre and way of speaking,
+    chosen blind 2026-12-09), absent -> timbre only (x-vector)."""
+    t = Path(ref).with_suffix(".txt")
+    return t.read_text(encoding="utf-8").strip() if t.exists() else None
+
+
 def voice_job(ref, lang, text):
-    h = hashlib.sha256(f"{Path(ref).resolve()}|{Path(ref).stat().st_mtime_ns}|{lang}|{text}".encode()).hexdigest()[:16]
+    h = hashlib.sha256(f"{Path(ref).resolve()}|{Path(ref).stat().st_mtime_ns}|{ref_transcript(ref)}|{lang}|{text}"
+                       .encode()).hexdigest()[:16]
     return f"{lang}_{h}.wav"
 
 
-def synth(lines, lang, ref, cache, python):
-    """Each line's voice (cached), made in ComfyUI's Python; returns {line index: (wav path, seconds)}."""
+def synth(lines, lang, ref, cache, python, i18n=None):
+    """Each line's voice (cached), made in ComfyUI's Python; returns {line index: (wav path, seconds)}.
+    Languages other than en / es read their lines from i18n[lang] (one text per line of the scene)."""
     cache.mkdir(parents=True, exist_ok=True)
     k = 0 if lang == "en" else 1
     # a line may carry a third item: how the English caption is said aloud ("v1.0" -> "version one")
-    texts = {i: (l[2] if lang == "en" and len(l) > 2 else l[k]) for i, l in enumerate(lines)}
+    texts = ({i: t for i, t in enumerate(i18n[lang])} if lang not in ("en", "es")
+             else {i: (l[2] if lang == "en" and len(l) > 2 else l[k]) for i, l in enumerate(lines)})
     for a, b in SPOKEN.items():
         texts = {i: t.replace(a, b) for i, t in texts.items()}
     jobs = {i: cache / voice_job(ref, lang, t) for i, t in texts.items()}
@@ -10074,10 +10482,11 @@ def voice_worker(ref, lang, jobs_path):
     from qwen_tts import Qwen3TTSModel
     tts = Qwen3TTSModel.from_pretrained(str(COMFY / "models" / "TTS" / "Qwen" / "Qwen3-TTS-12Hz-1.7B-Base"),
                                         device_map="cuda:0", dtype=torch.bfloat16)
-    prompt = tts.create_voice_clone_prompt(ref_audio=ref, ref_text=None, x_vector_only_mode=True)
+    said = ref_transcript(ref)
+    prompt = tts.create_voice_clone_prompt(ref_audio=ref, ref_text=said, x_vector_only_mode=said is None)
     for job in json.loads(Path(jobs_path).read_text(encoding="utf-8")):
         torch.manual_seed(0)
-        wavs, sr = tts.generate_voice_clone(text=job["text"], language={"en": "english", "es": "spanish"}[lang],
+        wavs, sr = tts.generate_voice_clone(text=job["text"], language=TTS_LANG[lang],
                                             voice_clone_prompt=prompt)
         sf.write(job["out"], wavs[0], sr)
         print(f"voice {len(wavs[0]) / sr:.1f} s: {job['text']}", flush=True)
@@ -10106,7 +10515,7 @@ def ts(t, sep=","):
     return f"{h:02d}:{m:02d}:{s:06.3f}".replace(".", sep) if sep == "," else f"{h}:{m:02d}:{s:05.2f}"
 
 
-def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: str, voices: dict):
+def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: str, voices: dict, tracks=None, i18n=None):
     t0 = rec_frames[0][0]
     f = remap(d.fast_parts, t0)
     end_rec = max(rec_frames[-1][0], d.t_stop)
@@ -10121,12 +10530,15 @@ def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: s
     total = f(end_rec) + tail
 
     caps = []
-    for i, (t, en, es) in enumerate(d.captions):
+    for i, (t, en, es, *idx) in enumerate(d.captions):
         t_end = d.captions[i + 1][0] if i + 1 < len(d.captions) else end_rec
         if en:
-            caps.append((f(t), f(t_end) if i + 1 < len(d.captions) else total, en, es))
-    for lang, k in (("en", 2), ("es", 3)):
-        srt = [f"{i + 1}\n{ts(a)} --> {ts(b)}\n{c[k]}\n" for i, c in enumerate(caps) for a, b in [(c[0], c[1])]]
+            caps.append((f(t), f(t_end) if i + 1 < len(d.captions) else total, en, es, idx[0] if idx else None))
+    subs = {"en": [c[2] for c in caps], "es": [c[3] for c in caps]}
+    for lang, texts in (i18n or {}).items():  # more subtitle languages, by line index of the scene
+        subs[lang] = [texts[c[4]] if c[4] is not None else c[2] for c in caps]
+    for lang, texts in subs.items():
+        srt = [f"{i + 1}\n{ts(c[0])} --> {ts(c[1])}\n{t}\n" for i, (c, t) in enumerate(zip(caps, texts))]
         (folder / f"{name}.{lang}.srt").write_text("\n".join(srt), encoding="utf-8")
 
     ass = ["[Script Info]", "ScriptType: v4.00+", "PlayResX: 1920", "PlayResY: 1080", "WrapStyle: 0", "",
@@ -10138,7 +10550,7 @@ def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: s
            "Style: Title,Segoe UI Black,64,&H00FFFFFF,&H00FFFFFF,&H50101012,&H50101012,0,0,0,0,100,100,1,0,3,22,0,7,90,90,120,1",
            "Style: Sub,Segoe UI Semibold,36,&H0033CCFF,&H0033CCFF,&H50101012,&H50101012,0,0,0,0,100,100,0,0,3,14,0,7,90,90,222,1",
            "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
-    for a, b, en, es in caps if cap_lang != "none" else []:  # none: the .srt files only
+    for a, b, en, es, _ in caps if cap_lang != "none" else []:  # none: the .srt files only
         ass.append(f"Dialogue: 0,{ts(a, '.')},{ts(b, '.')},Cap,,0,0,0,,{{\\fad(220,180)}}{en if cap_lang == 'en' else es}")
     for t, secs, text, subtitle in d.titles:
         a, b = f(t), f(t) + secs
@@ -10168,6 +10580,20 @@ def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: s
         cmd += ["-vf", vf]
     cmd += ["-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", f"{name}.mp4"]
     subprocess.run(cmd, cwd=folder, check=True)
+    # one more audio track per language (YouTube Studio, Languages, Add audio): its voice of each line starts where the main
+    # voice's does; the scene waited for the longest language, so no line runs into the next
+    for lang, lv in (tracks or {}).items():
+        at = [(f(t), lv[i][0]) for t, i in d.spoken if i in lv]
+        tcmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+        parts = []
+        for k, (start, wav) in enumerate(at):
+            tcmd += ["-i", str(wav)]
+            parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(round(start * 1000))}:all=1[v{k}]")
+        mix = "".join(f"[v{k}]" for k in range(len(at)))
+        mix += f"amix=inputs={len(at)}:normalize=0:dropout_transition=0," if len(at) > 1 else "anull,"
+        tcmd += ["-filter_complex", ";".join(parts + [f"{mix}apad,atrim=0:{total:.3f},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aud]"]),
+                 "-map", "[aud]", "-c:a", "pcm_s16le", f"{name}.{lang}.wav"]
+        subprocess.run(tcmd, cwd=folder, check=True)
     return folder / f"{name}.mp4", total, caps
 
 
@@ -10321,6 +10747,11 @@ def main():
     ap.add_argument("--ref", help="reference recording of the voice to clone (wav, 10-30 s, one speaker)")
     ap.add_argument("--captions", choices=["en", "es", "none"],
                     help="language of the burned captions (default: the voice's, else en); none: no burned captions, the .srt files only")
+    ap.add_argument("--audio-langs", default="",
+                    help="more audio tracks, e.g. es,fr,de,it: each voiced from ref_<lang>.wav next to --ref (ICL when ref_<lang>.txt "
+                         "is there) and saved as <scene>.<lang>.wav; the scene waits for each line's longest language")
+    ap.add_argument("--i18n", help="JSON {lang: [one text per line of the scene]} for languages other than en / es, as audio tracks "
+                                   "(--audio-langs) and as .srt files (default: <out>/<scene>/lines_i18n.json when it exists)")
     ap.add_argument("--tts-python", default=str(COMFY / "venv" / "Scripts" / "python.exe"), help="a Python with qwen-tts")
     ap.add_argument("--serve", action="store_true", help="start a clean ComfyUI at --url for the recording and stop it after")
     ap.add_argument("--comfy-args", default="--use-sage-attention",
@@ -10334,20 +10765,39 @@ def main():
         ap.error("--voice needs --ref")
     folder = Path(a.out) / a.scene
     folder.mkdir(parents=True, exist_ok=True)
-    voices = synth(SCENES[a.scene][2], a.voice, a.ref, Path(a.out) / "voice_cache", a.tts_python) if a.voice else {}
+    lines = SCENES[a.scene][2]
+    i18n_path = Path(a.i18n) if a.i18n else folder / "lines_i18n.json"
+    i18n = json.loads(i18n_path.read_text(encoding="utf-8")) if a.i18n or i18n_path.exists() else {}
+    for lang, texts in i18n.items():
+        if len(texts) != len(lines):
+            ap.error(f"{i18n_path}: {lang} has {len(texts)} lines, the scene {len(lines)}")
+    audio_langs = [x for x in a.audio_langs.split(",") if x]
+    for lang in audio_langs:
+        if lang not in TTS_LANG or lang == a.voice or (lang not in ("en", "es") and lang not in i18n):
+            ap.error(f"--audio-langs {lang}: needs a TTS language other than --voice, and its lines in --i18n unless en / es")
+        if not a.voice or not (Path(a.ref).parent / f"ref_{lang}.wav").exists():
+            ap.error(f"--audio-langs {lang}: needs --voice and ref_{lang}.wav next to --ref")
+    cache = Path(a.out) / "voice_cache"
+    voices = synth(lines, a.voice, a.ref, cache, a.tts_python) if a.voice else {}
+    tracks = {lang: synth(lines, lang, str(Path(a.ref).parent / f"ref_{lang}.wav"), cache, a.tts_python, i18n) for lang in audio_langs}
+    longest = {i: max([v[1]] + [tracks[lang][i][1] for lang in tracks]) for i, v in voices.items()}
+    for lang, lv in tracks.items():
+        print(f"{lang}: {sum(v[1] for v in lv.values()):.0f} s of voice ({sum(v[1] for v in voices.values()):.0f} s in {a.voice})")
     extra_wl = ("comfyui_controlnet_aux",) if a.scene == "controlnet" else ()
     server = serve(a.url, a.out, a.tts_python, a.comfy_args.split(), extra_wl) if a.serve else None
     try:
-        frames, d = asyncio.run(record(a.scene, a.url, folder, a.unet, {i: v[1] for i, v in voices.items()}, a.lora, language))
+        frames, d = asyncio.run(record(a.scene, a.url, folder, a.unet, longest, a.lora, language))
     finally:
         if server:
             server.terminate()
             server.wait(30)
-    video, total, caps = edit(frames, d, folder / "frames", a.scene, a.fps, language, voices)
+    video, total, caps = edit(frames, d, folder / "frames", a.scene, a.fps, language, voices, tracks, i18n)
     final = folder / video.name
     shutil.move(str(video), final)
-    for lang in ("en", "es"):
+    for lang in ("en", "es", *i18n):
         shutil.move(str(folder / "frames" / f"{a.scene}.{lang}.srt"), folder / f"{a.scene}.{lang}.srt")
+    for lang in tracks:
+        shutil.move(str(folder / "frames" / f"{a.scene}.{lang}.wav"), folder / f"{a.scene}.{lang}.wav")
     if not a.keep_frames:
         shutil.rmtree(folder / "frames", ignore_errors=True)
     print(f"{final}  {total:.1f} s, {len(frames)} frames recorded, {len(caps)} captions, fast parts: "

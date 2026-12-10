@@ -4128,3 +4128,29 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
   541, 245]), so the redrawn face differs (max 55, mean 0.028 over the image). Image Compare on that run: SSIM 0.9997, changed
   0.17 % of the image, inside the detailer's mask 33.3 % changed (mean 7.05, PSNR 31.3 dB, sharpness x0.99), outside it max 4,
   0.00 % changed.
+
+## Face Detailer example: the thirteenth video's take (2026-12-09)
+
+- **Script:** `I:/HaDeS_MOSS/videos/face_detailer/measure_take.py` (log, images and face sheet in `measure/`). A clean 8189 (only
+  the Suite and the Manager, `--use-sage-attention`), the example `HaDeS MOSS Suite - Face Detailer` with the local file names
+  (Base bf16, int8 encoder, Turbo Base v2.0), models loaded by a first run at another seed; times from `/history`
+  (`execution_start` to `execution_success`).
+- **Times:** the base image alone (1152 x 1536, 8 steps) 4.3 s; then the whole example with the base image cached (Qwen finding
+  the face, the face pass, Image Compare, Telemetry, the saver) 4.0-4.1 s at each denoise.
+  In the test take on camera (the Prompt Enhancer's node is new there, so the prompt is read again), the first base render took
+  6.2 s (2026-12-10).
+- **The face:** Qwen found one face, box [532, 241, 624, 376] = 92 x 135 px in the 1152 x 1536 image; crop [505, 201, 652, 417]
+  sampled at 704 x 1024.
+- **Image Compare, A = the KSampler's image, B = the detailer's, mask = the detailer's mask:**
+
+| Denoise | Changed inside the mask | Mean diff inside | PSNR inside | Sharpness B / A inside | Changed outside the mask | Where the mask is 0 |
+|---|---:|---:|---:|---:|---:|---|
+| 0.40 | 33.13 % | 6.63 | 32.06 dB | x0.85 | 0.00 % (max 3) | identical |
+| 0.50 | 43.03 % | 8.04 | 30.50 dB | x0.90 | 0.00 % (max 4) | identical |
+| 0.55 | 49.24 % | 9.33 | 29.21 dB | x0.92 | 0.00 % (max 4) | identical |
+
+  Whole image: SSIM 0.9996-0.9997, 0.18-0.27 % of the pixels changed.
+- **By eye** (face sheet, 3x, not blind): the original face has film-like grain and slightly uneven eyes; the redrawn faces are
+  smoother, with more even eyes and a cleaner mouth, and 0.55 moves the face shape and smile a little more than 0.40. The
+  Laplacian sharpness inside the mask is below 1 (x0.85-0.92): it counts the grain that went away, so here it does not mean blurrier.
+- **Telemetry:** "No findings" (Loader, Prompt Enhancer, Latent, KSampler, Turbo LoRA, Face Detailer read).
