@@ -7,6 +7,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The node library lists the Suite's categories in their numbers (1 Generate, 2 Fix and Guide, 3 LoRA, 4 Models, 5 Compare and
+  Check, 6 Dev Tools); 1.0.7 showed 1, 4, 3, 2, 5, the order in which each category's first node was registered.
+
 ## [1.0.7] - 2026-12-10
 
 ### Added

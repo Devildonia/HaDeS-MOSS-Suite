@@ -10405,6 +10405,566 @@ face_detailer_video.prepare = fd_prepare
 
 # ---- end face_detailer ----
 
+# ---- install_tour ----
+
+IT_LINES = [
+    ("Hi, I'm HaDeS, and welcome to the channel.", "Hola, soy HaDeS, y bienvenido al canal."),
+    ("If you're new here, this is the video to start with. I'll show you how to install the HaDeS MOSS Suite, what's inside, and how to make your first image.",
+     "Si eres nuevo, este es el vídeo por el que empezar. Te enseño cómo instalar la HaDeS MOSS Suite, qué trae y cómo hacer tu primera imagen."),
+    ("Everything is free and open source, and all the links are in the description.",
+     "Todo es gratis y de código abierto, y tienes todos los enlaces en la descripción."),
+    ("MOSS-Image is an open image model from OpenMOSS, and ComfyUI supports it natively. It understands prompts in plain language, and it can write text inside the image.",
+     "MOSS-Image es un modelo de imagen abierto de OpenMOSS, y ComfyUI lo soporta de forma nativa. Entiende prompts en lenguaje normal y puede escribir texto dentro de la imagen."),
+    ("The HaDeS MOSS Suite is a set of ComfyUI nodes made just for this model family: 26 nodes, grouped by what you want to do.",
+     "La HaDeS MOSS Suite es un conjunto de nodos de ComfyUI hechos solo para esta familia de modelos: 26 nodos, agrupados por lo que quieres hacer.",
+     "The HaDeS MOSS Suite is a set of ComfyUI nodes made just for this model family: twenty-six nodes, grouped by what you want to do."),
+    ("It needs no extra Python packages, and it never downloads anything on its own.",
+     "No necesita paquetes de Python extra, y nunca descarga nada por su cuenta."),
+    ("Before you install, check your ComfyUI version. MOSS-Image support arrived in ComfyUI 0.42, so you need that version or a newer one.",
+     "Antes de instalar, mira tu versión de ComfyUI. El soporte de MOSS-Image llegó en ComfyUI 0.42, así que necesitas esa versión o una más nueva.",
+     "Before you install, check your ComfyUI version. MOSS-Image support arrived in ComfyUI zero point forty-two, so you need that version or a newer one."),
+    ("You'll also want ComfyUI Manager. If you don't have it yet, the link is in the description.",
+     "También te conviene tener ComfyUI Manager. Si todavía no lo tienes, el enlace está en la descripción."),
+    ("The easiest way to install is the Manager. Click Manager, then Custom Nodes Manager.",
+     "La forma más fácil de instalar es el Manager. Pulsa Manager y luego Custom Nodes Manager."),
+    ("In the search box, type HaDeS MOSS. There it is: HaDeS MOSS Suite.",
+     "En el buscador, escribe HaDeS MOSS. Ahí está: HaDeS MOSS Suite."),
+    ("Click Install. A small window asks which version you want.",
+     "Pulsa Install. Una ventanita te pregunta qué versión quieres."),
+    ("Pick the newest number, right below nightly. Nightly installs straight from GitHub, and the Manager blocks it unless you change a security setting first.",
+     "Elige el número más alto, justo debajo de nightly. Nightly instala directamente desde GitHub, y el Manager lo bloquea si antes no cambias un ajuste de seguridad."),
+    ("It installs in a few seconds. Then the Manager asks you to restart ComfyUI. Click Restart, and confirm.",
+     "Se instala en unos segundos. Después el Manager te pide reiniciar ComfyUI. Pulsa Restart y confirma."),
+    ("When ComfyUI comes back, refresh the page in your browser.",
+     "Cuando ComfyUI vuelva, recarga la página en el navegador."),
+    ("To check that it worked, double-click on the canvas and type MOSS. There are all the Suite's nodes.",
+     "Para comprobar que ha funcionado, haz doble clic en el lienzo y escribe MOSS. Ahí están todos los nodos de la Suite."),
+    ("If you don't use the Manager, you can install it with git instead.",
+     "Si no usas el Manager, también puedes instalarla con git."),
+    ("Open a terminal in your ComfyUI folder, go into custom nodes, and run git clone with the repository's address. It's in the description.",
+     "Abre un terminal en tu carpeta de ComfyUI, entra en custom_nodes y ejecuta git clone con la dirección del repositorio. La tienes en la descripción."),
+    ("Then restart ComfyUI. That's all: there are no requirements to install.",
+     "Después reinicia ComfyUI. Y ya está: no hay requisitos que instalar."),
+    ("To update it later, run git pull in the Suite's folder, or press Update in the Manager.",
+     "Para actualizarla más adelante, ejecuta git pull en la carpeta de la Suite, o pulsa Update en el Manager."),
+    ("Now the models. For a first image you need four files.",
+     "Ahora los modelos. Para una primera imagen necesitas cuatro archivos."),
+    ("MOSS-Image Base goes in models, diffusion models. The Qwen 3.5 text encoder, the int8 one, goes in models, text encoders. And the Flux 2 VAE goes in models, VAE. These three come from Comfy Org on Hugging Face.",
+     "MOSS-Image Base va en models, diffusion_models. El text encoder Qwen 3.5, el int8, va en models, text_encoders. Y el VAE de Flux 2 va en models, vae. Estos tres son de Comfy Org en Hugging Face.",
+     "MOSS-Image Base goes in models, diffusion models. The Qwen three point five text encoder, the int8 one, goes in models, text encoders. And the Flux 2 VAE goes in models, VAE. These three come from Comfy Org on Hugging Face."),
+    ("The fourth one is my Turbo LoRA, in models, loras. It makes an image in 8 steps instead of 25.",
+     "El cuarto es mi LoRA Turbo, en models, loras. Hace una imagen en 8 pasos en vez de 25.",
+     "The fourth one is my Turbo LoRA, in models, loras. It makes an image in eight steps instead of twenty-five."),
+    ("Let's make the first image. Open Templates. Under Extensions you'll find the Suite. Pick Basic Generation.",
+     "Vamos con la primera imagen. Abre Templates. En Extensions encontrarás la Suite. Elige Basic Generation."),
+    ("If a file is missing, ComfyUI tells you. Click View details: it lists each missing model with its size and a Download button. You don't even have to look for them.",
+     "Si falta algún archivo, ComfyUI te avisa. Pulsa View details: te lista cada modelo que falta con su tamaño y un botón de descarga. Ni siquiera tienes que buscarlos."),
+    ("I already have them, under other names, so I just pick my files.",
+     "Yo ya los tengo, con otros nombres, así que solo elijo mis archivos."),
+    ("Now write what you want in the Prompt Enhancer box, in plain English, and press Run.",
+     "Ahora escribe lo que quieres en la caja del Prompt Enhancer, en inglés normal, y pulsa Run."),
+    ("The first run is slower, because ComfyUI loads the models first.",
+     "La primera vez tarda más, porque ComfyUI primero carga los modelos."),
+    ("And there it is: your first MOSS-Image picture. It's saved in the output folder with its prompt and settings inside the PNG, so Civitai can read them when you upload it.",
+     "Y aquí la tienes: tu primera imagen de MOSS-Image. Se guarda en la carpeta output con el prompt y los ajustes dentro del PNG, para que Civitai los lea cuando la subas."),
+    ("Let's try another prompt. Now that the models are loaded, it takes about 5 seconds.",
+     "Probemos otro prompt. Ahora que los modelos están cargados, tarda unos 5 segundos.",
+     "Let's try another prompt. Now that the models are loaded, it takes about five seconds."),
+    ("You can do the same with ComfyUI's own nodes. Let me put both workflows side by side.",
+     "Lo mismo se puede hacer con los nodos propios de ComfyUI. Voy a poner los dos workflows uno al lado del otro."),
+    ("With core nodes, it takes ten nodes. With the Suite, six, plus a note that explains them.",
+     "Con nodos del core son diez nodos. Con la Suite, seis, más una nota que los explica."),
+    ("MOSS Loader loads the three model files in one node. And if you pick the wrong file, it tells you clearly what's wrong.",
+     "MOSS Loader carga los tres archivos del modelo en un solo nodo. Y si eliges un archivo equivocado, te dice claramente qué pasa."),
+    ("The Turbo LoRA node carries the right steps and CFG for its LoRA, and the KSampler follows them. Look: the KSampler's own steps and CFG fade out.",
+     "El nodo Turbo LoRA lleva los pasos y el CFG correctos para su LoRA, y el KSampler los sigue. Fíjate: los steps y el CFG propios del KSampler se atenúan."),
+    ("Each node shows only what a first image needs. The rest is folded under Show advanced, there when you want it.",
+     "Cada nodo enseña solo lo que necesita una primera imagen. Lo demás está plegado en Show advanced, a mano cuando lo quieras."),
+    ("And the Image Saver finds the settings by itself, from the nodes that made the image. No extra wires.",
+     "Y el Image Saver encuentra los ajustes solo, a partir de los nodos que hicieron la imagen. Sin cables de más."),
+    ("There are also things the Suite does that ComfyUI doesn't do on its own.",
+     "También hay cosas que la Suite hace y que ComfyUI no hace por sí solo."),
+    ("Large images. At 2048 by 2048, ComfyUI plans about 4 gigabytes for the VAE decode, but it really uses almost 29.",
+     "Imágenes grandes. A 2048 por 2048, ComfyUI calcula unos 4 gigas para decodificar con el VAE, pero en realidad usa casi 29.",
+     "Large images. At twenty forty-eight by twenty forty-eight, ComfyUI plans about four gigabytes for the VAE decode, but it really uses almost twenty-nine."),
+    ("At a bigger size, ComfyUI simply closed. The Suite asks for the memory it really needs, and if that still doesn't fit, it decodes in tiles. That same big image finished in 43 seconds.",
+     "A un tamaño mayor, ComfyUI simplemente se cerraba. La Suite pide la memoria que de verdad necesita y, si aun así no cabe, decodifica por teselas. Esa misma imagen grande terminó en 43 segundos.",
+     "At a bigger size, ComfyUI simply closed. The Suite asks for the memory it really needs, and if that still doesn't fit, it decodes in tiles. That same big image finished in forty-three seconds."),
+    ("Faces. The Face Detailer fixes faces, eyes or hands, and it finds them with MOSS-Image's own text encoder. No YOLO, no extra detection models.",
+     "Caras. El Face Detailer arregla caras, ojos o manos, y las encuentra con el propio text encoder de MOSS-Image. Sin YOLO ni modelos de detección extra."),
+    ("In my tests on twelve full-body images, it found every face that a YOLO face model found, and two more small ones in the background.",
+     "En mis pruebas con doce imágenes de cuerpo entero, encontró todas las caras que encontró un modelo YOLO de caras, y dos más pequeñas al fondo."),
+    ("Prompts. The Prompt Enhancer can turn a short idea into a detailed prompt or a full layout with boxes, and it knows 295 styles.",
+     "Prompts. El Prompt Enhancer puede convertir una idea corta en un prompt detallado o en una composición completa con cajas, y conoce 295 estilos.",
+     "Prompts. The Prompt Enhancer can turn a short idea into a detailed prompt or a full layout with boxes, and it knows two hundred and ninety-five styles."),
+    ("And for advanced users: model merging with the recipe saved inside the file, LoRA tools, a smaller model format, and nodes to compare models side by side, even blind.",
+     "Y para usuarios avanzados: mezcla de modelos con la receta guardada dentro del archivo, herramientas de LoRA, un formato de modelo más pequeño y nodos para comparar modelos lado a lado, incluso a ciegas."),
+    ("Everything is in the node library, under HaDeS, MOSS, numbered in the order you'll usually need it.",
+     "Todo está en la biblioteca de nodos, en HaDeS, MOSS, numerado en el orden en que normalmente lo vas a necesitar."),
+    ("One, Generate: everything to make an image. Two, Fix and Guide: the face detailer, color and depth control, and the layout tools.",
+     "Uno, Generate: todo lo necesario para hacer una imagen. Dos, Fix and Guide: el face detailer, el control por color y profundidad y las herramientas de composición."),
+    ("Three, LoRA: load several LoRAs at once, and extract, merge or resize them. Four, Models: merge models and save them, with their recipe inside.",
+     "Tres, LoRA: cargar varias LoRAs a la vez, y extraerlas, mezclarlas o cambiarles el tamaño. Cuatro, Models: mezclar modelos y guardarlos, con su receta dentro."),
+    ("And five, Compare and Check: compare images and models, and check the text in an image.",
+     "Y cinco, Compare and Check: comparar imágenes y modelos, y comprobar el texto de una imagen."),
+    ("Every example has its own tutorial. The Basic Tutorials playlist goes node by node, from an empty canvas. The Advanced Tutorials playlist shows complete workflows.",
+     "Cada ejemplo tiene su propio tutorial. La lista Basic Tutorials va nodo a nodo, desde un lienzo vacío. La lista Advanced Tutorials enseña workflows completos."),
+    ("All the workflows are in the examples folder on GitHub, and every node is explained in the README. If you find a problem, open an issue on GitHub. It really helps.",
+     "Todos los workflows están en la carpeta examples de GitHub, y cada nodo está explicado en el README. Si encuentras un problema, abre un issue en GitHub. Ayuda mucho."),
+    ("If this video helped you, leave a like and subscribe. It's free, and it helps the channel a lot.",
+     "Si este vídeo te ha ayudado, dale a like y suscríbete. Es gratis y ayuda mucho al canal."),
+    ("Thanks for watching, and see you in the next one.", "Gracias por verlo, y nos vemos en el próximo."),
+]
+
+IT_TURBO = "MOSS\\HaDeS - Turbo Base v1.0\\HaDeS-MOSS-Turbo-8steps-v1.0.safetensors"
+IT_PROMPTS = ("A cozy reading nook by a rainy window, warm lamp light, a cat asleep on a pile of old books, photograph.",
+              "A lighthouse on a rocky coast at sunset, waves crashing on the rocks, golden light, photograph.")
+IT_DIR = Path(r"I:\HaDeS_MOSS\videos\install_tour")
+IT_SWAP = IT_DIR / "swap_package.zip"  # preview takes only: the Suite's current package in place of the Registry's (see GUION.md)
+IT_DEMO_NODES = Path(r"I:\HaDeS_MOSS\videos\install_demo\ComfyUI\custom_nodes")
+IT_SCREENCAST = {"format": "jpeg", "quality": 92, "maxWidth": W, "maxHeight": H, "everyNthFrame": 1}
+
+IT_FIND_JS = r"""([kind, text, within]) => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  let root = document;
+  if (within) root = [...document.querySelectorAll('[role=dialog], .p-dialog, .comfy-modal, dialog, div')].filter(vis)
+      .find(e => e.innerText && e.innerText.includes(within) && e.querySelector(kind)) || document;
+  const els = [...root.querySelectorAll(kind)].filter(vis).filter(e => [e.innerText, e.value, e.getAttribute('aria-label'), e.getAttribute('title')].some(v => (v || '').trim() === text));
+  const e = els[els.length - 1];
+  if (!e) return null;
+  e.scrollIntoView({block: 'nearest'});
+  const r = e.getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2];
+}"""
+
+
+async def it_click(d, kind, text, within=None, wait=15.0):
+    """Click the visible element (CSS kind) whose text or label is exactly text, with the drawn cursor; waits for it to appear."""
+    t0 = time.time()
+    while True:
+        xy = await d.js(IT_FIND_JS, [kind, text, within])
+        if xy:
+            break
+        if time.time() - t0 > wait:
+            raise SystemExit(f"no {kind} '{text}' on screen")
+        await asyncio.sleep(0.25)
+    await d.click(*xy)
+    return xy
+
+
+async def it_wait_text(d, text, wait=120.0):
+    t0 = time.time()
+    while not await d.js("(t) => document.body.innerText.includes(t)", text):
+        if time.time() - t0 > wait:
+            raise SystemExit(f"'{text}' did not appear")
+        await asyncio.sleep(0.3)
+
+
+def it_card(title, rows, note=""):
+    body = "".join(f'<div style="display:flex;gap:28px;align-items:baseline;margin:16px 0"><div style="font:700 34px Segoe UI,sans-serif;'
+                   f'color:#ffcc33;min-width:440px">{a}</div><div style="font:400 30px Segoe UI,sans-serif;color:#e6e6ea">{b}</div></div>'
+                   for a, b in rows)
+    return (f'<div style="color:#fff;max-width:1500px;margin-top:120px"><div style="font:800 52px Segoe UI,sans-serif;margin-bottom:34px">{title}</div>'
+            f'{body}<div style="font:400 24px Segoe UI,sans-serif;color:#9a9aa5;margin-top:30px">{note}</div></div>')
+
+
+def it_terminal(lines):
+    """A terminal window; each line is (prompt, text, delay ms): with a prompt the text is typed after it, None: an output line."""
+    data = json.dumps(lines)
+    return ('<div style="margin-top:110px;width:1500px;background:#0c0c0c;border:1px solid #3a3a3a;border-radius:10px;box-shadow:0 10px 40px #000">'
+            '<div style="height:38px;background:#1f1f1f;border-radius:10px 10px 0 0;color:#ccc;font:400 18px Segoe UI;padding:8px 16px;box-sizing:border-box">'
+            'Terminal</div><pre id="__it_term" style="margin:0;padding:22px 26px;min-height:520px;color:#d6d6d6;font:400 26px Consolas,monospace;'
+            'white-space:pre-wrap"></pre></div>'
+            f'<script type="application/json" id="__it_term_data">{data}</script>')
+
+
+IT_TERM_JS = r"""async () => {
+  const pre = document.getElementById('__it_term'), lines = JSON.parse(document.getElementById('__it_term_data').textContent);
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  for (const [prompt, text, delay] of lines) {
+    await sleep(delay);
+    if (prompt) {
+      const s = document.createElement('span'); s.style.color = '#7fd17f'; s.textContent = prompt + '> '; pre.appendChild(s);
+      for (const ch of text) { pre.insertAdjacentText('beforeend', ch); await sleep(45); }
+      pre.insertAdjacentText('beforeend', '\n');
+    } else pre.insertAdjacentText('beforeend', text + '\n');
+  }
+}"""
+
+
+def it_clone_lines():
+    """The real output of `git clone` of the repository (git_clone_output.txt, captured 2026-12-10), one line per phase."""
+    out = (IT_DIR / "git_clone_output.txt").read_text(encoding="utf-8").splitlines()
+    keep = [l.rstrip() for l in out if not re.search(r"\d+% \(", l) or "done." in l]
+    return keep
+
+
+async def it_server_restart(d, url_base="http://127.0.0.1:8190"):
+    """Wait until the restarted server answers again (it goes down first)."""
+    import urllib.request
+
+    def up():
+        try:
+            urllib.request.urlopen(url_base + "/system_stats", timeout=2)
+            return True
+        except Exception:
+            return False
+    t0 = time.time()
+    while await asyncio.to_thread(up) and time.time() - t0 < 30:
+        await asyncio.sleep(0.3)
+    while not await asyncio.to_thread(up):
+        if time.time() - t0 > 240:
+            raise SystemExit("the demo ComfyUI did not come back after the restart")
+        await asyncio.sleep(0.5)
+
+
+def it_swap_package():
+    """Preview take only (IT_SWAP present): the installed Registry package's files replaced by the Suite's current package."""
+    import zipfile
+    target = IT_DEMO_NODES / "hades-moss-suite"
+    if not IT_SWAP.exists() or not target.exists():
+        return False
+    for p in target.iterdir():
+        if not p.name.startswith("."):
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+    with zipfile.ZipFile(IT_SWAP) as z:
+        z.extractall(target)
+    return True
+
+
+IT_PANEL_JS = """() => { const b = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Toggle properties panel');
+    if (b && [...document.querySelectorAll('*')].some(e => e.childElementCount === 0 && e.textContent.trim() === 'Workflow Overview' && e.getBoundingClientRect().width > 0)) b.click(); }"""
+
+# the Manager's LOGS window shows local folders: hidden for the whole Manager part
+IT_HIDE_LOGS_JS = """() => { if (window.__itLogs) return; window.__itLogs = setInterval(() => {
+    for (const e of document.querySelectorAll('div, span, h1, h2, h3, header')) {
+      if (e.childElementCount || e.textContent.trim() !== 'LOGS') continue;
+      let box = e; while (box.parentElement && box.parentElement.getBoundingClientRect().height < innerHeight * 0.75) box = box.parentElement;
+      box.style.visibility = 'hidden'; } }, 80); }"""
+
+IT_MISSING_JS = """async () => { const el = [...document.querySelectorAll('*')].find(e => e.__vue_app__);
+    const s = el.__vue_app__.config.globalProperties.$pinia._s.get('missingModel'); await s.refreshMissingModels(); return s.missingModelCount; }"""
+
+
+async def it_node_ids(d):
+    return await d.js("""() => { const r = {}; for (const n of window.__hv.app().graph._nodes) r[n.type] = n.id; return r; }""")
+
+
+IT_CORE_JS = r"""([x0, y0, turbo]) => {
+  const g = window.__hv.app().graph, LG = window.LiteGraph, made = {};
+  const add = (key, type, pos, vals) => { const n = LG.createNode(type); n.pos = [x0 + pos[0], y0 + pos[1]]; g.add(n);
+    for (const [k, v] of Object.entries(vals || {})) { const w = n.widgets?.find(w => w.name === k); if (w) w.value = v; } made[key] = n; return n; };
+  add('unet', 'UNETLoader', [0, 0], {unet_name: 'mossImage_base_bf16.safetensors', weight_dtype: 'default'});
+  add('clip', 'CLIPLoader', [0, 200], {clip_name: 'qwen3.5_9b_int8_convrot.safetensors', type: 'moss_image'});
+  add('vae', 'VAELoader', [0, 420], {vae_name: 'flux2-vae.safetensors'});
+  add('lora', 'LoraLoaderModelOnly', [420, 0], {lora_name: turbo, strength_model: 1.0});
+  add('pos', 'CLIPTextEncode', [420, 170], {text: 'A cozy reading nook by a rainy window...'});
+  add('neg', 'CLIPTextEncode', [420, 420], {text: ''});
+  add('lat', 'EmptyFlux2LatentImage', [420, 660], {width: 1024, height: 1024});
+  add('ks', 'KSampler', [880, 0], {steps: 8, cfg: 1.0, sampler_name: 'euler', scheduler: 'simple'});
+  add('dec', 'VAEDecode', [1280, 0]);
+  add('save', 'SaveImage', [1280, 140]);
+  const link = (a, ao, b, bi) => { const bn = made[b], i = bn.inputs.findIndex(s => s.name === bi); made[a].connect(ao, bn, i); };
+  link('unet', 0, 'lora', 'model'); link('lora', 0, 'ks', 'model'); link('clip', 0, 'pos', 'clip'); link('clip', 0, 'neg', 'clip');
+  link('pos', 0, 'ks', 'positive'); link('neg', 0, 'ks', 'negative'); link('lat', 0, 'ks', 'latent_image');
+  link('ks', 0, 'dec', 'samples'); link('vae', 0, 'dec', 'vae'); link('dec', 0, 'save', 'images');
+  let [a, b, c, e] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const n of Object.values(made)) { a = Math.min(a, n.pos[0]); b = Math.min(b, n.pos[1]); c = Math.max(c, n.pos[0] + n.size[0]); e = Math.max(e, n.pos[1] + n.size[1]); }
+  const grp = new LG.LGraphGroup('ComfyUI core nodes'); grp.pos = [a - 30, b - 80]; grp.size = [c - a + 60, e - b + 110]; g.add(grp);
+  g.setDirtyCanvas(true, true);
+  return [a - 30, b - 80, c + 30, e + 30];
+}"""
+
+
+async def it_tree(d, label, level=None):
+    """Click a Node Library tree item by its label."""
+    xy = await d.js("""([t, lv]) => { const e = [...document.querySelectorAll('[role=treeitem]')].find(e => e.innerText.trim().split('\\n')[0] === t
+        && (!lv || e.getAttribute('aria-level') === String(lv))); if (!e) return null; const c = e.querySelector('.p-tree-node-content, [class*=content]') || e;
+        c.scrollIntoView({block: 'nearest'}); const r = c.getBoundingClientRect(); return [r.left + Math.min(120, r.width / 2), r.top + Math.min(16, r.height / 2)]; }""",
+                    [label, level])
+    if not xy:
+        raise SystemExit(f"no node library entry '{label}'")
+    await d.click(*xy)
+    await d.hold(0.6)
+
+
+async def install_tour(d: Director):
+    """The pinned welcome video: install from the Manager on a ComfyUI without the Suite (the demo copy on 8190), git clone, the four
+    models, the first image from the Basic Generation template, the Suite against core nodes, the node menu (GUION.md in the scene
+    folder)."""
+    await d.move(W * 0.6, H * 0.55)
+    await d.js(IT_PANEL_JS)
+    await d.js(IT_HIDE_LOGS_JS)
+    face_before = fd_data(FD_MEASURE / "img_orig.png")
+    face_after = fd_data(FD_MEASURE / "img_0.50.png")
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite", "Install and full tour", 7.0)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_full(face_after, "Made with MOSS-Image and the HaDeS MOSS Suite", 820)))
+    await d.say(0)
+    await d.say(1)
+    await d.say(2)
+
+    # 2. what MOSS-Image and the Suite are
+    await d.js("(h) => window.__hv.show(h)", it_card("What is it?", [
+        ("MOSS-Image", "open image model (OpenMOSS), native in ComfyUI"),
+        ("HaDeS MOSS Suite", "26 ComfyUI nodes made for MOSS-Image"),
+        ("Grouped by task", "Generate · Fix and Guide · LoRA · Models · Compare and Check"),
+        ("Nothing extra", "no Python packages to install, no downloads on its own")]))
+    await d.say(3)
+    await d.say(4)
+    await d.say(5)
+
+    # 3. before installing
+    await d.js("(h) => window.__hv.show(h)", it_card("Before you install", [
+        ("ComfyUI 0.42 or newer", "MOSS-Image support arrived in 0.42"),
+        ("ComfyUI Manager", "the easiest way to install custom nodes (link in the description)")]))
+    await d.say(6)
+    await d.say(7)
+    await d.js("() => window.__hv.hide()")
+    await d.hold(0.6)
+
+    # 4. install from the Manager
+    await d.say(8)
+    await it_click(d, "button", "ComfyUI Manager")
+    await d.hold(0.8)
+    await it_click(d, "button", "Custom Nodes Manager")
+    await d.hold(1.0)
+    await d.say(9)
+    xy = await d.js("""() => { const e = [...document.querySelectorAll('input[type=search]')].find(e => e.placeholder === 'Search' && e.getBoundingClientRect().width > 0);
+        if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; }""")
+    if not xy:
+        raise SystemExit("no search box in the Custom Nodes Manager")
+    await d.click(*xy)
+    if not await d.js("() => document.activeElement?.tagName === 'INPUT' && document.activeElement.type === 'search'"):
+        raise SystemExit("the Manager's search box is not focused; nothing typed")
+    await d.page.keyboard.type("HaDeS MOSS", delay=90)
+    await d.hold(1.2)
+    await d.say(10)
+    await it_click(d, "button", "Install", within="HaDeS")
+    await it_wait_text(d, "Select Version", 20)
+    await d.hold(0.6)
+    await d.say(11)
+    opt = await d.js("""() => { const s = [...document.querySelectorAll('select')].find(s => [...s.options].some(o => o.text.trim() === 'nightly'));
+        if (!s) return null; const o = s.options[1]; s.value = o.value; s.dispatchEvent(new Event('change', {bubbles: true}));
+        const r = o.getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2, o.text.trim()]; }""")
+    if not opt:
+        raise SystemExit("no version list")
+    print("version picked:", opt[2], flush=True)
+    await d.click(opt[0], opt[1])
+    await d.hold(0.5)
+    await it_click(d, "button", "Select")
+    async with d.fast(1.6):
+        await it_wait_text(d, "Restart Required", 180)
+    print("swapped to the current package:", it_swap_package(), flush=True)
+    await d.say(12)
+    await it_click(d, "button", "Restart", within="Restart Required")
+    await it_click(d, "button", "Confirm")
+    async with d.fast(2.0):
+        await it_server_restart(d)
+        await d.hold(1.0)
+        # the reload is not recorded: a page coming back can show another workflow for a moment
+        await d.rec.cdp.send("Page.stopScreencast")
+        await d.page.reload(wait_until="domcontentloaded")
+        await d.page.wait_for_function("() => (window.comfyAPI?.app?.app || window.app)?.graph", timeout=90000)
+        await d.page.wait_for_timeout(2500)
+        await d.page.keyboard.press("Escape")
+        await d.page.evaluate(HELPERS_JS)
+        await d.page.evaluate("() => { const a = window.__hv.app(); a.graph.clear(); a.canvas.ds.scale = 1; a.canvas.ds.offset[0] = 0; a.canvas.ds.offset[1] = 0; a.graph.setDirtyCanvas(true, true); }")
+        await d.page.evaluate(IT_PANEL_JS)
+        await d.page.wait_for_timeout(800)
+        await d.page.mouse.move(*d.pos)
+        await d.rec.cdp.send("Page.startScreencast", IT_SCREENCAST)
+    await d.say(13)
+    await d.hold(0.5)
+    await d.say(14)
+    x, y = W * 0.45, H * 0.45
+    await d.move(x, y)
+    await d.page.mouse.dblclick(x, y)
+    await d.hold(0.8)
+    focus = "() => { const a = document.activeElement; return Boolean(a && a.tagName === 'INPUT' && a.closest('[role=dialog], .p-dialog, .comfy-vue-node-search-container')); }"
+    if not await d.js(focus):  # the search box's own command, as basic_add
+        await d.js("() => window.__hv.app().extensionManager.command.execute('Workspace.SearchBox.Toggle')")
+        await d.hold(0.7)
+    if not await d.js(focus):
+        raise SystemExit("the node search did not open; nothing typed")
+    await d.page.keyboard.type("MOSS", delay=110)
+    await d.hold(3.0)
+    await d.page.keyboard.press("Escape")
+    await d.hold(0.4)
+
+    # 5. git clone
+    term = [("ComfyUI", "cd custom_nodes", 300), ("ComfyUI\\custom_nodes", "git clone https://github.com/Devildonia/HaDeS-MOSS-Suite", 200)]
+    term += [(None, line, 350) for line in it_clone_lines()]
+    await d.js("(h) => window.__hv.show(h)", it_terminal(term))
+    await d.say(15)
+    await d.js(IT_TERM_JS)
+    await d.say(16)
+    await d.say(17)
+    await d.js("(h) => window.__hv.show(h)", it_terminal([("ComfyUI\\custom_nodes", "cd HaDeS-MOSS-Suite", 200),
+                                                         ("ComfyUI\\custom_nodes\\HaDeS-MOSS-Suite", "git pull", 200),
+                                                         (None, "Already up to date.", 500)]))
+    await d.say(18)
+    await d.js(IT_TERM_JS)
+    await d.hold(0.8)
+
+    # 6. the models
+    await d.js("(h) => window.__hv.show(h)", it_card("The four files of a first image", [
+        ("models/diffusion_models", "moss_image_base_bf16.safetensors"),
+        ("models/text_encoders", "qwen3.5_9b_int8_convrot.safetensors"),
+        ("models/vae", "flux2-vae.safetensors"),
+        ("models/loras", "HaDeS-MOSS-Turbo-8steps-v1.0.safetensors")],
+        "The first three: Comfy-Org/MOSS-Image on Hugging Face · the Turbo LoRA: DeVilDoNia/HaDeS-MOSS-Turbo"))
+    await d.say(19)
+    await d.say(20)
+    await d.say(21)
+    await d.js("() => window.__hv.hide()")
+    await d.hold(0.5)
+
+    # 7. the first image
+    await d.say(22)
+    await it_click(d, "button", "Templates")
+    await d.hold(1.2)
+    await it_click(d, "span, div, button", "hades-moss-suite", wait=20)
+    await d.hold(1.2)
+    xy = await d.js("""() => { const h = [...document.querySelectorAll('h3, h2, h4, div, span')].find(e => e.innerText?.trim() === 'HaDeS MOSS Suite - Basic Generation' && e.childElementCount === 0);
+        if (!h) return null; const card = h.closest('[class*=card], [role=button], button, a') || h; card.scrollIntoView({block: 'nearest'});
+        const r = card.getBoundingClientRect(); return [r.left + r.width / 2, r.top + Math.min(r.height / 2, 180)]; }""")
+    if not xy:
+        raise SystemExit("no Basic Generation template")
+    await d.click(*xy)
+    await d.hold(2.0)
+    await d.say(23)
+    await it_click(d, "button", "View details", wait=20)
+    await d.hold(3.5)
+    await d.say(24)
+    ids = await it_node_ids(d)
+    await it_click(d, "button", "Toggle properties panel")
+    await d.hold(0.6)
+    loader, turbo, enh, ks, saver = (ids[k] for k in ("HaDeSMossLoader", "HaDeSMossTurbo", "HaDeSMossPromptEnhancer", "HaDeSMossKSampler",
+                                                      "HaDeSMossImageSaver"))
+    await d.camera([loader, turbo], 900, pad=160, top=60)
+    await basic_point(d, loader, "unet_name", {"unet_name": "mossImage_base_bf16.safetensors"})
+    await d.hold(0.4)
+    await basic_point(d, turbo, "lora_name", {"lora_name": IT_TURBO})
+    left = await d.js(IT_MISSING_JS)
+    if left:
+        raise SystemExit(f"{left} model(s) still marked missing")
+    await d.hold(0.6)
+    await d.camera([enh], 900, pad=160, top=60)
+    await d.say(25)
+    for k, prompt in enumerate(IT_PROMPTS):
+        box = await d.js("""(id) => { const w = window.__hv.widget(id, 'idea'); w.value = ''; if (w.element) w.element.value = '';
+            const r = w.element.getBoundingClientRect(); return [r.left, r.top]; }""", enh)
+        await d.click(box[0] + 40, box[1] + 30)
+        if not await d.js("() => document.activeElement?.tagName === 'TEXTAREA'"):
+            raise SystemExit("the prompt box is not focused; nothing typed")
+        async with d.fast(2.0):
+            await d.page.keyboard.type(prompt, delay=10)
+        url, secs = await basic_run(d, saver)
+        print(f"run {k}: {secs:.1f} s", flush=True)
+        await d.camera([saver], 900, pad=80, top=60)
+        if k == 0:
+            first_url = url
+            await d.say(26)
+            await d.hold(0.8)
+            await d.say(27)
+            await d.hold(0.8)
+            await d.camera([enh], 900, pad=160, top=60)
+            await d.say(28)
+        else:
+            await d.hold(2.0)
+
+    # 8. the Suite against core nodes
+    await d.js("(h) => window.__hv.show(h)", it_card("Same image, two ways", [("ComfyUI core nodes", "load, encode, sample, decode, save"),
+                                                                               ("HaDeS MOSS Suite", "the Basic Generation example")]))
+    await d.say(29)
+    box = await d.js("""() => { let [a, b, c, e] = [Infinity, Infinity, -Infinity, -Infinity];
+        for (const n of window.__hv.app().graph._nodes) { a = Math.min(a, n.pos[0]); b = Math.min(b, n.pos[1]); c = Math.max(c, n.pos[0] + n.size[0]); e = Math.max(e, n.pos[1] + n.size[1]); }
+        return [a, b, c, e]; }""")
+    core_box = await d.js(IT_CORE_JS, [box[0], box[3] + 220, IT_TURBO])
+    await d.js("""([b]) => { const g = window.__hv.app().graph, grp = new window.LiteGraph.LGraphGroup('HaDeS MOSS Suite');
+        grp.pos = [b[0] - 30, b[1] - 80]; grp.size = [b[2] - b[0] + 60, b[3] - b[1] + 110]; g.add(grp); g.setDirtyCanvas(true, true); }""", [box])
+    await d.js("() => { window.__hv.app().canvas._lowQualityZoomThreshold = 0.3; }")
+    await d.camera({"box": [min(box[0], core_box[0]) - 40, box[1] - 120, max(box[2], core_box[2]) + 40, core_box[3] + 40]}, 10, pad=40, top=60)
+    await d.js("() => window.__hv.hide()")
+    await d.hold(1.0)
+    await d.say(30)
+    await d.hold(0.6)
+    await d.camera([loader], 900, pad=200, top=60)
+    await d.say(31)
+    await d.camera([turbo, ks], 900, pad=120, top=60)
+    await d.say(32)
+    await basic_point(d, ks, "steps")
+    await d.hold(0.4)
+    await basic_point(d, ks, "cfg")
+    await d.camera([ks], 900, pad=140, top=60)
+    await d.say(33)
+    await basic_point(d, ks, "hades_advanced_fold")
+    await d.hold(0.8)
+    await d.camera([saver], 900, pad=140, top=60)
+    await d.say(34)
+    await d.hold(0.5)
+
+    # 9. what the core does not do
+    await d.js("(h) => window.__hv.show(h)", it_card("Large images: the VAE decode (flux2-vae, RTX 5090)", [
+        ("2048 x 2048", "ComfyUI plans 4.25 GiB · it really uses 28.62 GiB"),
+        ("2944 x 3840, ComfyUI", "CUDA out of memory: ComfyUI closed"),
+        ("2944 x 3840, the Suite", "the memory it needs, else tiles: 43 s")], "Measured 2026-12-10 · tools/RESULTS.md, VAE decode at large sizes"))
+    await d.say(35)
+    await d.say(36)
+    await d.say(37)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(face_before, "Before"), fd_crop(face_after, "After · MOSS Face Detailer")))
+    await d.say(38)
+    await d.say(39)
+    await d.js("(h) => window.__hv.show(h)", it_card("More in the Suite", [
+        ("Prompt Enhancer", "a detailed prompt or a layout with boxes · 295 styles"),
+        ("Models", "merges with the recipe inside the file · HMS v1, a smaller format"),
+        ("LoRA", "several at once · extract, merge, resize"),
+        ("Compare", "models side by side, even blind")]))
+    await d.say(40)
+    await d.say(41)
+    await d.js("() => window.__hv.hide()")
+    await d.hold(0.5)
+
+    # 10. the node library
+    await it_click(d, "button", "Node Library (n)")
+    await d.hold(1.0)
+    await d.say(42)
+    await it_tree(d, "HaDeS", 1)
+    await it_tree(d, "MOSS", 2)
+    await d.say(43)
+    await it_tree(d, "1 Generate")
+    await d.hold(1.2)
+    await it_tree(d, "2 Fix and Guide")
+    await d.say(44)
+    await it_tree(d, "3 LoRA")
+    await d.hold(1.0)
+    await it_tree(d, "4 Models")
+    await d.say(45)
+    await it_tree(d, "5 Compare and Check")
+    await d.hold(1.5)
+    await it_click(d, "button", "Node Library (n)")
+
+    # 11. closing
+    await d.js("(h) => window.__hv.show(h)", it_card("Where to go next", [
+        ("YouTube", "HaDeS MOSS Suite - Basic Tutorials · Advanced Tutorials"),
+        ("GitHub", "github.com/Devildonia/HaDeS-MOSS-Suite · examples/ · README"),
+        ("Problems?", "open an issue on GitHub")]))
+    await d.say(46)
+    await d.say(47)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               f'<div style="display:flex;align-items:center;gap:80px;margin-top:60px"><img src="{first_url}" style="height:760px;border-radius:6px">'
+               '<div style="color:#fff;max-width:680px"><div style="font:900 72px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+               '<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Install and full tour</div>'
+               '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:44px">Suite, models and tutorials: links in the description</div></div></div>')
+    await d.say(48)
+    await d.say(49)
+    await d.end(1.5)
+
+# ---- end install_tour ----
+
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -10430,7 +10990,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_photo2anime": (None, photo_to_anime, A8_LINES),
           "finetune_compare": (None, finetune_compare, FC_LINES),
           "styles_video": (None, styles_video, STYLES_LINES),
-          "face_detailer": (None, face_detailer_video, FD_LINES)}
+          "face_detailer": (None, face_detailer_video, FD_LINES),
+          "install_tour": (None, install_tour, IT_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
@@ -10564,36 +11125,33 @@ def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: s
 
     vf = (f"scale={W}:{H}:flags=lanczos,fps={fps},subtitles=subs.ass,"
           f"fade=t=in:st=0:d=0.5,fade=t=out:st={max(0.0, total - 0.6):.2f}:d=0.6")
-    cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"]
-    spoken = [(f(t), voices[i][0]) for t, i in d.spoken if i in voices]
-    if spoken:
-        parts = []
-        for k, (at, wav) in enumerate(spoken):
-            cmd += ["-i", str(wav)]
-            parts.append(f"[{k + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(round(at * 1000))}:all=1[v{k}]")
-        mix = "".join(f"[v{k}]" for k in range(len(spoken)))
-        mix += f"amix=inputs={len(spoken)}:normalize=0:dropout_transition=0," if len(spoken) > 1 else "anull,"
-        graph = ";".join([f"[0:v]{vf}[vid]"] + parts
-                         + [f"{mix}apad,atrim=0:{total:.3f},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aud]"])
-        cmd += ["-filter_complex", graph, "-map", "[vid]", "-map", "[aud]", "-c:a", "aac", "-b:a", "192k"]
-    else:
-        cmd += ["-vf", vf]
-    cmd += ["-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", f"{name}.mp4"]
-    subprocess.run(cmd, cwd=folder, check=True)
-    # one more audio track per language (YouTube Studio, Languages, Add audio): its voice of each line starts where the main
-    # voice's does; the scene waited for the longest language, so no line runs into the next
-    for lang, lv in (tracks or {}).items():
-        at = [(f(t), lv[i][0]) for t, i in d.spoken if i in lv]
-        tcmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
+    def voice_mix(at, out):
+        """One audio file with each line's voice where it starts (two ffmpeg runs: one with the video graph and 50 audio inputs
+        hung for an hour on the install video)."""
+        c = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error"]
         parts = []
         for k, (start, wav) in enumerate(at):
-            tcmd += ["-i", str(wav)]
+            c += ["-i", str(wav)]
             parts.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(round(start * 1000))}:all=1[v{k}]")
         mix = "".join(f"[v{k}]" for k in range(len(at)))
         mix += f"amix=inputs={len(at)}:normalize=0:dropout_transition=0," if len(at) > 1 else "anull,"
-        tcmd += ["-filter_complex", ";".join(parts + [f"{mix}apad,atrim=0:{total:.3f},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aud]"]),
-                 "-map", "[aud]", "-c:a", "pcm_s16le", f"{name}.{lang}.wav"]
-        subprocess.run(tcmd, cwd=folder, check=True)
+        c += ["-filter_complex", ";".join(parts + [f"{mix}apad,atrim=0:{total:.3f},loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[aud]"]),
+              "-map", "[aud]", "-c:a", "pcm_s16le", out]
+        subprocess.run(c, cwd=folder, check=True, stdin=subprocess.DEVNULL)
+
+    spoken = [(f(t), voices[i][0]) for t, i in d.spoken if i in voices]
+    cmd = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"]
+    if spoken:
+        voice_mix(spoken, "voice_main.wav")
+        cmd += ["-i", "voice_main.wav", "-filter_complex", f"[0:v]{vf}[vid]", "-map", "[vid]", "-map", "1:a", "-c:a", "aac", "-b:a", "192k"]
+    else:
+        cmd += ["-vf", vf]
+    cmd += ["-t", f"{total:.3f}", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-movflags", "+faststart", f"{name}.mp4"]
+    subprocess.run(cmd, cwd=folder, check=True, stdin=subprocess.DEVNULL)
+    # one more audio track per language (YouTube Studio, Languages, Add audio): its voice of each line starts where the main
+    # voice's does; the scene waited for the longest language, so no line runs into the next
+    for lang, lv in (tracks or {}).items():
+        voice_mix([(f(t), lv[i][0]) for t, i in d.spoken if i in lv], f"{name}.{lang}.wav")
     return folder / f"{name}.mp4", total, caps
 
 
@@ -10637,6 +11195,7 @@ async def record(scene, url, folder, unet, voice_lens, lora=None, language="en")
         rec = Recorder(page, frames)
         await rec.start()
         d = Director(page, lines, voice_lens, language)
+        d.rec = rec  # a scene can pause the screencast (install_tour: the page reload after a restart)
         await asyncio.sleep(0.6)
         try:
             await play(d)
