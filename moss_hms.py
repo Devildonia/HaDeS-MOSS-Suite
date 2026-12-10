@@ -99,14 +99,15 @@ def capture(model, clip, steps, cfg, sampler_name, scheduler, n_layers, progress
     # as the lab's capture: every projection forced through its module forward, so a pre-hook sees its input (ffn_down
     # included, which otherwise goes through the core's fused linear_input_act)
     handles, forced = [], []
-    for i in range(n_layers):
-        for f in FAMILIES:
-            layer = layers[i].proj[f]
-            forced.append((layer, getattr(layer, "comfy_force_forward", None)))
-            layer.comfy_force_forward = True
-            handles.append(layer.register_forward_pre_hook(lambda m, v, n=f"layers.{i}.proj.{f}": record(n, v[0])))
     diagonals, row_counts, rows = [], [], {n: [] for n in names}
     try:
+        # registered inside the cleanup: a failure half way removes the hooks and flags already set (audit 38b8f4f M6)
+        for i in range(n_layers):
+            for f in FAMILIES:
+                layer = layers[i].proj[f]
+                forced.append((layer, getattr(layer, "comfy_force_forward", None)))
+                layer.comfy_force_forward = True
+                handles.append(layer.register_forward_pre_hook(lambda m, v, n=f"layers.{i}.proj.{f}": record(n, v[0])))
         for n_prompt, (_, prompt) in enumerate(PROMPTS):
             t0 = time.perf_counter()
             positive, = nodes.CLIPTextEncode().encode(clip, prompt)

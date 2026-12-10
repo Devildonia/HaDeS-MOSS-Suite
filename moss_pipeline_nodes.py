@@ -94,6 +94,29 @@ def _check(condition, message):
         raise ValueError(f"HaDeS MOSS Layout: {message}")
 
 
+MAX_SIDE = 4096  # the MOSS Latent's own limit: a draft cannot ask for a larger latent than the latent node gives (audit 38b8f4f A1)
+
+
+def parse_draft(text):
+    """The draft's JSON as the Layout Compiler and the Layout Editor both read it: duplicate keys refused, an object required."""
+    def unique(pairs):
+        keys = [k for k, _ in pairs]
+        duplicates = sorted({k for k in keys if keys.count(k) > 1})
+        _check(not duplicates, f"duplicate JSON key {duplicates[0]!r}" if duplicates else "")
+        return dict(pairs)
+    try:
+        data = json.loads(text, object_pairs_hook=unique)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"HaDeS MOSS Layout: the draft is not valid JSON ({e}).") from e
+    _check(isinstance(data, dict), "the draft must be a JSON object")
+    return data
+
+
+def canvas_side(v):
+    """A width or height the latent can be made from: a positive multiple of 16 up to MAX_SIDE."""
+    return type(v) is int and 0 < v <= MAX_SIDE and v % 16 == 0
+
+
 def _fields(value, allowed, required, where):
     _check(isinstance(value, dict), f"{where} must be an object")
     _check(not value.keys() - allowed, f"{where}: unknown fields {sorted(value.keys() - allowed)}")
@@ -129,7 +152,7 @@ def compile_layout(draft):
         width, height = draft.get("width"), draft.get("height")
         _check((width is None) == (height is None), "a caption draft gives both width and height, or neither")
         for name, v in (("width", width), ("height", height)):
-            _check(v is None or (type(v) is int and v > 0 and v % 16 == 0), f"{name} must be a positive multiple of 16")
+            _check(v is None or canvas_side(v), f"{name} must be a positive multiple of 16 up to {MAX_SIDE}")
         return draft["caption"], width, height, []
     # optional `dropped`: items the Prompt Enhancer left out for lack of a box, kept for the Layout Editor; never compiled
     _fields(draft, _DRAFT_FIELDS | {"dropped"}, _DRAFT_FIELDS, "layout draft")
@@ -137,7 +160,7 @@ def compile_layout(draft):
         _check(isinstance(draft["dropped"], list) and all(isinstance(v, dict) for v in draft["dropped"]), "dropped must be an array of objects")
     width, height = draft["width"], draft["height"]
     for name, v in (("width", width), ("height", height)):
-        _check(type(v) is int and v > 0 and v % 16 == 0, f"{name} must be a positive multiple of 16")
+        _check(canvas_side(v), f"{name} must be a positive multiple of 16 up to {MAX_SIDE}")
     _check(draft["bbox_coord_space"] == "abs", "bbox_coord_space must be \"abs\" (top-left pixels)")
     _check(draft["bbox_format"] == "xyxy", "bbox_format must be \"xyxy\"")
     summary = draft["summary"]
@@ -193,16 +216,8 @@ class HaDeSMossLayoutCompiler:
                    "draft's own canvas, so prompt and image size cannot drift apart.")
 
     def compile(self, draft, batch_size):
-        def unique(pairs):
-            keys = [k for k, _ in pairs]
-            duplicates = sorted({k for k in keys if keys.count(k) > 1})
-            _check(not duplicates, f"duplicate JSON key {duplicates[0]!r}" if duplicates else "")
-            return dict(pairs)
-        try:
-            data = json.loads(draft, object_pairs_hook=unique)
-        except json.JSONDecodeError as e:
-            raise ValueError(f"HaDeS MOSS Layout: the draft is not valid JSON ({e}).") from e
-        _check(isinstance(data, dict), "the draft must be a JSON object")
+        _check(type(batch_size) is int and 1 <= batch_size <= 64, "batch_size must be 1 to 64")
+        data = parse_draft(draft)
         prompt, width, height, texts = compile_layout(data)
         multi = [(t, w, h) for t, w, h in texts if "\n" in t]
         if "caption" in data:
@@ -259,10 +274,10 @@ class HaDeSMossLayoutEditor:
         # LAYOUT can replace it, and says what is missing; the Layout Compiler refuses to generate from it with the same message.
         problem, data = None, None
         try:
-            data = json.loads(draft)
-        except json.JSONDecodeError as e:
-            problem = f"the draft is not valid JSON ({e})"
-        if data is not None and not (isinstance(data, dict) and "items" in data):
+            data = parse_draft(draft)  # the Compiler's own reading: duplicate keys and non-object JSON are problems here too (M4)
+        except ValueError as e:
+            problem = str(e).removeprefix("HaDeS MOSS Layout: ").rstrip(".")
+        if data is not None and "items" not in data:
             problem, data = "the editor needs a layout draft (width, height, summary, items), not a caption draft", None
         width = height = None
         if data is not None:
@@ -272,7 +287,7 @@ class HaDeSMossLayoutEditor:
                 problem = str(e).removeprefix("HaDeS MOSS Layout: ")
         if not (isinstance(width, int) and isinstance(height, int)):
             w, h = (data or {}).get("width"), (data or {}).get("height")
-            width, height = (w, h) if isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0 else (1024, 1024)
+            width, height = (w, h) if canvas_side(w) and canvas_side(h) else (1024, 1024)
         items = data["items"] if data is not None and isinstance(data.get("items"), list) else []
         counts = {label: sum(1 for it in items if isinstance(it, dict) and it.get("label") == label) for label in ("object", "character", "text")}
         text = (f"HaDeS MOSS Layout Editor | {width}x{height} | {len(items)} boxes: "
@@ -292,9 +307,9 @@ class HaDeSMossLayoutEditor:
             compiled, latent = HaDeSMossLayoutCompiler().compile(out, 1)[:2]
         elif used & {4, 5}:  # the prompt or latent is wired on: generating from an unfinished draft stops here, as in the Compiler
             raise ValueError(f"HaDeS MOSS Layout Editor: not ready to generate: {problem}")
-        else:  # nothing uses them: the editor still runs, so DRAFT LAYOUT can replace the draft
-            compiled = ""
-            latent = {"samples": torch.zeros([1, LATENT_CHANNELS, height // 16, width // 16], device=comfy.model_management.intermediate_device())}
+        else:  # nothing uses them: the editor still runs, so DRAFT LAYOUT can replace the draft; a token latent, never one sized
+            compiled = ""  # from an invalid draft (audit 38b8f4f A1)
+            latent = {"samples": torch.zeros([1, LATENT_CHANNELS, 1, 1], device=comfy.model_management.intermediate_device())}
         info = format_info(text, "layout_editor", width=width, height=height, items=len(items), dropped=n_dropped,
                            **({"problem": problem} if problem else {}))
         return {"ui": ui, "result": (out, width, height, info, compiled, latent)}

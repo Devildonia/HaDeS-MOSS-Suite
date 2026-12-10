@@ -5,6 +5,7 @@ Run from a ComfyUI checkout with this pack in custom_nodes:
 """
 import glob
 import importlib
+import inspect
 import json
 import os
 import shutil
@@ -479,6 +480,22 @@ class TestLoras(unittest.TestCase):
             node.edit(json.dumps(empty_caption), prompt=graph, unique_id="7")
         graph["8"]["inputs"] = {"draft": ["7", 0]}  # only the draft wired on: it still runs
         self.assertEqual(node.edit(json.dumps(empty_caption), prompt=graph, unique_id="7")["result"][4], "")
+        # audit 38b8f4f A1: an invalid draft asking for 65536 x 65536 sizes nothing; the Compiler keeps to the Latent's 4096 px
+        huge = json.loads(pipeline.EXAMPLE_DRAFT)
+        huge.update(width=65536, height=65536)
+        huge["items"].append({"label": "object", "caption": "", "bbox": [0, 0, 64, 64]})
+        out = node.edit(json.dumps(huge), prompt={"8": {"class_type": "X", "inputs": {"t": ["7", 0]}}}, unique_id="7")
+        self.assertEqual(out["result"][5]["samples"].numel(), 128)
+        self.assertEqual(out["result"][1:3], (1024, 1024))
+        huge["items"].pop()
+        with self.assertRaisesRegex(ValueError, "up to 4096"):
+            pipeline.HaDeSMossLayoutCompiler().compile(json.dumps(huge), 1)
+        with self.assertRaisesRegex(ValueError, "batch_size must be 1 to 64"):
+            pipeline.HaDeSMossLayoutCompiler().compile(pipeline.EXAMPLE_DRAFT, 65)
+        # M4: null and duplicate keys are problems the editor reports, not errors, while nothing uses prompt / latent
+        for odd in ("null", pipeline.EXAMPLE_DRAFT.replace('{\n', '{\n  "width": 512,\n', 1)):
+            out = node.edit(odd, prompt={"8": {"class_type": "X", "inputs": {"t": ["7", 0]}}}, unique_id="7")
+            self.assertIn("problem", common.parse_info_meta(out["result"][3]), odd[:40])
         for broken in ('{"caption": "a cat"}', "{not json"):
             out = node.edit(broken, draft_in="x")
             self.assertEqual(out["ui"]["draft_in"], ["x"])
@@ -1085,7 +1102,7 @@ class TestImageSaver(unittest.TestCase):
                 return torch.zeros(s.shape[0], s.shape[-2] * 16, s.shape[-1] * 16, 3)
 
             def decode_tiled(self, s, tile_x, tile_y, overlap):
-                calls.append(("tiled", tile_x))
+                calls.append(("tiled", tile_x, s.shape[0]))
                 return torch.zeros(s.shape[0], s.shape[-2] * 16, s.shape[-1] * 16, 3)
         asked = []
         vae = Vae()
@@ -1095,13 +1112,34 @@ class TestImageSaver(unittest.TestCase):
             self.assertAlmostEqual(asked[0] / 2**30, 28.62, delta=0.1)  # the measured peak at 2048 x 2048
             calls.clear()
             vae.patcher.free = 12 * 2**30  # 2944 x 3840 needs about 114 GiB: the largest tile under the free memory
-            image, note = common.decode_fitting(vae, torch.zeros(1, 128, 240, 184))
-            self.assertEqual(calls, [("tiled", 96)])
+            image, note = common.decode_fitting(vae, torch.zeros(2, 128, 240, 184))  # audit 38b8f4f: tiles one image at a time
+            self.assertEqual((calls, image.shape[0]), ([("tiled", 96, 1), ("tiled", 96, 1)], 2))
             self.assertIn("1536 px tiles", note)
+            self.assertNotIn("may still run out", note)
             calls.clear()
-            vae.patcher.free = 1 * 2**30
-            common.decode_fitting(vae, torch.zeros(1, 128, 240, 184))
-            self.assertEqual(calls, [("tiled", 64)])
+            vae.patcher.free = 1 * 2**30  # below the smallest tile's measured 1.31 GiB: tried, and said
+            image, note = common.decode_fitting(vae, torch.zeros(1, 128, 240, 184))
+            self.assertEqual(calls, [("tiled", 64, 1)])
+            self.assertIn("may still run out of memory", note)
+
+    def test_cleanup_covers_the_moves_and_hooks(self):
+        """audit 38b8f4f M5 / M6: the Depth model's move to the GPU and the HMS hook registration are inside their cleanup."""
+        depth = importlib.import_module(f"{PACK}.moss_depth_nodes")
+        moved = []
+
+        class Model:
+            def to(self, device):
+                moved.append(str(device))
+                if str(device) != "cpu":
+                    raise torch.cuda.OutOfMemoryError("half way")
+        with patch.object(depth, "get_model", return_value=Model()), \
+                patch.object(depth.folder_paths, "get_full_path", return_value="x.safetensors"), \
+                patch.object(depth.comfy.model_management, "get_torch_device", return_value=torch.device("cuda")):
+            with self.assertRaises(torch.cuda.OutOfMemoryError):
+                depth.HaDeSMossDepthMap().make(torch.zeros(1, 8, 8, 3), "x.safetensors", 512)
+        self.assertEqual(moved, ["cuda", "cpu"])
+        src = inspect.getsource(importlib.import_module(f"{PACK}.moss_hms"))
+        self.assertLess(src.index("try:\n        # registered inside the cleanup"), src.index("register_forward_pre_hook"))
 
     def test_registry_wrapper_records_info(self):
         """1.0.7: every node with an info output records it under its signature; the class keeps its inputs and outputs."""
@@ -1192,6 +1230,24 @@ class TestImageSaver(unittest.TestCase):
         self.assertEqual([m["node"] for m in primary], ["loader", "prompt_enhancer", "ksampler"])
         out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph4", False, False, prompt=g4, unique_id="9")
         self.assertTrue(out["result"][0].startswith("A cat.\n"), out["result"][0])
+        # audit 38b8f4f A2: a switch fed by two KSamplers (seeds 1 and 2) picks no stage by input order; the note asks for one
+        g6 = {k: dict(v) for k, v in g.items()}
+        g6["7"] = {"class_type": "HaDeSMossKSampler", "inputs": {"model": L(1), "positive": L(2), "negative": L(2, 1), "latent": L(3), "seed": 2}}
+        g6["4"] = dict(g6["4"], inputs=dict(g6["4"]["inputs"], seed=1))
+        g6["5"] = {"class_type": "ImageSwitch", "inputs": {"a": L(4, 1), "b": L(7, 1), "select": "b"}}
+        g6["9"] = {"class_type": "HaDeSMossImageSaver", "inputs": {"images": L(5)}}
+        for nid, info in dict(infos, **{"4": f("x", "ksampler", seed=1, **ks), "7": f("x", "ksampler", seed=2, **ks)}).items():
+            common.record_info(g6, nid, info)
+        metas, primary = isaver.graph_metas(g6, "9")
+        self.assertIsNone(primary)
+        self.assertEqual(sorted(m["seed"] for m in metas if m["node"] == "ksampler"), [1, 2])
+        out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph6", False, False, prompt=g6, unique_id="9")
+        self.assertIn("primary_stage_metadata", out["ui"]["text"][0])
+        # M1: two identical nodes with their own ids keep their own infos
+        twin = {"1": {"class_type": "HaDeSMossLatent", "inputs": {"seed": 5}}, "2": {"class_type": "HaDeSMossLatent", "inputs": {"seed": 5}}}
+        common.record_info(twin, "1", f("first", "latent", seed=5, tag="one"))
+        common.record_info(twin, "2", f("second", "latent", seed=5, tag="two"))
+        self.assertEqual((common.recorded_info(twin, "1")["tag"], common.recorded_info(twin, "2")["tag"]), ("one", "two"))
         # nothing recorded upstream (a core-only pipeline): saved, with the note
         g3 = {"5": {"class_type": "EmptyImage", "inputs": {}}, "9": {"class_type": "HaDeSMossImageSaver", "inputs": {"images": L(5)}}}
         out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph3", False, False, prompt=g3, unique_id="9")

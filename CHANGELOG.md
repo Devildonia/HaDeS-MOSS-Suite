@@ -7,6 +7,14 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed (outside audit of 38b8f4f, 2026-12-10)
+- **MOSS Layout Editor / Layout Compiler:** an invalid draft no longer sizes a latent (a broken 65536 x 65536 draft asked for 8 GiB with nothing wired on); a draft's canvas goes up to 4096 px a side and the Compiler's batch up to 64, the MOSS Latent's own limits. The editor reads the draft as the Compiler does: `null` and duplicate keys are problems it shows, not errors, while only `draft` is wired on.
+- **MOSS Image Saver without Telemetry:** two KSamplers equally near the images (a switch or a composite fed by two branches) are no longer resolved by input order: the settings stay the first KSampler's and the note asks for `primary_stage_metadata`. Two identical nodes keep their own info (the node id is part of the key, as in ComfyUI's cache).
+- **A / B pair check:** the Face Detailer's `target` is compared (face against eyes or hands is not a fair pair; a pass saved before the option counts as face).
+- **MOSS Face Detailer:** with `target` eyes, an eye answer that could not be read is reported apart from "no eyes found"; with a turbo LoRA the faces are sampled at the shift the LoRA file asks for (Turbo Faithful: 9), as in the MOSS KSampler, and the info records the shift used.
+- **Large-image decode:** tiles one image of the batch at a time, as the whole decode; the info says when even the smallest tile is above the free memory.
+- **MOSS Depth Map** moves its model to the GPU inside its cleanup, and **HMS v1** calibration installs its hooks inside its cleanup, so a failure half way leaves nothing behind.
+
 ### Changed (polish, 2026-12-10)
 - **Large images decode without closing ComfyUI:** ComfyUI plans the flux2-vae decode at 5 to 7 times less memory than it uses (4.3 GiB planned, 28.6 used at 2048 x 2048); past the card the driver spilled into system RAM (2048 x 3072: 56 s, 21 GB of RAM) or stopped with a CUDA error its tiled retry does not catch (2944 x 3840, the 2026-11-30 crash). MOSS KSampler, Draft Preview and Face Detailer now ask for the measured memory, so ComfyUI makes room, and decode in the largest tiles that fit only when the image still does not: 2944 x 3840 finished in 43 s; 2048 x 2048 stays whole. Tiles shift the colour slightly (tools/RESULTS.md), and the KSampler's info says when they were used.
 - **MOSS Layout Editor:** two new outputs at the end, `prompt` and `latent`, the Layout Compiler's own for this draft (one image): the editor goes straight into the Prompt Enhancer and the KSampler. Saved workflows keep their links; the Compiler stays for batches and drafts written by hand. An unfinished draft stops the run only when one of the two is wired on.

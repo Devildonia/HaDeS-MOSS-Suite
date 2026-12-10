@@ -111,23 +111,34 @@ def graph_metas(prompt, node_id, input_name="images"):
             metas += [m for m in _expand(meta(nid)) if m.get("node") not in _NOT_PIPELINE]
 
     def nearest(first_id, kind):
-        """The node of this kind nearest to first_id, breadth first up the workflow."""
-        queue, looked = [first_id], set()
-        while queue:
-            cur = queue.pop(0)
-            if cur in looked or cur not in prompt:
-                continue
-            looked.add(cur)
-            if (meta(cur) or {}).get("node") == kind:
-                return cur
-            queue += _linked(prompt[cur])
-        return None
+        """(node, tied) for the node of this kind nearest to first_id, breadth first up the workflow, level by level: tied is True
+        when another one is just as near (a switch or a composite fed by two branches: which one made the pixels is decided at run
+        time, so it is not guessed from the input order, audit 38b8f4f A2)."""
+        level, looked = [first_id], set()
+        while level:
+            found, nxt = [], []
+            for cur in level:
+                if cur in looked or cur not in prompt:
+                    continue
+                looked.add(cur)
+                if (meta(cur) or {}).get("node") == kind:
+                    found.append(cur)
+                else:
+                    nxt += _linked(prompt[cur])
+            if found:
+                return found[0], len(found) > 1
+            level = nxt
+        return None, False
 
     # the KSampler that made the image, and the Prompt Enhancer on its positive input: with two Enhancers (one drafting a
     # layout, one encoding the prompt) the A1111 prompt is the one that was sampled, so it goes first
-    near = nearest(str(start[0]), "ksampler")
+    near, tied = nearest(str(start[0]), "ksampler")
+    if tied:
+        near = None  # two candidate stages: the A1111 settings stay the first KSampler's, with the note asking for the stage
     positive = (prompt.get(near) or {}).get("inputs", {}).get("positive") if near else None
-    enh = nearest(str(positive[0]), "prompt_enhancer") if isinstance(positive, list) and len(positive) == 2 else None
+    enh, enh_tied = nearest(str(positive[0]), "prompt_enhancer") if isinstance(positive, list) and len(positive) == 2 else (None, False)
+    if enh_tied:
+        enh = None
     if enh is not None and meta(enh) in metas:
         chosen = meta(enh)
         rest = [m for m in metas if m is not chosen]

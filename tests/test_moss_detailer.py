@@ -260,6 +260,36 @@ class TestNode(unittest.TestCase):
         self.assertEqual(fake_ksampler.calls, [])
         self.assertIn("no eyes found", info)
 
+    def test_target_eyes_unreadable_answer_is_not_no_eyes(self):
+        # audit 38b8f4f M2: an eye answer that could not be read is reported apart from an empty list
+        img, mask, boxes, info = self.run_node(None, clip=SeqClip(["[[400, 200, 600, 400]]", "unparseable answer"]), target="eyes")
+        meta = common.parse_info_meta(info)
+        self.assertEqual(meta["images"][0]["faces"][0]["eye_read"], "unreadable")
+        self.assertEqual(meta["eye_unreadable"], 1)
+        self.assertIn("eye answer not understood", info)
+        self.assertNotIn("no eyes found", info)
+        meta = common.parse_info_meta(self.run_node(None, clip=SeqClip(["[[400, 200, 600, 400]]", "[]"]), target="eyes")[3])
+        self.assertEqual(meta["images"][0]["faces"][0]["eye_read"], "none")
+        self.assertNotIn("eye_unreadable", meta)
+
+    def test_turbo_shift_used_and_recorded(self):
+        # audit 38b8f4f M3: the shift the turbo asks for (Faithful 9) reaches the faces as it reaches the KSampler
+        turbo = {"lora_name": "t.safetensors", "strength": 1.0, "steps": 4, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple",
+                 "enabled": True, "shift": 9.0}
+        shifted = []
+        with patch.object(det, "load_lora_patches"), patch.object(det.nodes.LoraLoaderModelOnly, "load_lora_model_only",
+                                                                    return_value=("patched",)), \
+                patch.object(det, "with_shift", side_effect=lambda m, s: shifted.append((m, s)) or "shifted"), \
+                patch.object(det, "report_shift", side_effect=lambda m: 9.0 if m == "shifted" else 5.0):
+            info = self.run_node("[[400, 200, 600, 400]]", turbo=turbo)[3]
+            self.assertEqual(shifted, [("patched", 9.0)])
+            self.assertEqual(common.parse_info_meta(info)["flow_shift"], 9.0)
+            self.assertIn("shift 9", info)
+            shifted.clear()
+            info = self.run_node("[[400, 200, 600, 400]]", turbo=dict(turbo, shift=None))[3]
+            self.assertEqual(shifted, [])
+            self.assertEqual(common.parse_info_meta(info)["flow_shift"], 5.0)
+
     def test_target_default_is_face_and_unknown_is_refused(self):
         meta = common.parse_info_meta(self.run_node("[[400, 200, 600, 400]]")[3])
         self.assertEqual(meta["target"], "face")

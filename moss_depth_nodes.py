@@ -164,8 +164,8 @@ class HaDeSMossDepthMap:
         device = comfy.model_management.get_torch_device()
         start = time.perf_counter()
         model = get_model(ckpt_name, path)
-        model.to(device)
         try:
+            model.to(device)  # inside: a move that fails half way still sends every weight back to RAM (audit 38b8f4f M5)
             with torch.no_grad():
                 maps = [depth_map(model, img, int(resolution), device) for img in image]
         finally:

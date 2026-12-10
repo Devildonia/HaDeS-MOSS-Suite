@@ -54,9 +54,10 @@ _INFO_REGISTRY_MAX = 1024
 
 
 def node_signature(prompt, node_id, _memo=None):
-    """A hash of a node's class and inputs, every linked input replaced by its source's signature: the same as ComfyUI's cache
-    key in what it covers, so a node ComfyUI took from its cache (not run again) still finds the info it wrote when it ran, and
-    a node with the same id in another workflow does not."""
+    """A hash of a node's id, class and inputs, every linked input replaced by its source's signature: what ComfyUI's cache key
+    covers for a node that declares UNIQUE_ID (every node the registry wraps), so a node ComfyUI took from its cache (not run
+    again) still finds the info it wrote when it ran, a node with the same id in another workflow does not, and two identical
+    nodes keep their own infos (audit 38b8f4f M1)."""
     memo = {} if _memo is None else _memo
     node_id = str(node_id)
     if node_id in memo:
@@ -72,7 +73,7 @@ def node_signature(prompt, node_id, _memo=None):
             parts[k] = ["link", node_signature(prompt, v[0], memo), v[1]]
         else:
             parts[k] = v
-    sig = hashlib.sha1(json.dumps([node.get("class_type"), parts], sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    sig = hashlib.sha1(json.dumps([node_id, node.get("class_type"), parts], sort_keys=True, default=str).encode("utf-8")).hexdigest()
     memo[node_id] = sig
     return sig
 
@@ -156,11 +157,16 @@ def decode_fitting(vae, samples):
     if need <= free:
         parts = [vae.decode(samples[i:i + 1]) for i in range(samples.shape[0])]  # one at a time: the plan above is per image
         return (parts[0] if len(parts) == 1 else torch.cat(parts, 0)), None
-    tile, overlap, peak = next(((t, o, p) for t, o, p in DECODE_TILES if p * 2**30 * 1.2 <= free), DECODE_TILES[-1])
+    fits = [(t, o, p) for t, o, p in DECODE_TILES if p * 2**30 * 1.2 <= free]
+    tile, overlap, peak = fits[0] if fits else DECODE_TILES[-1]
     note = (f"decoded in {tile * 16} px tiles: {w}x{h} needs about {need / 2**30:.0f} GiB whole, {free / 2**30:.1f} GiB free "
             "(tiles can shift the colour slightly)")
+    if not fits:  # the smallest measured tile is above the free memory: tried anyway, and said (audit 38b8f4f)
+        note += f"; even these tiles need about {peak:.1f} GiB, so the decode may still run out of memory"
     logger.info("HaDeS MOSS: %s", note)
-    return vae.decode_tiled(samples, tile_x=tile, tile_y=tile, overlap=overlap), note
+    # one image at a time, as the whole decode: the tiled path's output and accumulators grow with the batch (audit 38b8f4f)
+    parts = [vae.decode_tiled(samples[i:i + 1], tile_x=tile, tile_y=tile, overlap=overlap) for i in range(samples.shape[0])]
+    return (parts[0] if len(parts) == 1 else torch.cat(parts, 0)), note
 
 
 def write_atomic(path, write):

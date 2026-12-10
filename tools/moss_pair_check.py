@@ -33,7 +33,8 @@ REQUIRED = ("seed", "steps", "cfg", "sampler", "scheduler", "width", "height")
 # schedule (audit 1.0.5 #8: a plain pass could never be closed with --strict)
 IMPLIED = {"steps_run": lambda ks: ks.get("steps"), "schedule_steps": lambda ks: None}
 # what makes two face passes the same; "redrawn" is left out: it follows from the image, not from the settings
-DETAILER = ("denoise", "steps", "cfg", "sampler", "scheduler", "crop_factor", "crop_size", "feather", "max_faces", "seed", "turbo",
+# target: face / eyes / hands redraw different regions (audit 38b8f4f A3); a pass saved before the option redrew faces
+DETAILER = ("target", "denoise", "steps", "cfg", "sampler", "scheduler", "crop_factor", "crop_size", "feather", "max_faces", "seed", "turbo",
             "turbo_strength")
 
 
@@ -160,7 +161,7 @@ def check_pair(reference, candidate, compare_prompt=True, detailer_test=False):
         idle = [m for m in fd if no_effect(m)]
         if idle:
             out["differences"].append(f"face detailer on the {name}: {len(idle)} pass(es) that redrew no face (no effect on the pixels)")
-        passes.append([{k: m.get(k) for k in DETAILER} for m in fd if not no_effect(m)])
+        passes.append([{k: m.get(k, "face" if k == "target" else None) for k in DETAILER} for m in fd if not no_effect(m)])
     if passes[0] != passes[1]:
         if not passes[0] or not passes[1]:
             text = f"face detailer only on the {'reference' if passes[0] else 'candidate'}"

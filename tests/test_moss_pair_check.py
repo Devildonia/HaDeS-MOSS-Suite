@@ -117,6 +117,14 @@ class TestPairCheck(unittest.TestCase):
         self.assertIn("face detailer only on the candidate", out["differences"])
         self.assertIn("denoise", pc.check_pair((stage() + [dict(fd, denoise=0.4)], None), (b, None))["mismatches"][0])
         self.assertEqual(pc.check_pair((stage() + [dict(fd, redrawn=2)], None), (b, None))["mismatches"], [])
+        # audit 38b8f4f A3: face against eyes or hands is not a fair pair; a pass without target (before 1.0.7) is face
+        for other in ("eyes", "hands"):
+            out = pc.check_pair((stage() + [dict(fd, target="face")], None), (stage() + [dict(fd, target=other)], None))
+            self.assertIn("target", out["mismatches"][0])
+            self.assertEqual(pc.verdict(out)[1], 1)
+            self.assertIn("target", pc.check_pair((stage() + [dict(fd, target="face")], None), (stage() + [dict(fd, target=other)], None),
+                                                  detailer_test=True)["differences"][0])
+        self.assertEqual(pc.check_pair((stage() + [dict(fd, target="face")], None), (b, None))["mismatches"], [])
         with tempfile.TemporaryDirectory() as tmp:  # read from the full chunk when the PNG's primary stage is the one compared
             info = PngInfo()
             info.add_text("hades_moss", json.dumps(b))

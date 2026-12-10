@@ -15,6 +15,7 @@ import nodes
 from .moss_common import decode_fitting, file_sig, format_info
 from .moss_enhancer_nodes import decode_fallback
 from .moss_lora_nodes import load_lora_patches
+from .moss_sampler_nodes import with_shift
 
 FIND_FACES = ("Find every human face in this image. Answer only with a JSON list of boxes, one per face, as "
               "[x_min, y_min, x_max, y_max] with coordinates normalised to 0-1000 (0,0 top-left, 1000,1000 bottom-right). "
@@ -71,6 +72,14 @@ def answer_read(text, boxes):
     if boxes:
         return "boxes"
     return "none" if re.search(r"\[\s*\]", text or "") or BOX.search(text or "") else "unreadable"
+
+
+def report_shift(model):
+    """The flow shift the faces are sampled at, or None when the model does not say (a stand-in model in a test)."""
+    try:
+        return round(float(model.get_model_object("model_sampling").shift), 4)
+    except (AttributeError, TypeError, ValueError):
+        return None
 
 
 def find_faces(clip, image, question=None):
@@ -228,8 +237,11 @@ class HaDeSMossFaceDetailer:
             load_lora_patches(turbo["lora_name"], model)
             model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, turbo["lora_name"], turbo["strength"])[0]
             steps, cfg, sampler_name, scheduler = turbo["steps"], turbo["cfg"], turbo["sampler_name"], turbo["scheduler"]
+            if turbo.get("shift"):  # the shift the turbo file asks for (Turbo Faithful: 9), as the MOSS KSampler uses it (audit 38b8f4f M3)
+                model = with_shift(model, float(turbo["shift"]))
         else:
             turbo = None
+        flow_shift = report_shift(model)
 
         question = FIND_HANDS if target == "hands" else FIND_FACES
         crop_k = crop_factor + HAND_CROP_EXTRA if target == "hands" else crop_factor
@@ -271,7 +283,10 @@ class HaDeSMossFaceDetailer:
                     # the eyes are asked for on the face's crop at sampling size (on the whole image Qwen missed the small faces' eyes)
                     eye_answer, eyes = find_faces(clip, crop, FIND_EYES)
                     if not eyes:
-                        entry["skipped"] = "no eyes found in the face's crop"
+                        # a reading that failed is not "no eyes" (audit 38b8f4f M2)
+                        entry["eye_read"] = answer_read(eye_answer, eyes)
+                        entry["skipped"] = ("the eye answer was not understood" if entry["eye_read"] == "unreadable"
+                                            else "no eyes found in the face's crop")
                         faces.append(entry)
                         continue
                     kx, ky = cw / float(sw), ch / float(sh)
@@ -316,9 +331,16 @@ class HaDeSMossFaceDetailer:
         if turbo is not None:
             text += f" | turbo {turbo['lora_name']} x {turbo['strength']:g}"
             extra.update(turbo=turbo["lora_name"], turbo_strength=turbo["strength"], turbo_sig=file_sig("loras", turbo["lora_name"]))
+        if flow_shift is not None:
+            extra["flow_shift"] = flow_shift
+            text += f" | shift {flow_shift:g}"
         unreadable = [r["image"] for r in report if r["read"] == "unreadable"]
         if unreadable:
             text += f" | answer not understood for image {', '.join(str(i) for i in unreadable)} (left as it is)"
+        eye_unreadable = sum(1 for r in report for f in r["faces"] if f.get("eye_read") == "unreadable")
+        if eye_unreadable:
+            text += f" | eye answer not understood for {eye_unreadable} face{'s' if eye_unreadable != 1 else ''} (left as it is)"
+            extra["eye_unreadable"] = eye_unreadable
         for r in report:
             for f in r["faces"]:
                 what = f"eyes ({f['eyes']}) of the face" if "eyes" in f else noun
