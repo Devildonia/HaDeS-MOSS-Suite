@@ -82,37 +82,45 @@ def lazy_state_dict(model, prefix="diffusion_model."):
     return out
 
 
+def model_save_dir():
+    """models/diffusion_models (ComfyUI's own, the first path of the folder): the file is listed by the MOSS Loader and the stock
+    Load Diffusion Model without being moved (polish 2026-12-10; until 1.0.6 it went to output/)."""
+    return os.path.abspath(folder_paths.get_folder_paths("diffusion_models")[0])
+
+
+def model_prefix(prefix):
+    """The prefix inside models/diffusion_models. Workflows saved before wrote 'diffusion_models/...' (then inside output/); that
+    leading folder (or 'unet/') is dropped so they save next to the other models, not in diffusion_models/diffusion_models."""
+    p = str(prefix).strip().replace("\\", "/").lstrip("/")
+    for head in ("diffusion_models/", "unet/"):
+        if p.lower().startswith(head):
+            p = p[len(head):]
+    return p or "MOSS_HaDeS_Merged"
+
+
 class HaDeSMossModelSaver:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
                 "model": ("MODEL",),
-                "filename_prefix": ("STRING", {"default": "diffusion_models/MOSS_HaDeS_Merged", "tooltip": "Subfolder and file name prefix inside ComfyUI/output."}),
-                "precision": (PRECISIONS, {"tooltip": "bfloat16: same as the original files. int8 ConvRot: the layout of Comfy-Org's *_int8_convrot files "
-                                                      "(layer linears in int8 with Hadamard rotation and int8 attention, the rest in bfloat16), "
-                                                      "about half the size. float32: uncompressed. "
-                                                      "HMS v1: the HaDeS MOSS Suite recipe, about 3.96 GB in ComfyUI's native W4A8 / W6A8 formats "
-                                                      "(stock Load Diffusion Model), calibrated on the model itself: needs clip and takes minutes "
-                                                      "(see the hms_* inputs)."}),
+                "filename_prefix": ("STRING", {"default": "MOSS_HaDeS_Merged", "tooltip": "File name prefix (and optional subfolder) inside "
+                                               "models/diffusion_models, so the MOSS Loader lists the file (press R to refresh the list)."}),
+                "precision": (PRECISIONS, {"tooltip": "bfloat16: as the original files. int8 ConvRot: Comfy-Org's *_int8_convrot layout, about half the size. "
+                                                      "float32: uncompressed. HMS v1: the Suite's recipe, about 3.96 GB in ComfyUI's native W4A8 / W6A8 formats, "
+                                                      "calibrated on the model itself (needs clip, takes minutes; see the hms_* inputs)."}),
                 "include_metadata": ("BOOLEAN", {"default": True, "tooltip": "Write ModelSpec title / author and the HaDeS precision and layer count into the safetensors header."}),
             },
             "optional": {
-                "custom_author": ("STRING", {"default": "HaDeS"}),
-                "custom_model_title": ("STRING", {"default": ""}),
-                "rounding": (ROUNDINGS, {"default": ROUNDINGS[0], "tooltip":
-                    "bfloat16 output, weights with merge / LoRA patches. stochastic: each one rounded up or down with probability by "
-                    "distance (seeded per weight, so the file is reproducible); keeps changes smaller than a bfloat16 step. nearest: "
-                    "the weights ComfyUI uses when it samples with these LoRAs (whole in VRAM, or with Dynamic VRAM loading, where it "
-                    "applies them in the compute dtype), so the file renders like the live LoRAs; changes smaller than a bfloat16 step "
-                    "are partly lost, as they are live. Measured with two subtle LoRAs baked "
-                    "into a merge: nearest kept about 80-85% of their effect, stochastic all of it (tools/RESULTS.md). When ComfyUI loads "
-                    "a model only partly in VRAM it applies LoRAs another way and live renders can differ a little from the file. "
-                    "Unpatched weights are copied unchanged either way."}),
+                "custom_author": ("STRING", {"advanced": True, "default": "HaDeS"}),
+                "custom_model_title": ("STRING", {"advanced": True, "default": ""}),
+                "rounding": (ROUNDINGS, {"advanced": True, "default": ROUNDINGS[0], "tooltip":
+                    "Only for bfloat16 output with merge / LoRA patches. stochastic: each weight rounded up or down by distance "
+                    "(seeded), so changes smaller than a bfloat16 step survive. nearest: what ComfyUI samples with live. With two "
+                    "subtle baked LoRAs, nearest kept about 80-85% of their effect, stochastic all of it (tools/RESULTS.md)."}),
                 "recipe": ("STRING", {"default": "", "multiline": True, "tooltip":
-                    "Optional. How this model was made, written into the file as hades/recipe (with include_metadata). Link the info "
-                    "output of the MOSS Loader, Multi-LoRA or a merger here (several joined with the core Concatenate node), or type notes. "
-                    "The MOSS Metadata Reader shows it and follows the models and LoRAs it names."}),
+                    "Optional notes on how the model was made, written into the file as hades/recipe. Link the info of the Loader, "
+                    "Multi-LoRA or a merger (several via the core Concatenate node), or type them. The Metadata Reader shows it."}),
                 "clip": ("CLIP", {"tooltip": "HMS v1 only: the MOSS-Image text encoder (the MOSS Loader's CLIP), used to calibrate on "
                                              "seven fixed prompts. Not used by the other precisions."}),
                 "hms_steps": ("INT", {"default": 25, "min": 4, "max": 100, "tooltip": "HMS v1 only: sampling steps of the calibration runs. "
@@ -130,7 +138,7 @@ class HaDeSMossModelSaver:
     RETURN_NAMES = ("model", "saved_path", "info")
     FUNCTION = "save"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/4 Models"
     DESCRIPTION = "Saves a MOSS-Image MODEL with its merge / LoRA patches baked in, loadable by the stock Load Diffusion Model node."
 
     def save(self, model, filename_prefix, precision, include_metadata, custom_author="HaDeS", custom_model_title="", rounding="stochastic", recipe="",
@@ -143,7 +151,7 @@ class HaDeSMossModelSaver:
             # before the lazy state dict below: sampling after it streamed the weights from disk on every call under dynamic VRAM
             hms_out, hms_modules = self._hms(model, clip, comfy.model_management.get_torch_device(), hms_steps, hms_cfg, hms_sampler,
                                              hms_scheduler)
-        full_output_folder, filename, counter, _, _ = folder_paths.get_save_image_path(filename_prefix, folder_paths.get_output_directory())
+        full_output_folder, filename, counter, _, _ = folder_paths.get_save_image_path(model_prefix(filename_prefix), model_save_dir())
         os.makedirs(full_output_folder, exist_ok=True)
 
         # Same path as comfy.sd.save_checkpoint: with dynamic VRAM the patches are applied at cast time and never

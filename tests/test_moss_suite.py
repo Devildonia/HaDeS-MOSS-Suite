@@ -50,6 +50,7 @@ DIM, LAYERS = 256, 6  # 2 heads of 128; 256 keeps every linear a multiple of the
 TMP = tempfile.mkdtemp(prefix="hades_moss_tests_")
 folder_paths.folder_names_and_paths["loras"] = ([TMP], {".safetensors"})
 folder_paths.set_output_directory(TMP)
+folder_paths.folder_names_and_paths["diffusion_models"] = ([TMP], {".safetensors"})  # the Model Saver writes here
 os.makedirs(os.path.join(TMP, "temp"), exist_ok=True)
 folder_paths.set_temp_directory(os.path.join(TMP, "temp"))  # previews too: never the host ComfyUI's temp folder (audit 0.9.6 F15)
 sampler = importlib.import_module(f"{PACK}.moss_sampler_nodes")
@@ -452,8 +453,12 @@ class TestLoras(unittest.TestCase):
         self.assertTrue(pipeline.HaDeSMossLayoutEditor.OUTPUT_NODE)
         node = pipeline.HaDeSMossLayoutEditor()
         out = node.edit(pipeline.EXAMPLE_DRAFT, draft_in='{"caption": "x"}')
-        draft, width, height, info = out["result"]
+        draft, width, height, info, prompt_text, latent = out["result"]
         self.assertEqual((width, height), (1024, 1024))
+        # 1.0.7: the editor's own prompt and latent are the Layout Compiler's (no Compiler needed)
+        compiled = pipeline.HaDeSMossLayoutCompiler().compile(draft, 1)
+        self.assertEqual(prompt_text, compiled[0])
+        self.assertEqual(latent["samples"].shape, compiled[1]["samples"].shape)
         self.assertEqual(out["ui"]["draft_in"], ['{"caption": "x"}'])
         self.assertEqual(pipeline.compile_layout(json.loads(draft))[0], pipeline.compile_layout(json.loads(pipeline.EXAMPLE_DRAFT))[0])
         self.assertEqual(common.parse_info_meta(info)["items"], 2)
@@ -468,6 +473,12 @@ class TestLoras(unittest.TestCase):
         self.assertIn("not ready to generate", out["result"][3])
         with self.assertRaisesRegex(ValueError, r"items\[2\]\.caption must be nonempty text \(box 3 in the Layout Editor"):
             pipeline.HaDeSMossLayoutCompiler().compile(out["result"][0], 1)
+        # the prompt output wired on: an unfinished draft stops the editor with the Compiler's message
+        graph = {"7": {"class_type": "HaDeSMossLayoutEditor", "inputs": {}}, "8": {"class_type": "X", "inputs": {"idea": ["7", 4]}}}
+        with self.assertRaisesRegex(ValueError, r"not ready to generate: .*items\[2\]\.caption"):
+            node.edit(json.dumps(empty_caption), prompt=graph, unique_id="7")
+        graph["8"]["inputs"] = {"draft": ["7", 0]}  # only the draft wired on: it still runs
+        self.assertEqual(node.edit(json.dumps(empty_caption), prompt=graph, unique_id="7")["result"][4], "")
         for broken in ('{"caption": "a cat"}', "{not json"):
             out = node.edit(broken, draft_in="x")
             self.assertEqual(out["ui"]["draft_in"], ["x"])
@@ -852,7 +863,7 @@ class TestSaverAndSampler(unittest.TestCase):
         lora = {f"diffusion_model.{name}.lora_up.weight": torch.randn(DIM, 2, generator=g), f"diffusion_model.{name}.lora_down.weight": torch.randn(2, DIM, generator=g),
                 f"diffusion_model.{name}.alpha": torch.tensor(2.0)}
         safetensors.torch.save_file(lora, os.path.join(TMP, "turbo_test.safetensors"))
-        turbo = sampler.HaDeSMossTurbo().pick("turbo_test.safetensors", 1.0)[0]
+        turbo = sampler.HaDeSMossTurbo().pick("turbo_test.safetensors", 1.0, 4, 1.0)[0]
         seen = {}
 
         def fake_ksampler(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, denoise=1.0):
@@ -872,11 +883,11 @@ class TestSaverAndSampler(unittest.TestCase):
         values = sampler.HaDeSMossSamplerMetadata().read(info)["result"]
         self.assertEqual((values[1], values[2], values[7]), (4, 1.0, "turbo_test.safetensors:1"))
         self.assertEqual(common.parse_info_meta(values[8])["node"], "sampler_metadata")
-        # the turbo node's steps widget replaces the default 4; the KSampler's own steps (25) stay ignored
+        # the turbo node's steps widget replaces 4; the KSampler's own steps (25) stay ignored
         sampler.nodes.common_ksampler = fake_ksampler
         try:
             info = sampler.HaDeSMossKSampler().sample(load(tiny_state_dict(10)), None, None, None, 7, 25, 2.5, "er_sde", "beta", 1.0, 0.0,
-                                                      "off", turbo=sampler.HaDeSMossTurbo().pick("turbo_test.safetensors", 1.0, 6)[0])[2]
+                                                      "off", turbo=sampler.HaDeSMossTurbo().pick("turbo_test.safetensors", 1.0, 6, 1.0)[0])[2]
         finally:
             sampler.nodes.common_ksampler = original
         self.assertEqual((seen["steps"], common.parse_info_meta(info)["steps"]), (6, 6))
@@ -889,6 +900,64 @@ class TestSaverAndSampler(unittest.TestCase):
             sampler.nodes.common_ksampler = original
         self.assertEqual({k: seen[k] for k in ("steps", "cfg", "sampler", "scheduler")}, {"steps": 12, "cfg": 1.5, "sampler": "er_sde", "scheduler": "simple"})
         self.assertEqual((common.parse_info_meta(info)["cfg"], common.parse_info_meta(info)["sampler"]), (1.5, "er_sde"))
+
+
+    def test_turbo_auto_reads_the_file(self):
+        """Polish 2026-12-10: steps / cfg 0 (the new defaults) take the LoRA file's own settings (metadata first, then 'N steps' in
+        the name at CFG 1), and its shift when the KSampler's flow_shift is 0; a file that names nothing is an error only when the
+        turbo is on."""
+        g = torch.Generator().manual_seed(21)
+        name = "layers.3.proj.o"
+        lora = {f"diffusion_model.{name}.lora_up.weight": torch.randn(DIM, 2, generator=g), f"diffusion_model.{name}.lora_down.weight": torch.randn(2, DIM, generator=g)}
+        safetensors.torch.save_file(lora, os.path.join(TMP, "turbo_meta.safetensors"), metadata={"settings": "8 steps, euler / simple, CFG 2, shift 9, strength 1.0"})
+        safetensors.torch.save_file(lora, os.path.join(TMP, "community-8steps-lora.safetensors"))
+        safetensors.torch.save_file(lora, os.path.join(TMP, "turbo_plain.safetensors"))
+        node = sampler.HaDeSMossTurbo()
+        self.assertEqual(node.INPUT_TYPES()["required"]["steps"][1]["default"], 0)
+        turbo, tinfo = node.pick("turbo_meta.safetensors", 1.0)
+        self.assertEqual((turbo["steps"], turbo["cfg"], turbo["shift"]), (8, 2.0, 9.0))
+        self.assertIn("auto from the file metadata", tinfo)
+        self.assertEqual(node.pick("turbo_meta.safetensors", 1.0, 6)[0]["steps"], 6)  # a set count wins, CFG still auto
+        self.assertEqual(node.pick("turbo_meta.safetensors", 1.0, 6)[0]["cfg"], 2.0)
+        named = node.pick("community-8steps-lora.safetensors", 1.0)[0]
+        self.assertEqual((named["steps"], named["cfg"], "shift" in named), (8, 1.0, False))
+        with self.assertRaisesRegex(ValueError, "auto cannot pick"):
+            node.pick("turbo_plain.safetensors", 1.0)
+        node.pick("turbo_plain.safetensors", 1.0, enabled=False)  # off: nothing to pick
+        self.assertNotIn("shift", node.pick("turbo_meta.safetensors", 1.0, 4, 1.0)[0])  # saved 4 / 1: as before, no shift
+        seen = {}
+
+        def fake_ksampler(model, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent, denoise=1.0):
+            seen.update(steps=steps, cfg=cfg, shift=float(model.get_model_object("model_sampling").shift))
+            return ({"samples": torch.zeros(1, 128, 4, 4)},)
+
+        original, sampler.nodes.common_ksampler = sampler.nodes.common_ksampler, fake_ksampler
+        try:
+            sampler.HaDeSMossKSampler().sample(load(tiny_state_dict(10)), None, None, None, 7, 25, 2.5, "er_sde", "simple", 1.0, 0.0, "off", turbo=turbo)
+            self.assertEqual(seen, {"steps": 8, "cfg": 2.0, "shift": 9.0})
+            sampler.HaDeSMossKSampler().sample(load(tiny_state_dict(10)), None, None, None, 7, 25, 2.5, "er_sde", "simple", 1.0, 7.0, "off", turbo=turbo)
+            self.assertEqual(seen["shift"], 7.0)  # a set flow_shift wins
+        finally:
+            sampler.nodes.common_ksampler = original
+
+
+    def test_save_destinations(self):
+        """Polish 2026-12-10: the Model Saver writes into models/diffusion_models (the old default prefix 'diffusion_models/...' lands
+        there, not in a nested folder); the LoRA tools keep the export name's subfolders inside models/loras and never leave it."""
+        self.assertEqual(saver.model_prefix("diffusion_models/MOSS_my_merge"), "MOSS_my_merge")
+        self.assertEqual(saver.model_prefix("Unet\\x/y"), "x/y")
+        self.assertEqual(saver.model_prefix("MOSS/merges/a"), "MOSS/merges/a")
+        self.assertEqual(saver.model_prefix("diffusion_models/"), "MOSS_HaDeS_Merged")
+        self.assertEqual(saver.model_save_dir(), os.path.abspath(TMP))
+        path = saver.HaDeSMossModelSaver().save(load(tiny_state_dict(8)), "diffusion_models/dest/old_default", "bfloat16", False)["result"][1]
+        self.assertEqual(os.path.dirname(path), os.path.join(os.path.abspath(TMP), "dest"))
+        sub = loras.lora_output_path("MOSS/sub/my_lora.safetensors", "d", overwrite_existing=True)
+        self.assertEqual(sub, os.path.join(os.path.abspath(TMP), "MOSS", "sub", "my_lora.safetensors"))
+        self.assertEqual(loras.lora_output_path("../../evil", "d", overwrite_existing=True), os.path.join(os.path.abspath(TMP), "evil.safetensors"))
+        self.assertEqual(loras.lora_output_path("  ", "d", overwrite_existing=True), os.path.join(os.path.abspath(TMP), "d.safetensors"))
+        first = loras.lora_output_path("MOSS/sub/twice", "d")
+        self.assertTrue(loras.lora_output_path("MOSS/sub/twice", "d").endswith("twice_001.safetensors"))
+        self.assertTrue(first.endswith(os.path.join("sub", "twice.safetensors")))
 
 
     def test_draft_preview(self):
@@ -949,7 +1018,7 @@ class TestSaverAndSampler(unittest.TestCase):
         try:
             with self.assertRaisesRegex(ValueError, "changes no weight"):
                 sampler.HaDeSMossKSampler().sample(load(tiny_state_dict(10)), None, None, None, 7, 25, 2.5, "er_sde", "simple", 1.0, 0.0, "off",
-                                                   turbo=sampler.HaDeSMossTurbo().pick("turbo_foreign.safetensors", 1.0)[0])
+                                                   turbo=sampler.HaDeSMossTurbo().pick("turbo_foreign.safetensors", 1.0, 4, 1.0)[0])
             self.assertEqual(seen, {})
             info = sampler.HaDeSMossKSampler().sample(load(tiny_state_dict(10)), None, None, None, 7, 25, 2.5, "er_sde", "simple", 1.0, 0.0, "off",
                                                       turbo=sampler.HaDeSMossTurbo().pick("turbo_foreign.safetensors", 0.0)[0])[2]
@@ -997,6 +1066,137 @@ class TestSaverAndSampler(unittest.TestCase):
 
 
 class TestImageSaver(unittest.TestCase):
+    def test_decode_fitting_makes_room_then_tiles(self):
+        """1.0.7: the decode asks ComfyUI for the measured memory (flux2-vae's measured curve, not its own estimate), decodes
+        each image whole when that fits, else in the largest tile that fits, and says so."""
+        calls = []
+
+        class Patcher:
+            free = 40 * 2**30
+
+            def get_free_memory(self, device):
+                return self.free
+
+        class Vae:
+            device, patcher, disable_offload = torch.device("cuda"), Patcher(), False
+
+            def decode(self, s):
+                calls.append(("whole", s.shape[0]))
+                return torch.zeros(s.shape[0], s.shape[-2] * 16, s.shape[-1] * 16, 3)
+
+            def decode_tiled(self, s, tile_x, tile_y, overlap):
+                calls.append(("tiled", tile_x))
+                return torch.zeros(s.shape[0], s.shape[-2] * 16, s.shape[-1] * 16, 3)
+        asked = []
+        vae = Vae()
+        with patch.object(common.comfy.model_management, "load_models_gpu", lambda m, memory_required=0, **k: asked.append(memory_required)):
+            image, note = common.decode_fitting(vae, torch.zeros(2, 128, 128, 128))  # 2048 x 2048, two images
+            self.assertEqual((calls, note, image.shape[0]), ([("whole", 1), ("whole", 1)], None, 2))
+            self.assertAlmostEqual(asked[0] / 2**30, 28.62, delta=0.1)  # the measured peak at 2048 x 2048
+            calls.clear()
+            vae.patcher.free = 12 * 2**30  # 2944 x 3840 needs about 114 GiB: the largest tile under the free memory
+            image, note = common.decode_fitting(vae, torch.zeros(1, 128, 240, 184))
+            self.assertEqual(calls, [("tiled", 96)])
+            self.assertIn("1536 px tiles", note)
+            calls.clear()
+            vae.patcher.free = 1 * 2**30
+            common.decode_fitting(vae, torch.zeros(1, 128, 240, 184))
+            self.assertEqual(calls, [("tiled", 64)])
+
+    def test_registry_wrapper_records_info(self):
+        """1.0.7: every node with an info output records it under its signature; the class keeps its inputs and outputs."""
+        class Node:
+            RETURN_TYPES, RETURN_NAMES, FUNCTION = ("INT", "STRING"), ("value", "info"), "run"
+
+            @classmethod
+            def INPUT_TYPES(cls):
+                return {"required": {"a": ("INT",)}}
+
+            def run(self, a):
+                return {"ui": {}, "result": (a, common.format_info("x", "latent", seed=a, width=8, height=8))}
+        common.wrap_for_registry(Node)
+        self.assertEqual(Node.INPUT_TYPES()["required"], {"a": ("INT",)})
+        self.assertEqual(set(Node.INPUT_TYPES()["hidden"].values()), {"PROMPT", "UNIQUE_ID"})
+        graph = {"5": {"class_type": "Node", "inputs": {"a": 3}}}
+        out = getattr(Node(), Node.FUNCTION)(a=3, hades_graph=graph, hades_node_id="5")
+        self.assertEqual(out["result"][0], 3)
+        self.assertEqual(common.recorded_info(graph, "5")["seed"], 3)
+        self.assertIsNone(common.recorded_info({"5": {"class_type": "Node", "inputs": {"a": 4}}}, "5"))  # other inputs: not this run
+        self.assertTrue(all(getattr(c, "_hades_registry", False) for c in (sampler.HaDeSMossKSampler, enhancer.HaDeSMossPromptEnhancer, telemetry.HaDeSMossSuiteTelemetry)
+                            if hasattr(c, "RETURN_NAMES")))
+
+    def test_saver_reads_the_graph_without_telemetry(self):
+        """1.0.7: metadata not connected: the Saver walks up from its images to the HaDeS nodes' recorded infos. With two
+        KSamplers the stage is the one nearest to the images and the nodes feeding it (the first stage's Latent is not in it)."""
+        isaver = importlib.import_module(f"{PACK}.moss_image_saver_nodes")
+        f = common.format_info
+        L = lambda i, slot=0: [str(i), slot]
+        g = {"1": {"class_type": "HaDeSMossLoader", "inputs": {"model_name": "m.safetensors"}},
+             "2": {"class_type": "HaDeSMossPromptEnhancer", "inputs": {"text": "A cat.", "clip": L(1, 1)}},
+             "3": {"class_type": "HaDeSMossLatent", "inputs": {"seed": 7}},
+             "4": {"class_type": "HaDeSMossKSampler", "inputs": {"model": L(1), "positive": L(2), "negative": L(2, 1), "latent": L(3)}},
+             "5": {"class_type": "VAEDecode", "inputs": {"samples": L(4), "vae": L(1, 2)}},
+             "9": {"class_type": "HaDeSMossImageSaver", "inputs": {"images": L(5), "filename_prefix": "tests/graph"}}}
+        ks = dict(steps=8, cfg=1.0, sampler="euler", scheduler="simple", width=64, height=64, flow_shift=5.0, denoise=1.0)
+        infos = {"1": f("x", "loader", model_file="m.safetensors", text_encoder="te.safetensors", vae="v.safetensors"),
+                 "2": f("x", "prompt_enhancer", prompt="A cat.", negative="blurry"),
+                 "3": f("x", "latent", width=64, height=64, batch=1, seed=7),
+                 "4": f("x", "ksampler", seed=7, **ks)}
+        for nid, info in infos.items():
+            common.record_info(g, nid, info)
+        metas, primary = isaver.graph_metas(g, "9")
+        self.assertEqual([m["node"] for m in metas], ["loader", "prompt_enhancer", "latent", "ksampler"])
+        self.assertIsNone(primary)
+        tel = telemetry.HaDeSMossSuiteTelemetry().audit("T", **{f"info_{i}": infos[k] for i, k in enumerate("1234", 1)})["result"][1]
+        with_tel = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph", False, False, metadata=tel)["result"][0]
+        alone = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph", False, False, prompt=g, unique_id="9")
+        self.assertEqual(alone["result"][0], with_tel)
+        self.assertTrue(common.parse_info_meta(alone["result"][1])["from_graph"])
+        # a second stage: decode -> encode -> KSampler at denoise 0.3 -> decode -> Saver
+        g2 = dict(g)
+        g2["6"] = {"class_type": "VAEEncode", "inputs": {"pixels": L(5), "vae": L(1, 2)}}
+        g2["7"] = {"class_type": "HaDeSMossKSampler", "inputs": {"model": L(1), "positive": L(2), "negative": L(2, 1), "latent": L(6)}}
+        g2["8"] = {"class_type": "VAEDecode", "inputs": {"samples": L(7), "vae": L(1, 2)}}
+        g2["9"] = {"class_type": "HaDeSMossImageSaver", "inputs": {"images": L(8), "filename_prefix": "tests/graph2"}}
+        for nid, info in infos.items():
+            common.record_info(g2, nid, info)
+        common.record_info(g2, "7", f("x", "ksampler", seed=22, **dict(ks, steps=12, denoise=0.3)))
+        metas, primary = isaver.graph_metas(g2, "9")
+        self.assertEqual([m["node"] for m in metas], ["loader", "prompt_enhancer", "latent", "ksampler", "ksampler"])
+        self.assertEqual([m["node"] for m in primary], ["loader", "prompt_enhancer", "ksampler"])
+        self.assertEqual(primary[-1]["seed"], 22)
+        out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph2", False, False, prompt=g2, unique_id="9")
+        self.assertIn("Steps: 12", out["result"][0])
+        self.assertIn("Seed: 22", out["result"][0])
+        self.assertIn("nearest to the images", out["ui"]["text"][0])
+        # a LoRA used only in the first stage still gets its hash (Civitai links every file used), the settings stay the second's
+        safetensors.torch.save_file({"x": torch.ones(2)}, os.path.join(TMP, "first_stage.safetensors"))
+        g5 = {k: dict(v) for k, v in g2.items()}
+        g5["11"] = {"class_type": "HaDeSMossMultiLora", "inputs": {"model": L(1)}}
+        g5["4"] = dict(g5["4"], inputs=dict(g5["4"]["inputs"], model=L(11)))
+        for nid, info in dict(infos, **{"7": f("x", "ksampler", seed=22, **dict(ks, steps=12, denoise=0.3)),
+                                        "11": f("x", "multi_lora", enabled=True, loras=[{"name": "first_stage.safetensors", "strength": 1.0}])}).items():
+            common.record_info(g5, nid, info)
+        params = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph5", True, False, prompt=g5, unique_id="9")["result"][0]
+        self.assertIn("Seed: 22", params)
+        self.assertIn('Lora hashes: "first_stage: ', params)
+        # a second Enhancer drafting a layout upstream of the first: the prompt is the one on the KSampler's positive input
+        g4 = {k: dict(v) for k, v in g2.items()}
+        g4["10"] = {"class_type": "HaDeSMossPromptEnhancer", "inputs": {"text": "boxes", "clip": L(1, 1)}}
+        g4["2"] = {"class_type": "HaDeSMossPromptEnhancer", "inputs": {"text": L(10), "clip": L(1, 1)}}
+        for nid, info in dict(infos, **{"7": f("x", "ksampler", seed=22, **dict(ks, steps=12, denoise=0.3)),
+                                        "10": f("x", "prompt_enhancer", prompt="LAYOUT BOXES", negative="")}).items():
+            common.record_info(g4, nid, info)
+        metas, primary = isaver.graph_metas(g4, "9")
+        self.assertEqual([m.get("prompt") for m in metas if m["node"] == "prompt_enhancer"], ["A cat.", "LAYOUT BOXES"])
+        self.assertEqual([m["node"] for m in primary], ["loader", "prompt_enhancer", "ksampler"])
+        out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph4", False, False, prompt=g4, unique_id="9")
+        self.assertTrue(out["result"][0].startswith("A cat.\n"), out["result"][0])
+        # nothing recorded upstream (a core-only pipeline): saved, with the note
+        g3 = {"5": {"class_type": "EmptyImage", "inputs": {}}, "9": {"class_type": "HaDeSMossImageSaver", "inputs": {"images": L(5)}}}
+        out = isaver.HaDeSMossImageSaver().save(torch.rand(1, 8, 8, 3), "tests/graph3", False, False, prompt=g3, unique_id="9")
+        self.assertIn("no HaDeS node info found", out["ui"]["text"][0])
+
     def test_date_token_in_filename_prefix(self):
         """YouTube report 2026-12-01: %date:...% stayed literal (the frontend expands it only for core save nodes) and the ':' broke
         the file name. The Saver expands it with the frontend's tokens; HH also means hours; unknown letters stay."""

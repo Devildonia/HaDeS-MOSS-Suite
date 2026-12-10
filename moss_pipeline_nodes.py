@@ -44,7 +44,7 @@ class HaDeSMossLatent:
     RETURN_TYPES = ("LATENT", "INT", "INT", "STRING", "INT")
     RETURN_NAMES = ("latent", "width", "height", "info", "seed")
     FUNCTION = "generate"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = ("Empty MOSS-Image latent (128 channels, 16 px grid) from an aspect ratio and megapixels; width / height out for layout "
                    "prompts, and a seed to share between the samplers and the Prompt Enhancer.")
 
@@ -178,10 +178,9 @@ class HaDeSMossLayoutCompiler:
         return {
             "required": {
                 "draft": ("STRING", {"multiline": True, "default": EXAMPLE_DRAFT,
-                                     "tooltip": "OpenMOSS layout draft: width / height (multiples of 16), bbox_coord_space \"abs\", bbox_format \"xyxy\" "
-                                                "(top-left pixels), summary {caption, meta, canvas, palette} and flat items {label, caption, bbox, "
-                                                "text, tags, palette}. Line breaks in text as \\n. A {\"caption\": ...} draft passes through as plain text, its latent "
-                                                "at the draft's width / height when it gives them (the Prompt Enhancer does), else 1024x1024."}),
+                                     "tooltip": "OpenMOSS layout draft (JSON): width / height (multiples of 16), boxes in top-left pixels (abs, xyxy), summary "
+                                                "and items {label, caption, bbox, text}. Line breaks in text as \\n. A {\"caption\": ...} draft passes through as "
+                                                "plain text."}),
                 "batch_size": ("INT", {"default": 1, "min": 1, "max": 64}),
             },
         }
@@ -189,7 +188,7 @@ class HaDeSMossLayoutCompiler:
     RETURN_TYPES = ("STRING", "LATENT", "INT", "INT", "STRING")
     RETURN_NAMES = ("prompt", "latent", "width", "height", "info")
     FUNCTION = "compile"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/2 Fix and Guide"
     DESCRIPTION = ("Compiles an OpenMOSS layout draft into the model-facing MOSS-Image prompt (centered yxyx boxes) and the empty latent of the "
                    "draft's own canvas, so prompt and image size cannot drift apart.")
 
@@ -239,18 +238,23 @@ class HaDeSMossLayoutEditor:
                 "image": ("IMAGE", {"tooltip": "Optional background for placing the boxes (a reference or an earlier render), shown on the canvas "
                                                "at once from a Load Image node (even a muted one), otherwise after a run. Not sent to the model."}),
             },
+            "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
         }
 
-    RETURN_TYPES = ("STRING", "INT", "INT", "STRING")
-    RETURN_NAMES = ("draft", "width", "height", "info")
+    # 1.0.7: prompt and latent (as the Layout Compiler makes them, batch 1) at the end, so saved workflows keep their links
+    RETURN_TYPES = ("STRING", "INT", "INT", "STRING", "STRING", "LATENT")
+    RETURN_NAMES = ("draft", "width", "height", "info", "prompt", "latent")
+    OUTPUT_TOOLTIPS = ("The edited draft (JSON), for the Layout Compiler or the Text Check.", "The draft's canvas width.", "The draft's canvas height.",
+                       "The boxes, for Suite Telemetry.", "The model-facing prompt, as the Layout Compiler writes it: into the Prompt Enhancer's idea "
+                       "(as written).", "The empty latent of the draft's canvas (one image; the Layout Compiler makes batches).")
     FUNCTION = "edit"
     # an output node, so its DRAFT LAYOUT button can run only the nodes up to it (ComfyUI partial execution, like Run selected)
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/2 Fix and Guide"
     DESCRIPTION = ("Visual editor for a layout draft: boxes on a canvas of the draft's size, colored by label (object, character, text), "
-                   "with an optional background image. Its draft goes to the Layout Compiler.")
+                   "with an optional background image. Its prompt and latent go straight to the Prompt Enhancer and the KSampler.")
 
-    def edit(self, draft, draft_in=None, image=None):
+    def edit(self, draft, draft_in=None, image=None, prompt=None, unique_id=None):
         # An unfinished draft (a box without its caption, broken JSON) does not stop the editor: it still sends draft_in, so DRAFT
         # LAYOUT can replace it, and says what is missing; the Layout Compiler refuses to generate from it with the same message.
         problem, data = None, None
@@ -282,8 +286,18 @@ class HaDeSMossLayoutEditor:
         if image is not None:
             ui["images"] = nodes.PreviewImage().save_images(image[:1], filename_prefix="hades_moss_layout_bg")["ui"]["images"]
         out = json.dumps(data, ensure_ascii=False, indent=2) if data is not None else draft
-        return {"ui": ui, "result": (out, width, height, format_info(text, "layout_editor", width=width, height=height, items=len(items),
-                                                                       dropped=n_dropped, **({"problem": problem} if problem else {})))}
+        used = {v[1] for node in (prompt or {}).values() for v in (node.get("inputs") or {}).values()
+                if isinstance(v, list) and len(v) == 2 and str(v[0]) == str(unique_id)}
+        if problem is None:
+            compiled, latent = HaDeSMossLayoutCompiler().compile(out, 1)[:2]
+        elif used & {4, 5}:  # the prompt or latent is wired on: generating from an unfinished draft stops here, as in the Compiler
+            raise ValueError(f"HaDeS MOSS Layout Editor: not ready to generate: {problem}")
+        else:  # nothing uses them: the editor still runs, so DRAFT LAYOUT can replace the draft
+            compiled = ""
+            latent = {"samples": torch.zeros([1, LATENT_CHANNELS, height // 16, width // 16], device=comfy.model_management.intermediate_device())}
+        info = format_info(text, "layout_editor", width=width, height=height, items=len(items), dropped=n_dropped,
+                           **({"problem": problem} if problem else {}))
+        return {"ui": ui, "result": (out, width, height, info, compiled, latent)}
 
 
 NODE_CLASS_MAPPINGS = {"HaDeSMossLatent": HaDeSMossLatent, "HaDeSMossLayoutCompiler": HaDeSMossLayoutCompiler,

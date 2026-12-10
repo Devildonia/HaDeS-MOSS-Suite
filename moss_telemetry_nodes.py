@@ -155,7 +155,7 @@ class HaDeSMossSuiteTelemetry:
     RETURN_NAMES = ("report", "json", "summary", "info")
     FUNCTION = "audit"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/5 Compare and Check"
     DESCRIPTION = "Reads the info outputs of HaDeS MOSS nodes and checks the pipeline against what was measured (canvas sizes, shift, SLG, quantized merges, LoRA energy, few-step LoRA settings, int8 models, layout line breaks)."
 
     def audit(self, report_title, **infos):

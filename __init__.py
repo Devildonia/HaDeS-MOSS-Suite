@@ -17,6 +17,10 @@ if os.path.exists(os.path.join(os.path.dirname(__file__), "moss_dev_nodes.py")):
 
 _MODULES = (moss_loader_nodes, moss_merger_nodes, moss_saver_nodes, moss_lora_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_control_nodes, moss_depth_nodes, moss_enhancer_nodes, moss_sampler_nodes, moss_detailer_nodes, moss_image_saver_nodes, moss_compare_nodes, moss_imagecompare_nodes, moss_textcheck_nodes, moss_telemetry_nodes) + ((_dev_nodes,) if _dev_nodes else ())
 NODE_CLASS_MAPPINGS = {k: v for m in _MODULES for k, v in m.NODE_CLASS_MAPPINGS.items()}
+# every node with an info output records it, so the MOSS Image Saver reads the pipeline without Suite Telemetry (1.0.7)
+from .moss_common import wrap_for_registry  # noqa: E402
+for _cls in NODE_CLASS_MAPPINGS.values():
+    wrap_for_registry(_cls)
 NODE_DISPLAY_NAME_MAPPINGS = {k: v for m in _MODULES for k, v in m.NODE_DISPLAY_NAME_MAPPINGS.items()}
 WEB_DIRECTORY = "./web"
 

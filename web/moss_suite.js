@@ -1,5 +1,6 @@
 import { app } from "../../scripts/app.js";
 import {
+    HADES_FONT,
     HADES_THEME,
     applyNodeFrameStyle,
     createSpectralBannerWidget,
@@ -7,6 +8,7 @@ import {
     createStyledComboWidget,
     createStyledTextRowWidget,
     createStyledToggleWidget,
+    drawRowSurface,
     finalizeHadesNode,
     hideBackingWidget,
     setGlobalClassicUI,
@@ -100,15 +102,84 @@ function turboInput(node) {
     };
     const turboText = () => {
         const t = turboNode();
-        const steps = t && widget(t, "steps")?.value;
-        const cfg = Number((t && widget(t, "cfg")?.value) ?? 1);
+        const steps = Number((t && widget(t, "steps")?.value) ?? 0);
+        const cfg = Number((t && widget(t, "cfg")?.value) ?? 0);
         const smp = `${(t && widget(t, "sampler_name")?.value) ?? "euler"} / ${(t && widget(t, "scheduler")?.value) ?? "simple"}`;
-        return `TURBO · ${smp} · ${Number.isFinite(steps) ? steps : 4} steps · CFG ${(Number.isFinite(cfg) ? cfg : 1).toFixed(2)}`;
+        // 0 = auto: the backend reads the LoRA file's own settings
+        return `TURBO · ${smp} · ${steps > 0 ? steps : "auto"} steps · CFG ${cfg > 0 ? cfg.toFixed(2) : "auto"}`;
     };
     return { turboNode, turboLinked, turboText };
 }
 
-function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null } = {}) {
+// Inputs marked advanced in Python: in Nodes 2.0 the row carries the flag, so the node's "Show advanced inputs" button folds it like
+// a stock widget; on the classic canvas, which shows advanced inputs always, an ADVANCED row at the bottom folds them. Both read and
+// write node.showAdvanced (saved with the workflow); Comfy.Node.AlwaysShowAdvancedWidgets shows them everywhere.
+const alwaysShowAdvanced = () => app.extensionManager?.setting?.get?.("Comfy.Node.AlwaysShowAdvancedWidgets") === true;
+const advancedFolded = (node) => !LiteGraph.vueNodesMode && !node.showAdvanced && !alwaysShowAdvanced();
+
+function foldWhenAdvanced(node, cw, backing) {
+    if (!backing?.options?.advanced) return cw;
+    cw.options = { ...(cw.options || {}), advanced: true };
+    cw._hadesAdvanced = true;
+    const { computeSize, draw, mouse } = cw;
+    cw.computeSize = function (width) { return advancedFolded(node) ? [0, -4] : computeSize.call(this, width); };
+    cw.draw = function (...args) {
+        if (!advancedFolded(node)) return draw.apply(this, args);
+        this._bounds = null;  // no hover or tooltip on a folded row
+        this._btnBounds = null;
+    };
+    if (mouse) cw.mouse = function (...args) { return advancedFolded(node) ? false : mouse.apply(this, args); };
+    return cw;
+}
+
+function advancedFoldRow(node, count) {
+    return {
+        name: "hades_advanced_fold",
+        type: "custom",
+        value: "",
+        options: { serialize: false },
+        serialize: false,
+        _bounds: null,
+        _isHovered: false,
+        computeSize(width) { return LiteGraph.vueNodesMode || alwaysShowAdvanced() ? [0, -4] : [width, 22]; },
+        draw(ctx, n, widgetWidth, y) {
+            this._bounds = null;
+            if (LiteGraph.vueNodesMode || alwaysShowAdvanced()) return;
+            const x = 12, w = widgetWidth - 24, h = 18, rowY = y + 2;
+            ctx.save();
+            drawRowSurface(ctx, x, rowY, w, h, this._isHovered);
+            ctx.font = HADES_FONT.label;
+            ctx.fillStyle = HADES_THEME.textMuted;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`${n.showAdvanced ? "▾ HIDE" : "▸ SHOW"} ${count} ADVANCED`, x + w / 2, rowY + h / 2 + 0.5);
+            ctx.restore();
+            this._bounds = { x, y: rowY, w, h };
+        },
+        mouse(event, pos, n) {
+            const b = this._bounds;
+            if (!b) return false;
+            const inside = pos[0] >= b.x && pos[0] <= b.x + b.w && pos[1] >= b.y && pos[1] <= b.y + b.h;
+            if (event.type === "pointermove" || event.type === "mousemove") {
+                if (inside !== this._isHovered) { this._isHovered = inside; n.setDirtyCanvas(true, false); }
+                return false;
+            }
+            if ((event.type === "pointerdown" || event.type === "mousedown") && inside) {
+                n.showAdvanced = !n.showAdvanced;
+                const need = n.computeSize()[1];
+                n.setSize([n.size[0], n.showAdvanced ? Math.max(n.size[1], need) : need]);
+                n.graph && (n.graph._version = (n.graph._version || 0) + 1);
+                n.setDirtyCanvas(true, true);
+                return true;
+            }
+            return false;
+        },
+    };
+}
+
+function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null, zeroLabels = {} } = {}) {
+    let advanced = 0;
+    const advancedRow = (cw, backing) => { if (backing?.options?.advanced) advanced++; return foldWhenAdvanced(node, cw, backing); };
     for (const w of [...(node.widgets || [])]) {
         if (w._isHadesBacking || w._isHadesCustom || w.name === "control_after_generate") continue;
         const color = colors[w.name] || GROUP_COLORS[w.name];
@@ -118,26 +189,29 @@ function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null } = {}) {
             addSeedRows(node, w, node.widgets.find((x) => x.name === "control_after_generate"));
         } else if (w.type === "combo") {
             hideBackingWidget(w);
-            node.addCustomWidget(createStyledComboWidget(node, w, { tag: tagFor(w.name), cleanFileNames: /_name$|^lora_[ab]$/.test(w.name), marker: color, isDimmed }));
+            node.addCustomWidget(advancedRow(createStyledComboWidget(node, w, { tag: tagFor(w.name), cleanFileNames: /_name$|^lora_[ab]$/.test(w.name), marker: color, isDimmed }), w));
         } else if (w.type === "toggle") {
             hideBackingWidget(w);
-            node.addCustomWidget(createStyledToggleWidget(node, w, { tag: tagFor(w.name), label: w.name.replace(/_/g, " "), onText: "ON", offText: "OFF" }));
+            node.addCustomWidget(advancedRow(createStyledToggleWidget(node, w, { tag: tagFor(w.name), label: w.name.replace(/_/g, " "), onText: "ON", offText: "OFF" }), w));
         } else if (w.type === "number" && opts.precision !== 0) {  // FLOAT; the frontend gives INT widgets precision 0
             hideBackingWidget(w);
             const range = sliders[w.name] || [opts.min ?? 0, opts.max ?? 1];
-            node.addCustomWidget(createSpectralSliderWidget(node, w, {
+            node.addCustomWidget(advancedRow(createSpectralSliderWidget(node, w, {
                 tag: tagFor(w.name), label: (node.type === "HaDeSMossModelBlockMerger" || !(w.name in GROUP_COLORS)) ? (SLIDER_LABELS[w.name] ?? "") : "",
                 color: color || HADES_THEME.accent, marker: color || null,
                 min: opts.min ?? -1e9, max: opts.max ?? 1e9, visMin: range[0], visMax: range[1], step: opts.step2 ?? 0.01, defaultVal: w.value, isDimmed,
-            }));
+                zeroLabel: zeroLabels[w.name] ?? null,
+            }), w));
         } else if (w.type === "number" || ((w.type === "text" || w.type === "string") && !opts.multiline)) {
             hideBackingWidget(w);
             const numeric = w.type === "number";
-            node.addCustomWidget(createStyledTextRowWidget(node, w, {
+            node.addCustomWidget(advancedRow(createStyledTextRowWidget(node, w, {
                 tag: tagFor(w.name), numeric, promptTitle: w.name.replace(/_/g, " "), color: HADES_THEME.accent, emptyPlaceholder: "— empty —", isDimmed,
-            }));
+                displayValue: zeroLabels[w.name] ? (v) => (Number(v) === 0 ? zeroLabels[w.name] : v) : null,
+            }), w));
         }
     }
+    if (advanced) node.addCustomWidget(advancedFoldRow(node, advanced));
 }
 
 function banner(node, config) {
@@ -236,7 +310,7 @@ const INSTALLERS = {
             this.setDirtyCanvas(true, true);
         };
     },
-    HaDeSMossKSampler(node, title = "MOSS KSAMPLER") {
+    HaDeSMossKSampler(node, title = "MOSS KSAMPLER", unused = null) {
         // a connected turbo input that is on overrides these in the backend: draw them faded (still editable for when it is off)
         const TURBO_OVERRIDES = new Set(["steps", "cfg", "sampler_name", "scheduler", "slg"]);
         const { turboLinked, turboText } = turboInput(node);
@@ -250,7 +324,7 @@ const INSTALLERS = {
                     + `${shift}${widget(node, "slg")?.value !== "off" ? " · SLG" : ""}`;
             },
         });
-        styleWidgets(node, { sliders: { cfg: [1, 8], denoise: [0, 1], flow_shift: [0, 12] }, dimmed: (name) => TURBO_OVERRIDES.has(name) && turboLinked() });
+        styleWidgets(node, { sliders: { cfg: [1, 8], denoise: [0, 1], flow_shift: [0, 12] }, dimmed: (name) => (TURBO_OVERRIDES.has(name) && turboLinked()) || (unused?.(name) ?? false) });
     },
     HaDeSMossFaceDetailer(node) {
         // a connected turbo input that is on brings its own steps, CFG, sampler and scheduler: steps and CFG drawn faded
@@ -274,7 +348,7 @@ const INSTALLERS = {
     },
     // same rows as the KSampler: a turbo that is on draws steps / CFG / sampler / scheduler / SLG faded
     HaDeSMossCompareSampler(node) {
-        INSTALLERS.HaDeSMossKSampler(node, "COMPARE SAMPLER · A B C D");
+        INSTALLERS.HaDeSMossKSampler(node, "COMPARE SAMPLER · A B C D", (name) => name === "blind_seed" && widget(node, "blind")?.value !== true);
     },
     HaDeSMossPromptEnhancer(node) {
         const mode = () => widget(node, "mode")?.value;
@@ -333,7 +407,9 @@ const INSTALLERS = {
                 return `${snap(aw * unit)} × ${snap(ah * unit)} · ${aspect}${seed}`;
             },
         });
-        styleWidgets(node, { sliders: { megapixels: [0.25, 4] } });
+        const custom = () => widget(node, "aspect_ratio")?.value === "custom";
+        styleWidgets(node, { sliders: { megapixels: [0.25, 4] },
+            dimmed: (name) => (["custom_width", "custom_height"].includes(name) && !custom()) || (name === "megapixels" && custom()) });
     },
 };
 
@@ -351,16 +427,37 @@ const GENERIC = {
     HaDeSMossMetadataReader: { title: "METADATA READER · LORA · MODEL" },
     HaDeSMossLayoutCompiler: { title: "LAYOUT COMPILER" },
     HaDeSMossSamplerMetadata: { title: "SAMPLER METADATA" },
-    HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [1, 6] } },
+    HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [0, 6] }, zeroLabels: { steps: "auto (from the file)", cfg: "auto" } },
     HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
     HaDeSMossControl: { title: "CONTROL · COLOR / DEPTH", sliders: { strength: [0, 2], start_percent: [0, 1], end_percent: [0, 1], blur: [0, 32] } },
 };
-for (const [cls, { title, sliders = {} }] of Object.entries(GENERIC)) {
+// rows the node's current choice does not use, drawn faded (still editable for when the choice changes)
+const DARE = new Set(["DARE", "DARE-TIES"]);
+const UNUSED_ROWS = {
+    HaDeSMossModelSaver: (node, name) => {
+        const p = String(widget(node, "precision")?.value ?? "");
+        return (name.startsWith("hms_") && !p.startsWith("HMS")) || (name === "rounding" && p !== "bfloat16")
+            || (["custom_author", "custom_model_title"].includes(name) && widget(node, "include_metadata")?.value === false);
+    },
+    HaDeSMossControl: (node, name) => ["colors", "blur"].includes(name) && widget(node, "color_mode")?.value !== "flat regions",
+    HaDeSMossMultiModelMerger: (node, name) => {
+        const m = widget(node, "method")?.value;
+        if (name === "seed") return !DARE.has(m);
+        if (name === "density") return !["TIES", "DARE-TIES", "DARE"].includes(m);
+        if (name === "scale") return m === "Model Stock" || m === "SLERP";
+        if (/^weight_\d$/.test(name)) return m === "Model Stock" || (m === "SLERP" && ["weight_3", "weight_4"].includes(name));
+        return false;
+    },
+    HaDeSMossCompareSheet: (node, name) => name === "blind_seed" && widget(node, "blind")?.value !== true,
+};
+
+for (const [cls, { title, sliders = {}, zeroLabels = {} }] of Object.entries(GENERIC)) {
     INSTALLERS[cls] = (node) => {
         banner(node, { title });
-        styleWidgets(node, { sliders });
+        const unused = UNUSED_ROWS[cls];
+        styleWidgets(node, { sliders, zeroLabels, dimmed: unused ? (name) => unused(node, name) : null });
     };
 }
 

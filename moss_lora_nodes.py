@@ -20,12 +20,18 @@ _SAFE_FILENAME_RE = re.compile(r"[^\w\-. ]+")
 
 
 def lora_output_path(export_filename, default_name, overwrite_existing=False):
-    """`models/loras/<name>.safetensors`, kept inside the folder and auto-incremented unless overwriting."""
+    """`models/loras/<subfolders>/<name>.safetensors`, kept inside the folder and auto-incremented unless overwriting. Subfolders
+    in the name are kept (polish 2026-12-10: 'MOSS/my_lora' went to the root of models/loras); each part is cleaned, '.' / '..'
+    parts are dropped, so the file never leaves models/loras."""
     base_dir = os.path.abspath(folder_paths.get_folder_paths("loras")[0])
-    os.makedirs(base_dir, exist_ok=True)
-    name = os.path.basename(export_filename.strip()).removesuffix(".safetensors")
-    name = _SAFE_FILENAME_RE.sub("_", name).strip(" .") or default_name
-    candidate = lambda i: os.path.join(base_dir, f"{name}.safetensors" if i == 0 else f"{name}_{i:03d}.safetensors")
+    parts = [_SAFE_FILENAME_RE.sub("_", p).strip(" .") for p in export_filename.strip().replace("\\", "/").split("/")]
+    parts = [p for p in parts if p]
+    name = (parts.pop() if parts else "").removesuffix(".safetensors") or default_name
+    folder = os.path.join(base_dir, *parts)
+    if not folder_paths.is_within_directory(base_dir, folder):
+        raise ValueError(f"HaDeS MOSS LoRA: export_filename '{export_filename}' points outside models/loras.")
+    os.makedirs(folder, exist_ok=True)
+    candidate = lambda i: os.path.join(folder, f"{name}.safetensors" if i == 0 else f"{name}_{i:03d}.safetensors")
     # without overwriting, the free name is created empty at once so two exports cannot pick the same one
     return candidate(0) if overwrite_existing else reserve_path(candidate)
 
@@ -39,10 +45,10 @@ class HaDeSMossLoraExtractor:
                 "model_base": ("MODEL", {"tooltip": "Model the LoRA will be applied to: the one the finetune came from (SFT or Base)."}),
                 "rank": ("INT", {"default": 32, "min": 4, "max": 256, "step": 4,
                                  "tooltip": "LoRA rank. Higher keeps more of the difference (see 'energy kept' in info) and makes a larger file."}),
-                "export_filename": ("STRING", {"default": "HaDeS_MOSS_Extracted_LoRA", "tooltip": "Saved under models/loras."}),
+                "export_filename": ("STRING", {"default": "HaDeS_MOSS_Extracted_LoRA", "tooltip": "Saved under models/loras; a subfolder may be given (MOSS/my_lora)."}),
             },
             "optional": {
-                "overwrite_existing": ("BOOLEAN", {"default": False}),
+                "overwrite_existing": ("BOOLEAN", {"advanced": True, "default": False}),
                 "tuned_name": ("STRING", {"default": "", "tooltip": "Optional. Name of model_tuned (e.g. its file), written into the LoRA as hades/model_tuned; "
                                                                     "the MOSS Metadata Reader shows it."}),
                 "base_name": ("STRING", {"default": "", "tooltip": "Optional. Name of model_base, written as hades/model_base."}),
@@ -53,7 +59,7 @@ class HaDeSMossLoraExtractor:
     RETURN_NAMES = ("saved_lora_path", "info")
     FUNCTION = "extract"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/3 LoRA"
     DESCRIPTION = "Saves model_tuned - model_base as a LoRA: truncated SVD per linear layer, full diffs for norms and biases."
 
     def extract(self, model_tuned, model_base, rank, export_filename, overwrite_existing=False, tuned_name="", base_name=""):
@@ -204,8 +210,12 @@ class HaDeSMossLoraBlockWeight:
     RETURN_TYPES = ("MODEL", "STRING")
     RETURN_NAMES = ("MODEL", "info")
     FUNCTION = "apply"
-    CATEGORY = "HaDeS/MOSS Mergers"
-    DESCRIPTION = "Applies one LoRA with a separate strength per group of 6 layers. At 1.0 everywhere it is the stock LoRA loader."
+    CATEGORY = "HaDeS/MOSS/3 LoRA"
+    # polish 2026-12-10: MOSS Multi-LoRA does the same (per-group weights under each row, same add_lora_by_group); hidden from
+    # search, saved workflows still load and run
+    DEPRECATED = True
+    DESCRIPTION = ("Deprecated: use MOSS Multi-LoRA, whose rows have the same weight per group of 6 layers. Applies one LoRA with a "
+                   "separate strength per group of 6 layers. At 1.0 everywhere it is the stock LoRA loader.")
 
     @classmethod
     def IS_CHANGED(cls, lora_name=None, **kwargs):
@@ -309,6 +319,24 @@ def few_step_settings(meta):
     return None
 
 
+_SHIFT_RE = re.compile(r"\bshift (\d+(?:\.\d+)?)(?![.\d])", re.IGNORECASE)
+_NAME_STEPS_RE = re.compile(r"(?<!\d)(\d{1,2})[ _-]?steps?(?![a-z])", re.IGNORECASE)
+
+
+def turbo_recipe(lora_name):
+    """The steps, CFG and shift a few-step LoRA asks for, for the Turbo node's auto (steps / cfg at 0): from the file's own metadata
+    (few_step_settings: every HaDeS MOSS turbo file, e.g. Faithful '8 steps, euler / simple, CFG 2, shift 9'), else 'N steps' in the
+    file name (the official 8-step DMD LoRA, community ones) at CFG 1 and the model's shift; None when neither names a count."""
+    few = few_step_settings(lora_metadata(lora_name))
+    if few is not None:
+        shift = _SHIFT_RE.search(few[1])
+        return {"steps": few[0], "cfg": few[2], "shift": float(shift.group(1)) if shift else None, "source": f"file metadata: {few[1]}"}
+    match = _NAME_STEPS_RE.search(os.path.basename(str(lora_name)))
+    if match and 1 <= int(match.group(1)) <= FEW_STEPS_MAX:
+        return {"steps": int(match.group(1)), "cfg": 1.0, "shift": None, "source": "file name (no settings in its metadata), CFG 1"}
+    return None
+
+
 def parse_lora_rows(text):
     """The Multi-LoRA list: JSON [{name, on, strength, groups: {layers_00_05: w, ..., other_layers: w}}]; on, strength and groups optional."""
     try:
@@ -356,7 +384,7 @@ class HaDeSMossMultiLora:
     RETURN_TYPES = ("MODEL", "STRING")
     RETURN_NAMES = ("MODEL", "info")
     FUNCTION = "apply"
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/3 LoRA"
     DESCRIPTION = ("Stacks any number of LoRAs, each with its own on / off, strength and optional strength per group of 6 layers. "
                    "A row at strength 1.0 with every group at 1.0 is the stock LoRA loader. Few-step LoRAs are named in info with the "
                    "settings their file's metadata gives.")
@@ -496,12 +524,12 @@ class HaDeSMossLoraResize:
                 "model": ("MODEL", {"tooltip": "The model the LoRA is for; its layout (fused or split q/k/v) is the output's."}),
                 "lora_name": (folder_paths.get_filename_list("loras"),),
                 "target_rank": ("INT", {"default": 32, "min": 1, "max": 512, "step": 1, "tooltip": "Maximum rank per layer."}),
-                "export_filename": ("STRING", {"default": "HaDeS_MOSS_Resized_LoRA", "tooltip": "Saved under models/loras; the source is never overwritten."}),
+                "export_filename": ("STRING", {"default": "HaDeS_MOSS_Resized_LoRA", "tooltip": "Saved under models/loras; a subfolder may be given (MOSS/my_lora). The source is never overwritten."}),
             },
             "optional": {
-                "dynamic_energy": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.005,
+                "dynamic_energy": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 1.0, "step": 0.005,
                                              "tooltip": "0 = fixed rank. Otherwise each layer gets the smallest rank that keeps this share of its energy, capped at target_rank."}),
-                "overwrite_existing": ("BOOLEAN", {"default": False}),
+                "overwrite_existing": ("BOOLEAN", {"advanced": True, "default": False}),
             },
         }
 
@@ -509,7 +537,7 @@ class HaDeSMossLoraResize:
     RETURN_NAMES = ("saved_lora_path", "info")
     FUNCTION = "resize"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/3 LoRA"
     DESCRIPTION = "Lowers a LoRA's rank with an exact SVD of its factors. Any MOSS LoRA format in, the model's layout out (split q/k/v becomes fused proj.qkv on fused files)."
 
     def resize(self, model, lora_name, target_rank, export_filename, dynamic_energy=0.0, overwrite_existing=False):
@@ -546,12 +574,12 @@ class HaDeSMossLoraMerger:
                 "weight_b": ("FLOAT", {"default": 1.0, "min": -2.0, "max": 2.0, "step": 0.05}),
                 "rank": ("INT", {"default": 64, "min": 1, "max": 512, "step": 1,
                                  "tooltip": "Maximum rank per layer of the merged LoRA. The sum of both ranks keeps the merge exact."}),
-                "export_filename": ("STRING", {"default": "HaDeS_MOSS_Merged_LoRA", "tooltip": "Saved under models/loras."}),
+                "export_filename": ("STRING", {"default": "HaDeS_MOSS_Merged_LoRA", "tooltip": "Saved under models/loras; a subfolder may be given (MOSS/my_lora)."}),
             },
             "optional": {
-                "dynamic_energy": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.005,
+                "dynamic_energy": ("FLOAT", {"advanced": True, "default": 0.0, "min": 0.0, "max": 1.0, "step": 0.005,
                                              "tooltip": "0 = fixed rank. Otherwise each layer gets the smallest rank that keeps this share of its energy, capped at rank."}),
-                "overwrite_existing": ("BOOLEAN", {"default": False}),
+                "overwrite_existing": ("BOOLEAN", {"advanced": True, "default": False}),
             },
         }
 
@@ -559,7 +587,7 @@ class HaDeSMossLoraMerger:
     RETURN_NAMES = ("saved_lora_path", "info")
     FUNCTION = "merge"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/3 LoRA"
     DESCRIPTION = ("Merges two LoRAs into one file: weight_a * A + weight_b * B, compressed per layer with an exact SVD of the stacked factors. "
                    "At 1.0 / 1.0 and a rank of at least rank A + rank B it is the same as stacking both LoRAs.")
 

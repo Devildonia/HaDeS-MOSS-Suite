@@ -27,7 +27,7 @@ class HaDeSMossLayoutRegions(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
-            node_id="HaDeSMossLayoutRegions", display_name="MOSS Layout Regions", category="HaDeS/MOSS Dev Tools", is_output_node=True,
+            node_id="HaDeSMossLayoutRegions", display_name="MOSS Layout Regions", category="HaDeS/MOSS/6 Dev Tools", is_output_node=True,
             description="Makes a binary mask from selected Layout Editor boxes. Boxes are regions, not object segmentation. No sampling or file writes.",
             inputs=[
                 io.String.Input("draft", default=EXAMPLE_DRAFT, multiline=True, tooltip="Layout Editor / Prompt Enhancer draft, in top-left pixel coordinates."),
@@ -91,7 +91,7 @@ class HaDeSMossImageAudit(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
-            node_id="HaDeSMossImageAudit", display_name="MOSS Image Audit", category="HaDeS/MOSS Dev Tools", is_output_node=True,
+            node_id="HaDeSMossImageAudit", display_name="MOSS Image Audit", category="HaDeS/MOSS/6 Dev Tools", is_output_node=True,
             description="Measures paired RGB images globally and inside/outside a mask. No resizing, alignment, quality score or automatic edit verdict. CPU analysis; no model loading.",
             inputs=[
                 io.Image.Input("reference"), io.Image.Input("candidate"),

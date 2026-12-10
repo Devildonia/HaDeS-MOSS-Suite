@@ -164,7 +164,7 @@ class HaDeSMossImageCompare:
     RETURN_NAMES = ("diff", "changed", "info")
     OUTPUT_NODE = True
     FUNCTION = "compare"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/5 Compare and Check"
     DESCRIPTION = ("Two images under one slider, and what changed between them in numbers: how much (mean and largest difference, PSNR, "
                    "SSIM), where (share of pixels, box, heat map, mask), sharpness and colour; with a mask, inside and outside it. "
                    "The figures say how much and where the images differ, not which is better.")

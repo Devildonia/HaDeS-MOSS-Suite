@@ -209,11 +209,11 @@ class HaDeSMossCompareSheet:
                                                                     "without names. The PNG keeps no names, no key and no workflow; the key, "
                                                                     "names and workflow go to a separate <sheet>_key.json next to it and to "
                                                                     "the info output. Pick your favourite before opening the key."})
-        optional["blind_seed"] = ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFF, "tooltip": "Order of the blind shuffle; change it "
+        optional["blind_seed"] = ("INT", {"advanced": True, "default": 0, "min": 0, "max": 0xFFFFFFFF, "tooltip": "Order of the blind shuffle; change it "
                                                                                               "for a new order of the same images."})
         optional["footer"] = ("STRING", {"default": "", "multiline": True, "tooltip": "Text under the sheet. Empty: seed and prompt read from the "
                                                                                        "branch infos (KSampler and Prompt Enhancer) when connected."})
-        optional["write_metadata"] = ("BOOLEAN", {"default": True, "tooltip": "On: the Suite's own metadata goes into the PNG (labels, files, branch settings). Off: only what embed_workflow allows. Labels drawn on the sheet stay, they are pixels."})
+        optional["write_metadata"] = ("BOOLEAN", {"advanced": True, "default": True, "tooltip": "On: the Suite's own metadata goes into the PNG (labels, files, branch settings). Off: only what embed_workflow allows. Labels drawn on the sheet stay, they are pixels."})
         return {
             "required": {
                 "image_A": ("IMAGE", {"tooltip": "Image A, the leftmost. Its height sets the sheet's height; other images are scaled to it."}),
@@ -230,7 +230,7 @@ class HaDeSMossCompareSheet:
     OUTPUT_TOOLTIPS = ("The labelled sheet, one per batch index.", "Files saved and labels used, for Suite Telemetry.")
     FUNCTION = "compare"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/5 Compare and Check"
     DESCRIPTION = ("Puts up to four images side by side, A to D, each labelled with the LoRA or model its branch used (read from the "
                    "branch's info), with seed and prompt underneath, and saves the sheet as one PNG.")
 
@@ -436,7 +436,7 @@ class HaDeSMossCompareSampler:
                        "Labels, files and every branch's settings, for Suite Telemetry (one cable for the whole comparison).")
     FUNCTION = "compare"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Samplers"
+    CATEGORY = "HaDeS/MOSS/5 Compare and Check"
     DESCRIPTION = ("Samples up to four models with the same prompt, latent, seed and settings (each exactly as the MOSS KSampler would, "
                    "turbo included) and saves them as one labelled sheet, as the MOSS Compare Sheet does. Labels come from each model's "
                    "own recipe, so switching a Multi-LoRA off compares the bare model without rewiring.")

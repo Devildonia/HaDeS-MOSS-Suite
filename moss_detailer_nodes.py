@@ -12,7 +12,7 @@ import comfy.model_management
 import comfy.utils
 import nodes
 
-from .moss_common import file_sig, format_info
+from .moss_common import decode_fitting, file_sig, format_info
 from .moss_enhancer_nodes import decode_fallback
 from .moss_lora_nodes import load_lora_patches
 
@@ -181,30 +181,26 @@ class HaDeSMossFaceDetailer:
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": True,
                                  "tooltip": "Seed of the first face; each next face uses seed + 1, + 2, ..."}),
                 "denoise": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01,
-                                      "tooltip": "How much of each face is redrawn. Measured with Turbo Base v2.0, 8 steps, crop 1024, on 12 full-body "
-                                                 "images, sweep made with Impact FaceDetailer at the same settings: 0.40 kept the face closest to the original "
-                                                 "(ArcFace mean 0.78), 0.55 was picked in blind pairs but moved some faces (mean 0.66, two below 0.6), 0.50 sat "
-                                                 "between (mean 0.71, none below 0.6). This node at 0.50: mean 0.68, lowest 0.57, one face below 0.6, "
-                                                 "indistinguishable from Impact in a blind review (tools/RESULTS.md). 0 leaves the image as it is."}),
+                                      "tooltip": "How much of each face is redrawn; 0 leaves the image as it is. Measured with Turbo Base v2.0, 8 steps, 12 "
+                                                 "images (ArcFace likeness, sweep on Impact FaceDetailer at the same settings): 0.40 mean 0.78, 0.50 0.71, 0.55 "
+                                                 "0.66 but picked in blind pairs; this node at 0.50: 0.68 (tools/RESULTS.md)."}),
                 "steps": ("INT", {"default": 8, "min": 1, "max": 100, "tooltip": "8 with a turbo LoRA (measured). With the turbo input "
                                                                                    "connected, the turbo node's steps are used instead."}),
                 "cfg": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 20.0, "step": 0.1, "round": 0.01,
                                   "tooltip": "1 with a turbo LoRA (measured). With the turbo input connected, the turbo node's CFG is used instead."}),
                 "crop_factor": ("FLOAT", {"default": 1.6, "min": 1.0, "max": 4.0, "step": 0.1,
                                           "tooltip": "How much of the face's surroundings each crop takes: the face box times this. 1.6 is what was measured."}),
-                "crop_size": ("INT", {"default": 1024, "min": 512, "max": 2048, "step": 16,
+                "crop_size": ("INT", {"advanced": True, "default": 1024, "min": 512, "max": 2048, "step": 16,
                                       "tooltip": "Long side each crop is sampled at. 1024 (about 1 MP for a square crop) is what was measured; "
                                                  "a face whose crop is already larger is left as it is."}),
-                "feather": ("INT", {"default": 20, "min": 0, "max": 128,
+                "feather": ("INT", {"advanced": True, "default": 20, "min": 0, "max": 128,
                                     "tooltip": "Soft edge, in pixels of the image, where the redrawn face meets the original."}),
-                "max_faces": ("INT", {"default": 8, "min": 1, "max": 64, "tooltip": "How many faces (or hands) are redrawn, the largest first; "
+                "max_faces": ("INT", {"advanced": True, "default": 8, "min": 1, "max": 64, "tooltip": "How many faces (or hands) are redrawn, the largest first; "
                                                                                      "one skipped for its size does not count. The rest are left as they are."}),
                 "target": (list(TARGETS), {"default": "face",
-                                           "tooltip": "What is redrawn. face: each face. eyes: only the eyes, found by Qwen inside each face's crop "
-                                                      "(91 % of the eyes found there, 46 % on the whole image). hands: each hand (Qwen found 52 of the 54 "
-                                                      "hands Impact's hand model found, and hands it missed). Blind review on 48 images with hard hands: "
-                                                      "eyes clearly better, hands more subtly (nails, detail) (tools/RESULTS.md). For several, chain one "
-                                                      "detailer per target."}),
+                                           "tooltip": "What is redrawn: face, eyes (found inside each face's crop: 91 % of the eyes, 46 % on the whole image) or "
+                                                      "hands. Blind review on 48 images: eyes clearly better, hands more subtly (tools/RESULTS.md). For several, "
+                                                      "chain one detailer per target."}),
             },
             "optional": {
                 "turbo": ("MOSS_TURBO", {"tooltip": "Optional: a MOSS Turbo LoRA, applied as in the MOSS KSampler (its steps, CFG, sampler and "
@@ -215,7 +211,7 @@ class HaDeSMossFaceDetailer:
     RETURN_TYPES = ("IMAGE", "MASK", "IMAGE", "STRING")
     RETURN_NAMES = ("image", "mask", "boxes", "info")
     FUNCTION = "detail"
-    CATEGORY = "HaDeS/MOSS Samplers"
+    CATEGORY = "HaDeS/MOSS/2 Fix and Guide"
     DESCRIPTION = ("Face, eye and hand fixer for MOSS-Image: Qwen3.5 (the text encoder) finds the faces (or hands), each is cropped, sampled "
                    "again at about 1 MP and pasted back with a soft edge; target eyes redraws only the eyes inside each face's crop. No YOLO / "
                    "SAM files. boxes shows what was found (grey: skipped).")
@@ -291,7 +287,7 @@ class HaDeSMossFaceDetailer:
                 face_seed = (int(seed) + n) % SEED_RANGE
                 done = nodes.common_ksampler(model, face_seed, steps, cfg, sampler_name, scheduler, positive, negative, latent,
                                              denoise=denoise)[0]
-                redrawn = vae.decode(done["samples"])
+                redrawn = decode_fitting(vae, done["samples"])[0]
                 if redrawn.ndim == 5:
                     redrawn = redrawn.reshape(-1, *redrawn.shape[-3:])
                 redrawn = scale(redrawn[:1, :, :, :3].float().cpu(), cw, ch)

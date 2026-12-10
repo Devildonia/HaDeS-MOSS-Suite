@@ -706,7 +706,7 @@
     }
    ],
    "widgets_values": [
-    "diffusion_models/MOSS_merge_HMS_v1",
+    "MOSS_merge_HMS_v1",
     "HMS v1 (W4A8 / W6A8, calibrated)",
     true,
     "HaDeS",

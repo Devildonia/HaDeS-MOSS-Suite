@@ -13,8 +13,8 @@ import latent_preview
 import nodes
 from comfy_extras.nodes_slg import SkipLayerGuidanceDiTSimple
 
-from .moss_common import file_sig, format_info, parse_info_meta
-from .moss_lora_nodes import load_lora_patches
+from .moss_common import decode_fitting, file_sig, format_info, parse_info_meta
+from .moss_lora_nodes import load_lora_patches, turbo_recipe
 
 # single block, start / end of the negative-pass skip; "Base template" is SkipLayerGuidanceDiTSimple as the official
 # image_moss_image_base_t2i workflow sets it
@@ -285,8 +285,9 @@ def ksample_sigmas(model, seed, steps, cfg, sampler_name, scheduler, positive, n
     return out
 
 
-# the settings the turbo LoRAs were trained and measured at (tools/RESULTS.md, "Our own few-step LoRA"); the node's defaults
-TURBO_SETTINGS = {"steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"}
+# the settings the turbo LoRAs were trained and measured at (tools/RESULTS.md, "Our own few-step LoRA"); steps / cfg 0 = auto:
+# what the LoRA file asks for (turbo_recipe). Saved workflows keep the 4 / 1 they were saved with.
+TURBO_SETTINGS = {"steps": 0, "cfg": 0.0, "sampler_name": "euler", "scheduler": "simple"}
 
 
 class HaDeSMossTurbo:
@@ -295,25 +296,21 @@ class HaDeSMossTurbo:
         return {
             "required": {
                 "lora_name": (folder_paths.get_filename_list("loras"), {
-                    "tooltip": "A few-step MOSS-Image LoRA, e.g. HaDeS MOSS Turbo, Turbo Diverse or Turbo 8-steps (Hugging Face), measured on SFT "
-                               "at CFG 1, euler / simple, strength 1.0. At 4 steps Turbo held text best (layout JSON 6 / 6, 16:9 poster 3 / 3) "
-                               "and Turbo Diverse kept SFT's spread of faces on an open prompt; Turbo 8-steps at 8 steps beat akhaliq's 4-step "
-                               "LoRA 18 to 5 in blind pairs and matched lodestones' Base / Kromoss 8-step LoRA run on SFT up to 1024 (tools/RESULTS.md)."}),
+                    "tooltip": "A few-step MOSS-Image LoRA, e.g. HaDeS MOSS Turbo (Hugging Face). With steps / cfg at 0 the node uses the "
+                               "settings written in the file. Turbo 8-steps beat akhaliq's 4-step LoRA 18 to 5 in blind pairs "
+                               "(tools/RESULTS.md)."}),
                 "strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 2.0, "step": 0.01,
                                        "tooltip": "1.0 is the only strength measured. 0 applies nothing: the KSampler then uses its own settings."}),
-                "steps": ("INT", {"default": TURBO_SETTINGS["steps"], "min": 1, "max": 50,
-                                  "tooltip": "4 for Turbo and Turbo Diverse, 8 for Turbo 8-steps: the counts measured. At 1024 Turbo and "
-                                             "Turbo Diverse give 6-10% less colour than SFT at 4 steps (6-14% at 2048) and are back near it at 8 (only colour measured "
-                                             "at 8 for them). Other counts run, their quality is untested (tools/RESULTS.md)."}),
+                "steps": ("INT", {"default": TURBO_SETTINGS["steps"], "min": 0, "max": 50,
+                                  "tooltip": "0 = auto: the count the LoRA file's metadata gives (8 for Turbo v1.0 / v2.0 and Faithful, 4 for "
+                                             "Turbo v0.6 and Fast), or 'N steps' in its file name; info says which. Other counts run, their "
+                                             "quality is untested (tools/RESULTS.md)."}),
             },
             "optional": {
-                "cfg": ("FLOAT", {"default": TURBO_SETTINGS["cfg"], "min": 1.0, "max": 6.0, "step": 0.05, "round": 0.01,
-                                  "tooltip": "1.0 is what the turbo LoRAs were trained at. Above 1 the negative prompt takes part and each step runs "
-                                             "the model twice (about 1.9x the time). Measured with one seed per prompt: Turbo 8-steps at 1.5 rendered "
-                                             "10 hard prompts on SFT and Base without burning; on a merge with a turbo baked in, 1.25-1.5 brought back "
-                                             "prompt details lost at 1.0, saturation rose with every step and 2.5 looked overdone; texture-heavy "
-                                             "prompts looked better at 1.0-1.2 (tools/RESULTS.md, \"Turbo LoRAs above CFG 1\"). Up to 6 for LoRAs made for CFG "
-                                             "above 1, such as Turbo Faithful (its recipe is CFG 2, the advanced examples use 3); above 3 is untested."}),
+                "cfg": ("FLOAT", {"default": TURBO_SETTINGS["cfg"], "min": 0.0, "max": 6.0, "step": 0.05, "round": 0.01,
+                                  "tooltip": "0 = auto: the CFG the LoRA file's metadata gives (1 for the Turbo LoRAs, 2 for Faithful; 1 when only "
+                                             "the file name gives the steps). Above 1 each step runs the model twice (about 1.9x the time); Turbo "
+                                             "8-steps at 1.5 rendered 10 hard prompts without burning (tools/RESULTS.md, \"Turbo LoRAs above CFG 1\")."}),
                 "sampler_name": (comfy.samplers.KSampler.SAMPLERS, {"default": TURBO_SETTINGS["sampler_name"],
                                                                     "tooltip": "euler: what the turbo LoRAs were trained and measured with; er_sde was used in the CFG runs above."}),
                 "scheduler": (comfy.samplers.KSampler.SCHEDULERS, {"default": TURBO_SETTINGS["scheduler"],
@@ -329,10 +326,10 @@ class HaDeSMossTurbo:
     RETURN_TYPES = ("MOSS_TURBO", "STRING")
     RETURN_NAMES = ("turbo", "info")
     FUNCTION = "pick"
-    CATEGORY = "HaDeS/MOSS Samplers"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = ("Few-step LoRA for the MOSS KSampler's turbo input: the KSampler applies it to its model and samples at this node's "
-                   "steps, CFG, sampler and scheduler (by default the settings the LoRAs were trained at: 4 steps, CFG 1, euler / simple), "
-                   "whatever its own widgets say. Switched off (enabled), the KSampler uses its own settings.")
+                   "steps, CFG, sampler and scheduler, whatever its own widgets say. Steps and CFG at 0 (auto) take what the LoRA file "
+                   "asks for, and its shift when the KSampler's flow_shift is 0. Switched off (enabled), the KSampler uses its own settings.")
 
     @classmethod
     def IS_CHANGED(cls, lora_name=None, **kwargs):
@@ -341,12 +338,28 @@ class HaDeSMossTurbo:
 
     def pick(self, lora_name, strength, steps=TURBO_SETTINGS["steps"], cfg=TURBO_SETTINGS["cfg"], sampler_name=TURBO_SETTINGS["sampler_name"],
              scheduler=TURBO_SETTINGS["scheduler"], enabled=True):
+        steps, cfg, shift, auto = int(steps), float(cfg), None, ""
+        if steps <= 0 or cfg <= 0.0:
+            recipe = turbo_recipe(lora_name)
+            if recipe is None and not (enabled and float(strength) != 0.0):
+                recipe = {"steps": max(steps, 0), "cfg": max(cfg, 0.0), "shift": None, "source": "file: it names no steps (unused while off)"}
+            if recipe is None:
+                raise ValueError(f"HaDeS MOSS Turbo LoRA: '{lora_name}' says nothing about its steps (no settings in its metadata, no "
+                                 "'N steps' in its name), so auto cannot pick them; set steps and cfg on the Turbo LoRA node.")
+            steps = recipe["steps"] if steps <= 0 else steps
+            cfg = recipe["cfg"] if cfg <= 0.0 else cfg
+            shift = recipe["shift"]
+            auto = f"\nauto from the {recipe['source']}"
         state = "" if enabled else " | off: the KSampler uses its own settings"
-        info = format_info(f"HaDeS MOSS Turbo LoRA | {lora_name} | strength {float(strength):g} | {int(steps)} steps, CFG {float(cfg):g}, "
-                           f"{sampler_name} / {scheduler}{state}", "turbo", lora=lora_name, strength=float(strength), steps=int(steps),
-                           cfg=float(cfg), sampler=sampler_name, scheduler=scheduler, enabled=bool(enabled))
-        return ({"lora_name": lora_name, "strength": float(strength), "steps": int(steps), "cfg": float(cfg), "sampler_name": sampler_name,
-                 "scheduler": scheduler, "enabled": bool(enabled)}, info)
+        info = format_info(f"HaDeS MOSS Turbo LoRA | {lora_name} | strength {float(strength):g} | {steps} steps, CFG {cfg:g}, "
+                           f"{sampler_name} / {scheduler}{'' if shift is None else f', shift {shift:g}'}{state}{auto}", "turbo", lora=lora_name,
+                           strength=float(strength), steps=steps, cfg=cfg, sampler=sampler_name, scheduler=scheduler, enabled=bool(enabled),
+                           **({"auto": True} if auto else {}), **({"shift": shift} if shift is not None else {}))
+        out = {"lora_name": lora_name, "strength": float(strength), "steps": steps, "cfg": cfg, "sampler_name": sampler_name,
+               "scheduler": scheduler, "enabled": bool(enabled)}
+        if shift is not None:
+            out["shift"] = shift  # the KSampler uses it when its flow_shift is 0 (the model's own)
+        return (out, info)
 
 
 class HaDeSMossKSampler:
@@ -368,32 +381,26 @@ class HaDeSMossKSampler:
                                                                                "equally clean in tests; which looks better is not measured."}),
                 "scheduler": (comfy.samplers.KSampler.SCHEDULERS, {"default": "simple"}),
                 "denoise": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01,
-                                      "tooltip": "Below 1, how much of the input latent is redrawn. With denoise_mode steps / denoise (core) ComfyUI "
-                                                 "builds int(steps / denoise) steps and runs the last ones, so at few steps it moves in jumps: at 4 "
-                                                 "steps 0.7 and 0.8 give the same image and 0.9 starts from pure noise (the input is ignored). info "
-                                                 "and Suite Telemetry show the start sigma actually used."}),
+                                      "tooltip": "Below 1, how much of the input latent is redrawn. With denoise_mode core it moves in jumps at few steps (at 4 "
+                                                 "steps 0.7 and 0.8 give the same image, 0.9 ignores the input); exact changes smoothly. info shows the start "
+                                                 "sigma used."}),
                 "flow_shift": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 20.0, "step": 0.1,
                                          "tooltip": "0 keeps the model's own shift (5.0). Measured from 768 to 2048 px, 5.0 stays clean at every size and raising it "
                                                     "changes the image less than a new seed (tools/RESULTS.md)."}),
-                "slg": (list(SLG_MODES), {"default": "off",
+                "slg": (list(SLG_MODES), {"advanced": True, "default": "off",
                                           "tooltip": "Skip-layer guidance on the negative pass. Measured on SFT and Base, block 22 did not change text accuracy "
                                                      "(both models spelled every test string right without it); on photos it changed details, "
                                                      "and on Base one face entirely (tools/RESULTS.md)."}),
             },
             "optional": {
                 "vae": ("VAE", {"tooltip": "Optional: also decode the result. Needed when the image output is connected."}),
-                "denoise_mode": ([DENOISE_CORE, DENOISE_EXACT], {"default": DENOISE_CORE, "tooltip":
-                    "steps / denoise (core): the stock KSampler's schedule. exact: denoise is a point on the model's noise-time axis and every "
-                    "step runs from there (start sigma = percent_to_sigma(1 - denoise), the scheduler's spacing kept), so it is continuous at few "
-                    "steps; at denoise 1 both are the same. Measured on img2img with Turbo v1.0 at 4 and 8 steps (four inputs, tools/RESULTS.md): "
-                    "up to 0.5 both modes give the same image; above it exact rose smoothly with every 0.1, where core repeated 0.7 at 0.8 "
-                    "(4 steps) and ignored the input at 0.9 (4 and 8 steps); exact 0.9 (sigma 0.978) kept a poster's layout and text, "
-                    "photographs became new scenes."}),
-                "turbo": ("MOSS_TURBO", {"tooltip": "Optional: a MOSS Turbo LoRA. When connected, the LoRA is applied to the model and the KSampler "
-                                                    "samples with SLG off and the turbo node's steps, CFG, sampler and scheduler (4, 1, euler / simple "
-                                                    "by default), ignoring those widgets (unless the turbo node is switched off or at strength 0); "
-                                                    "seed, denoise and flow_shift still apply. Measured at 4 or 8 steps, denoise 1.0 (Turbo 8-steps also at "
-                                                    "0.25 / 0.40 on a 2x-upscaled image) and the model's shift 5.0 (tools/RESULTS.md)."}),
+                "denoise_mode": ([DENOISE_CORE, DENOISE_EXACT], {"advanced": True, "default": DENOISE_CORE, "tooltip":
+                    "steps / denoise (core): the stock KSampler's schedule, which moves in jumps at few steps. exact: every step "
+                    "runs from the denoise point on the noise axis, so it changes smoothly. With Turbo v1.0 on img2img both matched"
+                    " up to 0.5; above it core repeated 0.7 at 0.8 (4 steps) and ignored the input at 0.9 (tools/RESULTS.md)."}),
+                "turbo": ("MOSS_TURBO", {"tooltip": "Optional MOSS Turbo LoRA: applied to the model, and sampling uses the turbo node's steps, CFG, sampler and "
+                                                    "scheduler with SLG off, ignoring those widgets (unless the turbo is off or at strength 0). Seed, denoise and "
+                                                    "flow_shift still apply."}),
             },
             "hidden": {"prompt": "PROMPT", "unique_id": "UNIQUE_ID"},
         }
@@ -401,7 +408,7 @@ class HaDeSMossKSampler:
     RETURN_TYPES = ("LATENT", "IMAGE", "STRING")
     RETURN_NAMES = ("latent", "image", "info")
     FUNCTION = "sample"
-    CATEGORY = "HaDeS/MOSS Samplers"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = "KSampler with the official MOSS-Image settings as defaults, optional shift and SLG, optional decode, and the settings used in info."
 
     def sample(self, model, positive, negative, latent_image, seed, steps, cfg, sampler_name, scheduler, denoise, flow_shift, slg, vae=None,
@@ -417,6 +424,8 @@ class HaDeSMossKSampler:
             load_lora_patches(turbo["lora_name"], model)
             model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, turbo["lora_name"], turbo["strength"])[0]
             steps, cfg, sampler_name, scheduler, slg = turbo["steps"], turbo["cfg"], turbo["sampler_name"], turbo["scheduler"], "off"
+            if flow_shift <= 0.0 and turbo.get("shift"):
+                flow_shift = float(turbo["shift"])  # auto: the shift the LoRA file asks for (Turbo Faithful 9); a set flow_shift wins
         check_control_adapter(model, positive, negative)
         m = with_shift(model, flow_shift)
         if SLG_MODES[slg] is not None:
@@ -433,7 +442,7 @@ class HaDeSMossKSampler:
             out = nodes.common_ksampler(m, seed, steps, cfg, sampler_name, scheduler, positive, negative, latent_image, denoise=denoise)[0]
             sigma0, ran = (0.0, 0) if denoise <= 0.0 else report_safely(lambda: run_schedule(ms, sampler_name, scheduler, steps, denoise),
                                                                          (None, steps), "the start sigma")
-        image = vae.decode(out["samples"]) if vae is not None else None
+        image, decode_note = decode_fitting(vae, out["samples"]) if vae is not None else (None, None)
         if image is not None and image.ndim == 5:  # video-shaped VAE output
             image = image.reshape(-1, *image.shape[-3:])
         shift = float(ms.shift)
@@ -441,6 +450,9 @@ class HaDeSMossKSampler:
         text = (f"HaDeS MOSS KSampler | {w}x{h} | {sampler_name} / {scheduler} | {steps} steps | CFG {cfg:.2f} | shift {shift:g} | "
                 f"denoise {denoise:.2f}{' exact' if exact else ''} (start sigma {'not computed' if sigma0 is None else f'{sigma0:.3f}'}) | SLG {slg} | seed {seed}")
         extra = {"denoise_mode": "exact" if exact else "core", "start_sigma": None if sigma0 is None else round(sigma0, 4)}
+        if decode_note:
+            text += f"\n{decode_note}"
+            extra["decode"] = "tiled"
         if ran != steps:
             extra["steps_run"] = ran  # e.g. a scheduler that merges duplicate sigmas, or denoise 0 (the latent passes through)
         if not exact and 0.0 < denoise < 0.9999:
@@ -470,7 +482,7 @@ class HaDeSMossSamplerMetadata:
                                                                  "\"HaDeS-MOSS-Turbo-v0.6.safetensors:1\"), empty otherwise.",
                        "The values read, for Suite Telemetry.")
     FUNCTION = "read"
-    CATEGORY = "HaDeS/MOSS Samplers"
+    CATEGORY = "HaDeS/MOSS/5 Compare and Check"
     DESCRIPTION = "The settings a MOSS KSampler actually sampled with, read from its info output, for image-saver metadata (turbo LoRA included)."
 
     def read(self, info):
@@ -516,12 +528,10 @@ class HaDeSMossDraftPreview:
                                  "tooltip": "Use the final KSampler's seed (convert both to inputs and link one seed): the draft predicts "
                                             "the final for that seed."}),
                 "final": ([FINAL_25, FINAL_TURBO], {"default": FINAL_25, "tooltip":
-                    "How the final is made. 25-step final (Base / SFT): the model alone at 25 steps; the draft applies Turbo Faithful v0.1 "
-                    "inside this node only, CFG 2, shift 9. Measured on Base and SFT (12 prompts x 2 seeds, 1024): at 4 steps it kept the "
-                    "final's composition best of the drafts tried, about 4-6 times faster than the final on an RTX 5090. "
-                    "turbo final: the model already carries a turbo (a turbo LoRA or a merge with one baked in); the draft is that model at "
-                    "CFG 1 and its own shift. Measured with Turbo 8-steps v1.0 on Base: 4 steps kept the 8-step final's composition "
-                    "(tools/RESULTS.md, \"Draft preview\")."}),
+                    "How the final is made. 25-step final (Base / SFT): the draft applies Turbo Faithful v0.1 inside this node (CFG"
+                    " 2, shift 9); at 4 steps it kept the final's composition best of the drafts tried, about 4-6 times faster. "
+                    "turbo final: the model already carries a turbo; the draft is that model at CFG 1 (tools/RESULTS.md, \"Draft "
+                    "preview\")."}),
                 "steps": ("INT", {"default": 4, "min": 1, "max": 8, "tooltip":
                     "4: the measured best for both kinds of final. 2-3 are faster and further from the final."}),
             },
@@ -535,7 +545,7 @@ class HaDeSMossDraftPreview:
     RETURN_TYPES = ("IMAGE", "STRING")
     RETURN_NAMES = ("image", "info")
     FUNCTION = "draft"
-    CATEGORY = "HaDeS/MOSS Samplers"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = ("A rough, fast preview of the final image, drawn at the final's size with the final's seed and conditioning: blurrier "
                    "and darker, with the final's framing, people, objects and lettering in place. Connect its image to a Preview Image; it "
                    "does not change the model the final is sampled with.")
@@ -561,7 +571,7 @@ class HaDeSMossDraftPreview:
         check_control_adapter(model, positive, negative)
         m = with_shift(model, settings["shift"])
         out = nodes.common_ksampler(m, seed, steps, settings["cfg"], "euler", "simple", positive, negative, latent_image, denoise=1.0)[0]
-        image = vae.decode(out["samples"])
+        image = decode_fitting(vae, out["samples"])[0]
         if image.ndim == 5:
             image = image.reshape(-1, *image.shape[-3:])
         shift = float(m.get_model_object("model_sampling").shift)

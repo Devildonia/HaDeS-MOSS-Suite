@@ -172,7 +172,7 @@ class TestRegistration(unittest.TestCase):
         for node_id, cls in dev.NODE_CLASS_MAPPINGS.items():
             self.assertIs(pack.NODE_CLASS_MAPPINGS[node_id], cls)
             info = cls.GET_NODE_INFO_V1()
-            self.assertEqual(info["category"], "HaDeS/MOSS Dev Tools")
+            self.assertEqual(info["category"], "HaDeS/MOSS/6 Dev Tools")
             self.assertTrue(info["output_node"])
             self.assertTrue(info["output"])
         text = dev.HaDeSMossLayoutRegions.execute(draft(), "1").args[3]

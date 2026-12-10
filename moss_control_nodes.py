@@ -40,11 +40,9 @@ class HaDeSMossControl:
                 "vae": ("VAE",),
                 "latent": ("LATENT", {"tooltip": "The latent to generate (MOSS Latent's): the maps are resized to its size in pixels before the VAE."}),
                 "color_mode": (COLOR_MODES, {"default": "off (depth only)",
-                                             "tooltip": "off: depth only, the clothes, colors and textures stay with the prompt (the adapter was trained "
-                                                        "like that 35% of the time, its file metadata). flat regions: the color_map image (a photo too) "
-                                                        "is blurred and reduced to a few flat colors, which guide the palette and large areas. as given: "
-                                                        "the color_map as it comes, for a real segmentation map (one flat color per region); a photo "
-                                                        "here makes the adapter copy its texture."}),
+                                             "tooltip": "off: depth only; clothes, colors and textures stay with the prompt. flat regions: the color_map (a photo too) "
+                                                        "is blurred and reduced to a few flat colors that guide the palette and large areas. as given: the color_map as"
+                                                        " it is, for a real segmentation map; a photo here makes the adapter copy its texture."}),
                 "colors": ("INT", {"default": 8, "min": 2, "max": 64, "tooltip": "flat regions: number of colors."}),
                 "blur": ("FLOAT", {"default": 4.0, "min": 0.0, "max": 32.0, "step": 0.5, "tooltip": "flat regions: blur radius in pixels before the colors are reduced."}),
                 "strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 10.0, "step": 0.01,
@@ -64,7 +62,7 @@ class HaDeSMossControl:
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING", "IMAGE", "STRING")
     RETURN_NAMES = ("positive", "negative", "maps", "info")
     FUNCTION = "apply"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/2 Fix and Guide"
     DESCRIPTION = ("Color / depth control for MOSS-Image with a control adapter loaded as a LoRA (e.g. moss-color-depth-control, which widens "
                    "video_embedder to 384 channels). Works on the Prompt Enhancer's conditioning; resizes the maps in pixels to the latent "
                    "before the VAE; turns a photo into flat color regions; info for Telemetry and the Image Saver.")

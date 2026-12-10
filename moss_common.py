@@ -1,4 +1,6 @@
+import collections
 import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -42,6 +44,123 @@ def parse_info_meta(text):
                 return None
             return meta if isinstance(meta, dict) and isinstance(meta.get("node"), str) else None
     return None
+
+
+# ==============================================================================
+# INFO REGISTRY - every HaDeS node's last HADES_META, so the MOSS Image Saver can read the pipeline without Suite Telemetry
+# ==============================================================================
+_INFO_REGISTRY = collections.OrderedDict()
+_INFO_REGISTRY_MAX = 1024
+
+
+def node_signature(prompt, node_id, _memo=None):
+    """A hash of a node's class and inputs, every linked input replaced by its source's signature: the same as ComfyUI's cache
+    key in what it covers, so a node ComfyUI took from its cache (not run again) still finds the info it wrote when it ran, and
+    a node with the same id in another workflow does not."""
+    memo = {} if _memo is None else _memo
+    node_id = str(node_id)
+    if node_id in memo:
+        return memo[node_id]
+    memo[node_id] = "cycle"
+    node = (prompt or {}).get(node_id)
+    if not isinstance(node, dict):
+        memo[node_id] = "missing"
+        return "missing"
+    parts = {}
+    for k, v in sorted((node.get("inputs") or {}).items()):
+        if isinstance(v, list) and len(v) == 2 and str(v[0]) in prompt:
+            parts[k] = ["link", node_signature(prompt, v[0], memo), v[1]]
+        else:
+            parts[k] = v
+    sig = hashlib.sha1(json.dumps([node.get("class_type"), parts], sort_keys=True, default=str).encode("utf-8")).hexdigest()
+    memo[node_id] = sig
+    return sig
+
+
+def record_info(prompt, node_id, info):
+    """Called after a HaDeS node runs (the wrapper in __init__.py): keeps its HADES_META under its signature."""
+    meta = parse_info_meta(info) if isinstance(info, str) else None
+    if meta is None or not prompt or node_id is None:
+        return
+    key = node_signature(prompt, node_id)
+    _INFO_REGISTRY[key] = meta
+    _INFO_REGISTRY.move_to_end(key)
+    while len(_INFO_REGISTRY) > _INFO_REGISTRY_MAX:
+        _INFO_REGISTRY.popitem(last=False)
+
+
+def recorded_info(prompt, node_id, memo=None):
+    """The HADES_META a node of this workflow wrote when it ran with these inputs, or None."""
+    return _INFO_REGISTRY.get(node_signature(prompt, node_id, memo))
+
+
+def wrap_for_registry(cls):
+    """Makes a node class record its info output in the registry: two hidden inputs (the workflow and the node id) and a
+    function that calls the node's own and records the info. The class name, inputs and outputs do not change."""
+    names = getattr(cls, "RETURN_NAMES", None) or ()
+    if "info" not in names or getattr(cls, "_hades_registry", False) or not isinstance(getattr(cls, "FUNCTION", None), str):
+        return cls
+    index = list(names).index("info")
+    original_types = cls.INPUT_TYPES.__func__ if hasattr(cls.INPUT_TYPES, "__func__") else cls.INPUT_TYPES
+    original_name = cls.FUNCTION
+
+    def input_types(klass):
+        types = dict(original_types(klass))
+        hidden = dict(types.get("hidden") or {})
+        hidden.setdefault("hades_graph", "PROMPT")
+        hidden.setdefault("hades_node_id", "UNIQUE_ID")
+        types["hidden"] = hidden
+        return types
+
+    def run(self, *args, hades_graph=None, hades_node_id=None, **kwargs):
+        result = getattr(self, original_name)(*args, **kwargs)
+        try:
+            out = result.get("result") if isinstance(result, dict) else result
+            if isinstance(out, (tuple, list)) and len(out) > index:
+                record_info(hades_graph, hades_node_id, out[index])
+        except Exception:  # the registry never fails a node
+            logger.debug("HaDeS MOSS Suite: info not recorded for %s", cls.__name__, exc_info=True)
+        return result
+
+    cls.INPUT_TYPES = classmethod(input_types)
+    cls._hades_run = run
+    cls.FUNCTION = "_hades_run"
+    cls._hades_registry = True
+    return cls
+
+
+# ==============================================================================
+# VAE DECODE THAT FITS (1.0.7)
+# ==============================================================================
+# flux2-vae on an RTX 5090, ComfyUI's own VAE.decode (tools/RESULTS.md, "VAE decode at large sizes"): 5.65 GiB at 1024 x 1024,
+# 19.88 at 1536 x 2048, 28.62 at 2048 x 2048, 48.91 at 2048 x 3072 (4.91 GiB per megapixel + 0.456 per megapixel squared gives
+# 5.6 / 20.0 / 28.6 / 48.9), while ComfyUI planned 1.06 / 3.19 / 4.25 / 6.38. Past the card
+# the driver spills into system RAM (2048 x 3072: 48.9 GiB, 56 s, 21 GB of RAM) or stops with a CUDA error that ComfyUI's tiled retry
+# does not catch (2944 x 3840). Tiles cost colour (a 2048 x 2048 photo: 64-latent tiles 5.99 / 255 mean difference and slightly
+# darker, 96 4.90, 128 2.79), so they are used only when the whole image does not fit, the largest tile that does.
+DECODE_GIB = (4.91, 0.456)  # GiB per megapixel, per megapixel squared
+DECODE_TILES = ((128, 32, 16.74), (96, 24, 5.55), (64, 16, 1.31))  # latent tile, overlap, measured peak GiB
+
+
+def decode_fitting(vae, samples):
+    """(image, note): each image of the batch decoded whole when it fits once ComfyUI has made room for it, else in tiles; note says
+    when tiles were used (None otherwise)."""
+    h, w = samples.shape[-2] * 16, samples.shape[-1] * 16
+    mpx = w * h / 1e6
+    need = int((DECODE_GIB[0] * mpx + DECODE_GIB[1] * mpx * mpx) * 2**30)
+    device = getattr(vae, "device", None)
+    if getattr(device, "type", "cpu") == "cpu" or getattr(vae, "patcher", None) is None:
+        return vae.decode(samples), None
+    comfy.model_management.load_models_gpu([vae.patcher], memory_required=need, force_full_load=getattr(vae, "disable_offload", False))
+    free = vae.patcher.get_free_memory(device)
+    if need <= free:
+        parts = [vae.decode(samples[i:i + 1]) for i in range(samples.shape[0])]  # one at a time: the plan above is per image
+        return (parts[0] if len(parts) == 1 else torch.cat(parts, 0)), None
+    tile, overlap, peak = next(((t, o, p) for t, o, p in DECODE_TILES if p * 2**30 * 1.2 <= free), DECODE_TILES[-1])
+    note = (f"decoded in {tile * 16} px tiles: {w}x{h} needs about {need / 2**30:.0f} GiB whole, {free / 2**30:.1f} GiB free "
+            "(tiles can shift the colour slightly)")
+    logger.info("HaDeS MOSS: %s", note)
+    return vae.decode_tiled(samples, tile_x=tile, tile_y=tile, overlap=overlap), note
 
 
 def write_atomic(path, write):

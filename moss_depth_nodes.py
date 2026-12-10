@@ -147,7 +147,7 @@ class HaDeSMossDepthMap:
     RETURN_TYPES = ("IMAGE", "STRING")
     RETURN_NAMES = ("depth_map", "info")
     FUNCTION = "make"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/2 Fix and Guide"
     DESCRIPTION = ("A depth map for MOSS Control (near is white) with Depth Anything V2, its attention scaled once (comfyui_controlnet_aux "
                    "1.1.6's own node scales it twice and gives a blur with no outline on this install). transformers' model (installed "
                    "with ComfyUI) with the safetensors weights in models/depth_anything; nothing is downloaded.")

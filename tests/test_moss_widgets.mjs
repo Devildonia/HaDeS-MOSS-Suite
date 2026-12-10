@@ -364,3 +364,43 @@ test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0,
     assert.equal(Math.round(f.w), 456);  // as wide as the node
     assert.equal(context.viewFrame(480, 0, 300, 3000).h, 720);  // a tall image is capped at 720 px
 });
+
+test("advanced inputs fold: classic canvas behind the ADVANCED row, Nodes 2.0 behind its own button, saved in showAdvanced (2026-12-10)", () => {
+    const source = readFileSync(new URL("../web/moss_suite.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+    const start = source.indexOf("const alwaysShowAdvanced");
+    const end = source.indexOf("function styleWidgets(");
+    assert.ok(start > 0 && end > start);
+    let always = false;
+    const ctx = {
+        LiteGraph: { vueNodesMode: false },
+        app: { extensionManager: { setting: { get: (k) => (k === "Comfy.Node.AlwaysShowAdvancedWidgets" ? always : undefined) } } },
+        drawRowSurface: () => {}, HADES_FONT: { label: "" }, HADES_THEME: { textMuted: "" },
+    };
+    vm.runInNewContext(source.slice(start, end) + "\nthis.foldWhenAdvanced = foldWhenAdvanced; this.advancedFoldRow = advancedFoldRow;", ctx);
+    const node = { size: [380, 300], showAdvanced: false, setSize(s) { this.size = s; }, setDirtyCanvas() {}, computeSize() { return [380, 200]; } };
+    const draws = [];
+    const row = () => ({ options: {}, computeSize: () => [380, 28], draw() { draws.push(1); }, mouse: () => true });
+    const plain = ctx.foldWhenAdvanced(node, row(), { options: {} });
+    const adv = ctx.foldWhenAdvanced(node, row(), { options: { advanced: true } });
+    assert.equal(plain.computeSize(380)[1], 28);
+    assert.equal(adv.options.advanced, true);  // Nodes 2.0 folds the row with its own button
+    assert.equal(adv.computeSize(380)[1], -4);  // classic canvas, folded
+    adv.draw(); assert.equal(draws.length, 0);
+    assert.equal(adv.mouse(), false);
+    node.showAdvanced = true;
+    assert.equal(adv.computeSize(380)[1], 28);
+    node.showAdvanced = false; always = true;
+    assert.equal(adv.computeSize(380)[1], 28);  // Comfy.Node.AlwaysShowAdvancedWidgets
+    always = false; ctx.LiteGraph.vueNodesMode = true;
+    assert.equal(adv.computeSize(380)[1], 28);  // Vue decides there, from options.advanced
+    const fold = ctx.advancedFoldRow(node, 2);
+    assert.equal(fold.computeSize(380)[1], -4);  // no ADVANCED row in Nodes 2.0
+    ctx.LiteGraph.vueNodesMode = false;
+    assert.equal(fold.computeSize(380)[1], 22);
+    fold.draw({ save() {}, restore() {}, fillText() {} }, node, 380, 0);
+    assert.equal(fold.mouse({ type: "pointerdown" }, [100, 10], node), true);
+    assert.equal(node.showAdvanced, true);
+    assert.equal(fold.mouse({ type: "pointerdown" }, [100, 10], node), true);
+    assert.equal(node.showAdvanced, false);
+    assert.equal(node.size[1], 200);  // folding shrinks the node back to its rows
+});

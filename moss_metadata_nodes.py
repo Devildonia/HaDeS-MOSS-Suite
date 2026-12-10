@@ -486,7 +486,7 @@ class HaDeSMossMetadataReader:
     RETURN_NAMES = ("info", "metadata_json")
     FUNCTION = "read"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/4 Models"
     DESCRIPTION = ("Shows what a LoRA or model file says about itself (its safetensors metadata) and what its tensors show (size, dtypes, layers, "
                    "LoRA rank, MOSS-Image layout). Reads the header only, not the weights. For LoRAs made with the Suite's Merger, Resize and "
                    "Extractor, and models saved with a recipe by the MOSS Model Saver, it follows the recipe into the source files that are "

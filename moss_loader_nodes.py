@@ -80,7 +80,7 @@ class HaDeSMossLoader:
     RETURN_TYPES = ("MODEL", "CLIP", "VAE", "STRING")
     RETURN_NAMES = ("MODEL", "CLIP", "VAE", "info")
     FUNCTION = "load"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = ("Loads the three MOSS-Image files in one node: diffusion model, text encoder (always as type moss_image) and VAE, "
                    "the same as the core Load Diffusion Model, Load CLIP and Load VAE. Checks that each one is the MOSS-Image kind and "
                    "writes their names and precision to info for Suite Telemetry.")

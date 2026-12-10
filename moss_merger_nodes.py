@@ -89,7 +89,7 @@ class HaDeSMossModelBlockMerger:
     RETURN_TYPES = ("MODEL", "STRING")
     RETURN_NAMES = ("MODEL", "info")
     FUNCTION = "merge"
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/4 Models"
     DESCRIPTION = "Merges two MOSS-Image models per layer group, lazily: no merged copy in RAM, the merge is computed when the model loads."
 
     def merge(self, model1, model2, text_embedder, time_modulation, io, recipe_override="", prompt=None, unique_id=None, **groups):
@@ -230,11 +230,10 @@ class HaDeSMossMultiModelMerger:
                 "model_2": ("MODEL",),
                 "method": (list(MULTI_MERGE_METHODS), {
                     "default": "TIES",
-                    "tooltip": "TIES: trim each task vector to its largest entries, elect a sign per entry, average the agreeing ones. "
-                               "DARE: randomly drop entries and rescale the rest (DARE-TIES then elects signs like TIES). "
-                               "Task Arithmetic: weighted average of the task vectors. Model Stock: average pulled toward base_model "
-                               "by the angle between the task vectors (ignores weights, density and scale). "
-                               "SLERP: spherical blend of model_1 and model_2 only, t = weight_2 / (weight_1 + weight_2); needs no base_model.",
+                    "tooltip": "TIES: keeps each model's largest changes and averages those that agree in sign. DARE: drops changes at random "
+                               "and rescales the rest (DARE-TIES then votes signs). Task Arithmetic: weighted average. Model Stock: average "
+                               "pulled toward base_model (ignores weights, density, scale). SLERP: spherical blend of model_1 and model_2, no "
+                               "base_model.",
                 }),
                 "density": ("FLOAT", {"default": 0.5, "min": 0.05, "max": 1.0, "step": 0.05,
                                       "tooltip": "TIES: fraction of each task vector kept (largest entries). DARE: probability of keeping each entry."}),
@@ -259,7 +258,7 @@ class HaDeSMossMultiModelMerger:
     RETURN_TYPES = ("MODEL", "STRING")
     RETURN_NAMES = ("MODEL", "info")
     FUNCTION = "merge"
-    CATEGORY = "HaDeS/MOSS Mergers"
+    CATEGORY = "HaDeS/MOSS/4 Models"
     DESCRIPTION = "Merges 2-4 MOSS-Image models with TIES, DARE, Task Arithmetic, Model Stock or SLERP, lazily (no merged copy in RAM)."
 
     def merge(self, model_1, model_2, method, density, scale, seed, weight_1, weight_2,

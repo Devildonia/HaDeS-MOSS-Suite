@@ -285,7 +285,7 @@ class HaDeSMossTextCheck:
                        "with one image, that image.")
     FUNCTION = "run"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/5 Compare and Check"
     DESCRIPTION = ("Reads the text in the image with MOSS-Image's own text encoder and compares it with the text asked for: each "
                    "layout text item inside its box, or expected texts anywhere. With a batch, every image is read and best_image is "
                    "the one with the most texts exact. Verdicts: exact (letters and digits, case and punctuation "

@@ -383,13 +383,9 @@ class HaDeSMossPromptEnhancer:
                 "idea": ("STRING", {"multiline": True, "default": "", "tooltip": "What you want, in your own words. May be empty when an image is connected. "
                                                                                   "Empty with no image in detailed mode: a random prompt, the seed "
                                                                                   "drawing its medium, subject area and place."}),
-                "mode": (MODES, {"default": "caption", "tooltip": "caption: the model writes a detailed paragraph that keeps to the idea. "
-                                                                   "detailed: a longer prompt (about 120-200 words) that may add setting, "
-                                                                   "props and story details, with light, lens or technique spelled out; "
-                                                                   "another option, not a better one. layout: it writes a pixel "
-                                                                   "Layout draft (boxes for objects and text), compiled here; the draft output also "
-                                                                   "feeds the Layout Compiler for the matching latent. as written: no generation, the "
-                                                                   "idea is encoded as typed (a plain prompt box)."}),
+                "mode": (MODES, {"default": "as written", "tooltip":"as written: no generation, the idea is encoded as typed. caption: the model writes a detailed paragraph that "
+                                                                   "keeps to the idea. detailed: a longer prompt (about 120-200 words) that may add setting and story; another "
+                                                                   "option, not a better one. layout: a pixel layout draft (boxes for objects and text), compiled here."}),
                 "width": ("INT", {"default": 1024, "min": 256, "max": 4096, "step": 16, "tooltip": "Layout mode: the canvas the boxes are drawn on. "
                                                                                                     "Use the same size for the image."}),
                 "height": ("INT", {"default": 1024, "min": 256, "max": 4096, "step": 16}),
@@ -399,7 +395,7 @@ class HaDeSMossPromptEnhancer:
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff, "control_after_generate": "fixed",
                                  "tooltip": "Starts on fixed: the same idea writes the same prompt until you change the seed (or connect the MOSS "
                                             "Latent's seed to share one value with the sampler)."}),
-                "max_tokens": ("INT", {"default": 1024, "min": 64, "max": 4096,
+                "max_tokens": ("INT", {"advanced": True, "default": 1024, "min": 64, "max": 4096,
                                        "tooltip": "Length limit of the answer. A layout with many items needs more; a cut answer cannot be parsed."}),
             },
             "optional": {
@@ -409,22 +405,18 @@ class HaDeSMossPromptEnhancer:
                                                                                      "official MOSS-Image template's. What you write here is also told "
                                                                                      "to the model as things to keep out."}),
                 "edit_format": ([EDIT_OFF] + list(EDIT_FORMATS), {"default": EDIT_OFF, "tooltip":
-                    "Edit mode, for an image-edit LoRA loaded in the Multi-LoRA: the image becomes the reference latent of both outputs (needs "
-                    "the vae input). Moss-Image-Edit: MOSS-edit and Moss-Image-Edit LoRAs (use mode 'as written' with a direct edit instruction, "
-                    "or 'caption' to have the model write the full target description). ai-toolkit (kv_cache on / off): LoRAs trained with "
-                    "ai-toolkit (e.g. the pose LoRA); the text encoder also sees the image. The same formats as the core Text Encode MOSS-Image Edit."}),
+                    "Edit mode, for an image-edit LoRA in the Multi-LoRA: the image becomes the reference latent (needs vae). "
+                    "Moss-Image-Edit: MOSS-edit / Moss-Image-Edit LoRAs, with mode 'as written' and a direct instruction. "
+                    "ai-toolkit (kv_cache on / off): LoRAs trained with ai-toolkit; the text encoder also sees the image."}),
                 "vae": ("VAE", {"tooltip": "Edit mode: encodes the image as the reference latent."}),
                 "edit_megapixels": ("FLOAT", {"default": 1.0, "min": 0.25, "max": 4.0, "step": 0.05, "tooltip":
                     "Edit mode: the reference is resized to this area with its aspect kept (16 px grid); width / height out are that size, "
                     "so link them to the MOSS Latent's custom_width / custom_height to generate at the reference's size."}),
                 "style": (STYLE_CHOICES, {"default": STYLE_OFF, "tooltip":
-                    "Puts a style in front of the prompt as '<Style>. <prompt>', in every mode; with caption, detailed or layout the "
-                    "model also writes the description in that style, and it replaces any medium the idea names. random: the seed "
-                    "picks one of the list. The 295 names are styles MOSS-Image models recognise (measured on SFT, Base and Sakuga8, "
-                    "tools/RESULTS.md); how strongly each shows depends on the model and the subject. Some entries are written as "
-                    "'in a style inspired by' a franchise, studio, game or brand the model already knows: the Suite is not affiliated "
-                    "with them, and what you generate and publish is your responsibility. Names of artists are not in the list; type "
-                    "them in the idea if you want one."}),
+                    "Puts '<Style>. ' in front of the prompt in every mode; outside 'as written' the model also writes in that "
+                    "style. random: the seed picks one. The 295 names are styles MOSS-Image recognises (measured on SFT, Base and "
+                    "Sakuga8, tools/RESULTS.md). Entries 'inspired by' a franchise, studio or brand: the Suite is not affiliated "
+                    "with them, and what you publish is your responsibility. No artist names; type one in the idea if you want it."}),
             },
         }
 
@@ -435,7 +427,7 @@ class HaDeSMossPromptEnhancer:
                        "The prompt as text.", "The editable JSON draft (a caption, or the layout for the Layout Compiler).",
                        "Canvas width.", "Canvas height.", "Summary, with any changes made to a layout answer.")
     FUNCTION = "enhance"
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = ("A positive / negative prompt box that can also write the prompt: from a short idea and / or an image, with MOSS-Image's own "
                    "text encoder and instructions adapted from OpenMOSS' official prompt enhancer. Outputs the encoded conditionings for the "
                    "sampler and the text.")

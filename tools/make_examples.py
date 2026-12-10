@@ -153,8 +153,8 @@ EXAMPLES = {
         "latent": latent(seed=1013),
         "ks": ksampler(("merge", 0), ("latent", 0), seed=("latent", 4)),
         "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_merge_%seed%", "hashes": True, "embed_workflow": True}),
-        # unmute to save the merge with its recipe (output/diffusion_models; move the file to models/diffusion_models to load it)
-        "saver": ("HaDeSMossModelSaver", {"model": ("merge", 0), "recipe": ("merge", 1), "filename_prefix": "diffusion_models/MOSS_my_merge",
+        # unmute to save the merge with its recipe (into models/diffusion_models, listed by the MOSS Loader)
+        "saver": ("HaDeSMossModelSaver", {"model": ("merge", 0), "recipe": ("merge", 1), "filename_prefix": "MOSS_my_merge",
                                           "precision": "bfloat16", "include_metadata": True, "custom_author": "HaDeS", "custom_model_title": "",
                                           "rounding": "stochastic"}, MUTED),
         # unmute and pick the saved file: its size, precision and recipe (both models, every layer's ratio)
@@ -174,7 +174,7 @@ EXAMPLES = {
                                   "    a studio fisherman portrait: SFT 16, this recipe ~13-14, Base ~6. Name who you want in the prompt.\n\n"
                                   "MOSS Model Saver (muted): bfloat16 10.2 GB (stochastic rounding keeps the smallest changes; the same\n"
                                   "image as the live merge), int8 ConvRot 5.4 GB (faster, small changes). The merger's info goes into\n"
-                                  "recipe. The file lands in output/diffusion_models: move it to models/diffusion_models to load it.\n"
+                                  "recipe. The file lands in models/diffusion_models: press R and the MOSS Loader lists it.\n"
                                   "MOSS Metadata Reader (muted): pick the saved file to read its recipe back.\n"
                                   "Multi-Model Merger (muted): TIES, DARE, Task Arithmetic, Model Stock or SLERP for 2-4 models;\n"
                                   "SLERP 0.5 gave about the same image as the Block Merger with every group at 0.5.\n"
@@ -451,12 +451,10 @@ EXAMPLES = {
         "enh": prompt("Photograph of an old fisherman with a grey beard mending a net on a wooden dock at sunrise, his face and weathered "
                       "hands in view, thick wool sweater, seagulls in the background."),
         "latent": latent(seed=1013),
-        "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V10, "strength": 1.0, "steps": 8}),
+        "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V10, "strength": 1.0, "steps": 8, "cfg": 1.0}),
         "ks": with_turbo(ksampler(("load", 0), ("latent", 0), seed=("latent", 4)), sampler_name="euler"),
-        "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_%seed%", "hashes": True, "embed_workflow": True}),
-        # Telemetry gathers the settings for the saver's A1111 parameters (prompt, steps, CFG, seed, model and LoRA hashes)
-        "tel": ("HaDeSMossSuiteTelemetry", {"report_title": "HaDeS MOSS Suite Telemetry", "info_1": ("load", 3), "info_2": ("enh", 6),
-                                            "info_3": ("latent", 3), "info_4": ("ks", 2)}),
+        # 1.0.7: the Saver reads the settings from the nodes above, no Suite Telemetry (the PNG's parameters text is the same)
+        "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "filename_prefix": "MOSS/HaDeS_MOSS_%seed%", "hashes": True, "embed_workflow": True}),
         "note": ("Note", {"text": "HaDeS MOSS Suite - Basic Generation (the first video tutorial)\n\n"
                                   "MOSS Loader: MOSS-Image Base, the Qwen3.5 9B int8 text encoder and the FLUX.2 VAE.\n"
                                   "MOSS Prompt Enhancer, 'as written': your sentence is the prompt.\n"
@@ -464,12 +462,12 @@ EXAMPLES = {
                                   "MOSS Turbo LoRA (Turbo 8-steps v1.0, trained for Base): 8 steps, CFG 1, euler / simple.\n"
                                   "   For 25 steps again: switch the turbo node off or unplug its wire.\n"
                                   "   With HaDeS MOSS v1.0 Turbo as the model, leave the turbo input empty: it is baked in.\n\n"
-                                  "Suite Telemetry feeds the Image Saver's metadata: the PNG gets the prompt, the settings and\n"
-                                  "   the model / LoRA hashes as A1111 parameters (the video's graph left it out).\n\n"
+                                  "MOSS Image Saver reads the nodes above: the PNG gets the prompt, the settings and\n"
+                                  "   the model / LoRA hashes as A1111 parameters, with no extra node.\n\n"
                                   "Models: the turbo LoRA in models/loras (huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo).\n"
                                   "Seed 1013 in MOSS Latent is the video's; set its after run to randomize for new images."}),
         "_layout": {"load": (0, 0), "enh": (440, 0), "latent": (940, 0), "ks": (1380, 0), "save": (1820, 0), "turbo": (940, 450),
-                    "note": (0, 360), "tel": (1820, 450)},
+                    "note": (0, 360)},
     },
     "HaDeS MOSS Suite - Control (color, depth)": {
         # the ControlNet video tutorial (tools/moss_video.py controlnet): Base + moss-color-depth-control + Turbo 8-steps v1.0,
@@ -637,7 +635,7 @@ EXAMPLES["HaDeS MOSS Suite - HMS v1 Converter"] = {
     # the eleventh video tutorial (tools/moss_video.py hms_v1): convert any BF16 MOSS-Image model or merge to ~3.96 GB HMS v1
     **loader(BASE),
     "saver": ("HaDeSMossModelSaver", {"model": ("load", 0), "clip": ("load", 1), "recipe": ("load", 3),
-                                      "filename_prefix": "diffusion_models/MOSS_Base_HMS_v1",
+                                      "filename_prefix": "MOSS_Base_HMS_v1",
                                       "precision": "HMS v1 (W4A8 / W6A8, calibrated)", "include_metadata": True,
                                       "hms_steps": 25, "hms_cfg": 2.5, "hms_sampler": "er_sde", "hms_scheduler": "simple"}),
     "info_prev": ("PreviewAny", {"source": ("saver", 2)}),
@@ -649,7 +647,7 @@ EXAMPLES["HaDeS MOSS Suite - HMS v1 Converter"] = {
                               "   - Base / SFT: 25 steps, CFG 2.5, er_sde / simple\n"
                               "   - Turbo models: 8 steps, CFG 1.0, euler / simple\n"
                               "   - Bulle d'Encre: 15 steps, CFG 2.5, euler / simple\n"
-                              "4. Output: ~3.96 GB safetensors in ComfyUI/output/diffusion_models, loadable with stock Load Diffusion Model.\n"
+                              "4. Output: ~3.96 GB safetensors in models/diffusion_models, loadable with stock Load Diffusion Model.\n"
                               "   On RTX 5090: conversion takes 8-10 min (~25 GB VRAM peak); inference uses ~11.6 GB VRAM and is ~2x faster.\n"
                               "   Note: HMS v1 is a practical alternative to save VRAM; it never replaces full BF16 if you have the memory."}),
     "_layout": {"note": (0, -480), "load": (0, 0), "saver": (460, 0), "info_prev": (940, 0)},
@@ -770,7 +768,7 @@ EXAMPLES["HaDeS MOSS Suite - Merge Lab"] = {
     **telemetry(("load", 3), ("enh", 6), ("merge", 1), ("slerp", 1), ("latent", 3)),
     # 3. (muted) keep the winner: HMS v1 calibrated on the merge itself, then its recipe read back from the file
     "saver": ("HaDeSMossModelSaver", {"model": ("merge", 0), "clip": ("load", 1), "recipe": ("merge", 1),
-                                      "filename_prefix": "diffusion_models/MOSS_merge_HMS_v1", "precision": "HMS v1 (W4A8 / W6A8, calibrated)",
+                                      "filename_prefix": "MOSS_merge_HMS_v1", "precision": "HMS v1 (W4A8 / W6A8, calibrated)",
                                       "include_metadata": True, "custom_author": "HaDeS", "custom_model_title": "", "rounding": "stochastic",
                                       "hms_steps": 25, "hms_cfg": 2.5, "hms_sampler": "er_sde", "hms_scheduler": "simple"}, MUTED),
     "saver_info": ("PreviewAny", {"source": ("saver", 2)}, MUTED),

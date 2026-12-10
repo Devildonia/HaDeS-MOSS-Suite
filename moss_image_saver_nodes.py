@@ -1,5 +1,6 @@
 """MOSS Image Saver: a PNG with the generation settings written as A1111 "parameters" (the text Civitai and most image
-browsers read), taken from Suite Telemetry's json output, plus ComfyUI's own prompt / workflow chunks."""
+browsers read), taken from the HaDeS nodes upstream of the images (or from Suite Telemetry's json output when it is connected),
+plus ComfyUI's own prompt / workflow chunks."""
 import hashlib
 import json
 import os
@@ -13,7 +14,7 @@ from PIL.PngImagePlugin import PngInfo
 import folder_paths
 from comfy.cli_args import args
 
-from .moss_common import file_sig, format_info, parse_info_meta, save_png
+from .moss_common import file_sig, format_info, parse_info_meta, recorded_info, save_png
 
 # sha256 per file, kept while the file is unchanged (same size and modification time) for this ComfyUI session
 _HASHES = {}
@@ -43,6 +44,106 @@ def read_metas(text):
     if meta is not None:
         return [meta]
     raise ValueError("HaDeS MOSS Image Saver: connect Suite Telemetry's json output (or the info output of a HaDeS MOSS node) to metadata.")
+
+
+# nodes whose info is not part of the image's pipeline (reports about it), and the sampling nodes a stage stops at
+_NOT_PIPELINE = {"telemetry", "image_saver"}
+_SAMPLERS = {"ksampler", "compare_sampler", "draft_preview", "face_detailer"}
+
+
+def _linked(node):
+    """The source node ids of a node's linked inputs, in input order."""
+    return [str(v[0]) for v in (node.get("inputs") or {}).values() if isinstance(v, list) and len(v) == 2 and isinstance(v[0], (str, int))]
+
+
+def _expand(meta):
+    """A Compare Sampler's info and the node infos of every model it sampled, as Suite Telemetry reads them."""
+    out = [meta]
+    if meta.get("node") == "compare_sampler" and isinstance(meta.get("branches"), dict):
+        for branch in meta["branches"].values():
+            if isinstance(branch, list):
+                out += [m for m in branch if isinstance(m, dict) and isinstance(m.get("node"), str)]
+    return out
+
+
+def graph_metas(prompt, node_id, input_name="images"):
+    """(metas, primary) read from the info registry by walking the workflow up from this node's `images` input, as if every
+    HaDeS node upstream were connected to Suite Telemetry: the infos come upstream first (a node after the nodes feeding it).
+    primary is the stage that made the image when the pipeline has more than one KSampler: the KSampler nearest to the image
+    and the nodes feeding it, without crossing another sampling node (the first stage of an upscale is not part of the second);
+    None with one KSampler, or when that stage is not one KSampler with at most one Loader and Prompt Enhancer."""
+    prompt = prompt or {}
+    node = prompt.get(str(node_id)) or {}
+    start = (node.get("inputs") or {}).get(input_name)
+    if not (isinstance(start, list) and len(start) == 2):
+        return [], None
+    memo, meta_of = {}, {}
+
+    def meta(nid):
+        if nid not in meta_of:
+            m = recorded_info(prompt, nid, memo) if nid in prompt else None
+            meta_of[nid] = m if (m and m.get("node") not in _NOT_PIPELINE) else None
+        return meta_of[nid]
+
+    order, seen = [], set()
+
+    def visit(nid, stop_at_samplers=False, root=None):
+        stack = [(nid, False)]
+        while stack:
+            cur, done = stack.pop()
+            if done:
+                order.append(cur)
+                continue
+            if cur in seen or cur not in prompt:
+                continue
+            seen.add(cur)
+            m = meta(cur)
+            if stop_at_samplers and cur != root and m and m.get("node") in _SAMPLERS:
+                continue  # another sampling stage: neither it nor what feeds only it
+            stack.append((cur, True))
+            for src in reversed(_linked(prompt[cur])):
+                stack.append((src, False))
+
+    visit(str(start[0]))
+    metas = []
+    for nid in order:
+        if meta(nid):
+            metas += [m for m in _expand(meta(nid)) if m.get("node") not in _NOT_PIPELINE]
+
+    def nearest(first_id, kind):
+        """The node of this kind nearest to first_id, breadth first up the workflow."""
+        queue, looked = [first_id], set()
+        while queue:
+            cur = queue.pop(0)
+            if cur in looked or cur not in prompt:
+                continue
+            looked.add(cur)
+            if (meta(cur) or {}).get("node") == kind:
+                return cur
+            queue += _linked(prompt[cur])
+        return None
+
+    # the KSampler that made the image, and the Prompt Enhancer on its positive input: with two Enhancers (one drafting a
+    # layout, one encoding the prompt) the A1111 prompt is the one that was sampled, so it goes first
+    near = nearest(str(start[0]), "ksampler")
+    positive = (prompt.get(near) or {}).get("inputs", {}).get("positive") if near else None
+    enh = nearest(str(positive[0]), "prompt_enhancer") if isinstance(positive, list) and len(positive) == 2 else None
+    if enh is not None and meta(enh) in metas:
+        chosen = meta(enh)
+        rest = [m for m in metas if m is not chosen]
+        at = next(i for i, m in enumerate(metas) if m.get("node") == "prompt_enhancer")  # where the first Enhancer was
+        metas = rest[:at] + [chosen] + rest[at:]
+    if sum(m.get("node") == "ksampler" for m in metas) < 2 or near is None:
+        return metas, None
+    order, seen = [], set()
+    visit(near, stop_at_samplers=True, root=near)
+    primary = [m for nid in order if meta(nid) for m in _expand(meta(nid))]
+    primary = [m for m in primary if m.get("node") not in _NOT_PIPELINE and m.get("node") != "face_detailer"
+               and (enh is None or m.get("node") != "prompt_enhancer" or m is meta(enh))]
+    counts = {n: sum(m.get("node") == n for m in primary) for n in ("ksampler", "loader", "prompt_enhancer")}
+    if counts["ksampler"] != 1 or counts["loader"] > 1 or counts["prompt_enhancer"] > 1:
+        return metas, None
+    return metas, primary
 
 
 def first(metas, node):
@@ -144,8 +245,9 @@ def recorded_sigs(metas):
     return {key: (sigs[0] if all(s == sigs[0] for s in sigs) else CONFLICT) for key, sigs in seen.items()}
 
 
-def a1111_parameters(metas, positive=None, negative=None, with_hashes=True):
-    """(parameters text, notes): prompt, 'Negative prompt:' and one settings line, as A1111 writes them."""
+def a1111_parameters(metas, positive=None, negative=None, with_hashes=True, lora_metas=None):
+    """(parameters text, notes): prompt, 'Negative prompt:' and one settings line, as A1111 writes them. lora_metas (the whole
+    pipeline, when metas is one stage of it) adds the LoRAs of the other stages to the LoRA hashes."""
     notes = []
     enh = first(metas, "prompt_enhancer")
     positive = positive if positive is not None else (enh or {}).get("prompt", "")
@@ -163,8 +265,12 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True):
         fields += [("Seed", latent.get("seed", 0)), ("Size", f"{latent['width']}x{latent['height']}")]
 
     hashes, lora_hashes = {}, []
-    sigs = recorded_sigs(metas)
-    for kind, folder, name, strength in resources(metas):
+    sigs = recorded_sigs(metas + (lora_metas or []))
+    found = resources(metas)
+    if lora_metas:  # the stage's model first, then every LoRA of the pipeline once (the stage's first)
+        names = {r[2] for r in found}
+        found += [r for r in resources(lora_metas) if r[0] == "lora" and r[2] not in names]
+    for kind, folder, name, strength in found:
         if kind == "merge":  # no single file: named after its sources, no model hash for Civitai to link
             fields.append(("Model", f"merge: {name}"))
             notes.append(f"the model is a merge made in the workflow ({name}): no model hash")
@@ -272,30 +378,27 @@ class HaDeSMossImageSaver:
                 "filename_prefix": ("STRING", {"default": "MOSS/%model%_%seed%",
                                                "tooltip": "Subfolder and name in ComfyUI/output. %seed%, %model%, %steps%, %cfg%, %sampler%, %width%, "
                                                           "%height% come from the metadata; %date:yyyy-MM-dd_hh-mm-ss% as in the core Save Image (yyyy yy MM dd hh mm ss)."}),
-                "hashes": ("BOOLEAN", {"default": True, "tooltip": "SHA256 of the model and LoRA files (the first 10 characters, AutoV2) in Model hash, "
-                                                                   "Lora hashes and Hashes, which Civitai uses to link the resources. The first save with a "
-                                                                   "model reads the whole file once (seconds for 10 GB); later saves reuse it while the "
-                                                                   "file is unchanged. Nothing is looked up online."}),
+                "hashes": ("BOOLEAN", {"advanced": True, "default": True, "tooltip": "SHA256 of the model and LoRA files (AutoV2, first 10 characters), which Civitai uses to link the resources. "
+                                                                   "The first save reads each file once (seconds for 10 GB), later saves reuse it. Nothing is looked up online."}),
                 "embed_workflow": ("BOOLEAN", {"default": True, "tooltip": "Also write ComfyUI's prompt and workflow, as the core Save Image does, "
                                                                            "so the image loads back into ComfyUI."}),
             },
             "optional": {
-                "metadata": ("STRING", {"forceInput": True, "tooltip": "Suite Telemetry's json output (it gathers the Loader, Latent, KSampler, "
-                                                                        "Multi-LoRA and Prompt Enhancer infos), or one info output connected directly. "
-                                                                        "Without it the images are still saved, with the workflow and only the prompt "
-                                                                        "texts given here as parameters."}),
-                "primary_stage_metadata": ("STRING", {"forceInput": True, "tooltip": "Optional: json from a second Suite Telemetry connected only to the "
-                                                                                      "stage this image represents. Its one KSampler and relevant Loader, "
-                                                                                      "LoRA and prompt infos supply A1111 parameters and filename tokens; "
-                                                                                      "metadata still records the complete pipeline."}),
+                "metadata": ("STRING", {"forceInput": True, "tooltip": "Optional. Not connected: the Saver reads the HaDeS nodes that made the "
+                                                                        "images (Loader, Prompt Enhancer, Latent, KSampler, LoRAs, Face Detailer). "
+                                                                        "Connected (Suite Telemetry's json, or one info output): only what it carries."}),
+                "primary_stage_metadata": ("STRING", {"forceInput": True, "tooltip": "Optional: json from a Suite Telemetry connected only to the stage "
+                                                                                      "this image represents (one KSampler); it gives the A1111 parameters and "
+                                                                                      "filename tokens. Not connected, with several KSamplers: the one nearest "
+                                                                                      "to the images and the nodes feeding it."}),
                 "positive": ("STRING", {"forceInput": True, "tooltip": "Prompt text when no Prompt Enhancer is in the pipeline (e.g. CLIPTextEncode's text)."}),
                 "negative": ("STRING", {"forceInput": True, "tooltip": "Negative prompt text when no Prompt Enhancer is in the pipeline."}),
-                "write_metadata": ("BOOLEAN", {"default": True, "tooltip": "On: the A1111 parameters (prompt, settings, model and LoRA names "
+                "write_metadata": ("BOOLEAN", {"advanced": True, "default": True, "tooltip": "On: the A1111 parameters (prompt, settings, model and LoRA names "
                                                                            "and hashes) and the Suite's metadata go into the PNG. Off: none of "
                                                                            "them; only the workflow if embed_workflow is on. Turn both off for "
                                                                            "an image with no generation data."}),
             },
-            "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO"},
+            "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO", "unique_id": "UNIQUE_ID"},
         }
 
     RETURN_TYPES = ("STRING", "STRING")
@@ -303,14 +406,22 @@ class HaDeSMossImageSaver:
     OUTPUT_TOOLTIPS = ("The A1111 parameters text written into the images.", "The files saved and what was written into them, for Suite Telemetry.")
     FUNCTION = "save"
     OUTPUT_NODE = True
-    CATEGORY = "HaDeS/MOSS Pipeline"
+    CATEGORY = "HaDeS/MOSS/1 Generate"
     DESCRIPTION = ("Saves PNG images with the generation settings as A1111 parameters (prompt, negative prompt, steps, sampler, CFG, seed, "
-                   "size, model and LoRAs with their hashes), read from Suite Telemetry, and ComfyUI's workflow.")
+                   "size, model and LoRAs with their hashes), read from the HaDeS nodes that made them, and ComfyUI's workflow.")
 
     def save(self, images, filename_prefix, hashes, embed_workflow, metadata=None, positive=None, negative=None, prompt=None,
-             extra_pnginfo=None, primary_stage_metadata=None, write_metadata=True):
+             extra_pnginfo=None, primary_stage_metadata=None, write_metadata=True, unique_id=None):
         metas = read_metas(metadata) if metadata else []
         primary = read_metas(primary_stage_metadata) if primary_stage_metadata else None
+        # 1.0.7: nothing connected to metadata: the HaDeS nodes upstream of the images, as their infos were recorded when they ran
+        from_graph = not metadata and prompt is not None and unique_id is not None
+        auto_primary = False
+        if from_graph:
+            metas, found_primary = graph_metas(prompt, unique_id)
+            if primary is None and found_primary is not None:
+                primary, auto_primary = found_primary, True
+            metadata = bool(metas)
         # nothing is written to the PNG: no file is hashed and the stage checks do not stop the save (audit 0.9.9 M9); the
         # parameters output still carries the settings, without hashes
         writing = not args.disable_metadata and bool(write_metadata)
@@ -324,11 +435,14 @@ class HaDeSMossImageSaver:
                                      f"Loader and Prompt Enhancer (found {count} {node} entries).")
         selected = primary if primary is not None else metas
         parameters, notes = a1111_parameters(selected + (later_face_passes(primary, metas) if primary is not None else []),
-                                             positive, negative, hashes)
+                                             positive, negative, hashes, lora_metas=metas if auto_primary else None)
         if primary is not None and sampled_model(primary) is None:
             notes.append("primary stage names no model (no MOSS Loader info, and the KSampler could not trace a loader): model and model hash are missing")
         if not metadata and primary is None:
-            notes.insert(0, "metadata not connected: saved without sampling settings (connect Suite Telemetry's json for them)")
+            notes.insert(0, "no HaDeS node info found upstream of the images and metadata not connected: saved without sampling settings")
+        if auto_primary:
+            notes.append(f"{sum(m.get('node') == 'ksampler' for m in metas)} KSamplers: the A1111 settings are the one nearest to the images, "
+                         "the LoRA hashes every stage's")
         if primary is None:
             stages = {n: sum(m.get("node") == n for m in metas) for n in ("ksampler", "loader")}
             if stages["ksampler"] > 1 or stages["loader"] > 1:
@@ -359,7 +473,7 @@ class HaDeSMossImageSaver:
         files = [f"{r['subfolder']}/{r['filename']}" if r["subfolder"] else r["filename"] for r in results]
         info = format_info(f"HaDeS MOSS Image Saver | {len(files)} image(s) | {files[0] if files else ''}"
                            + "".join(f"\nnote: {n}" for n in notes), "image_saver", files=files,
-                           metadata=bool(metadata), primary_stage=primary is not None, hashes=bool(hashes),
+                           metadata=bool(metadata), from_graph=from_graph, primary_stage=primary is not None, hashes=bool(hashes),
                            embed_workflow=bool(embed_workflow) and not args.disable_metadata,
                            metadata_written=not args.disable_metadata and bool(write_metadata), notes=notes)
         if notes:
