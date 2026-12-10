@@ -259,7 +259,8 @@ const INSTALLERS = {
         banner(node, {
             title: "FACE DETAILER · FIND · REDRAW",
             getStatusText: () => {
-                const dn = ` · denoise ${num(node, "denoise").toFixed(2)}`;
+                const t = widget(node, "target")?.value;
+                const dn = `${t && t !== "face" ? ` · ${t}` : ""} · denoise ${num(node, "denoise").toFixed(2)}`;
                 if (turboLinked()) return `${turboText()}${dn}`;
                 return `euler / simple · ${num(node, "steps")} steps · CFG ${num(node, "cfg").toFixed(2)}${dn}`;
             },

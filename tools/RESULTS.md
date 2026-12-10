@@ -4154,3 +4154,64 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
   smoother, with more even eyes and a cleaner mouth, and 0.55 moves the face shape and smile a little more than 0.40. The
   Laplacian sharpness inside the mask is below 1 (x0.85-0.92): it counts the grain that went away, so here it does not mean blurrier.
 - **Telemetry:** "No findings" (Loader, Prompt Enhancer, Latent, KSampler, Turbo LoRA, Face Detailer read).
+
+## Qwen as a hand and eye finder: phase 1 of the hand / eye detailer check (2026-12-10)
+
+- **Script:** `I:/HaDeS_MOSS/adetailer/hands_eyes/phase1.py` (`ref.json`, `qwen.json`, `report.txt`, `sheets/`). A clean 8189,
+  the MOSS text encoder int8 asked through the core's Generate Text (greedy, no thinking, the call MOSS Face Detailer makes),
+  boxes in 0-1000. Nothing redrawn.
+- **Images (30):** the 12 wide scenes and the 12 full-body images of the face detailer tests (seeds 7 / 8), plus 6 new half-body
+  images with the hands doing something (cup, guitar, newspaper, knife, waving, laptop; Base + Turbo Base v2.0, 8 steps, CFG 1,
+  1152 x 1536, seed 7).
+- **References:** hands = `hand_yolov8s` (Impact Pack's bbox model through ultralytics, conf >= 0.5); eyes = the two eye keypoints of
+  insightface buffalo_l `det_10g`. A hand counts as found with IoU >= 0.3, an eye when its keypoint lies inside a Qwen box.
+- Qwen once looped on one box (a wide scene: the same hand 17 times); repeated boxes (IoU > 0.9) are counted once (16 dropped).
+
+| Ask | Reference | Found | Qwen boxes | Boxes matching no reference | Time (median) |
+|---|---:|---:|---:|---:|---:|
+| Hands, whole image | 54 | 52 (96 %), IoU of the matches 0.82 (min 0.60) | 106 | 54 | 1.4 s |
+| Eyes, whole image | 158 | 72 (46 %) | 103 | 32 | 1.2 s |
+| Eyes, inside the face crop (x1.6, long side 1024, faces >= 40 px) | 70 | 64 (91 %) | 69 | 6 | 0.8 s |
+
+- **Hands, by eye** (the boxes that match no YOLO hand, on 12 of the images: f1s8, f3s8, f5s8, f4s7, h3, h4, h5, p6, s1, s4, s5,
+  s6): nearly all are real hands YOLO missed (hands in pockets, a fist at the side, a dancer's hand on a shoulder, hands on guitars
+  and at a picnic, small people in the background); 2 pairs of overlapping boxes on one hand; one of YOLO's hands is a blurred
+  background patch (h3), which Qwen did not box: of the 2 YOLO hands Qwen did not match, that one and a real hand in p3. Qwen's hand boxes: median
+  73 px long side, 67 of 106 at least 40 px, 47 at least 80 px (YOLO's: median 116 px).
+- **Eyes:** on the whole image Qwen boxes the eyes of the main faces but not those of small ones (46 %). Inside the face crop it
+  finds 91 %; the misses seen on the sheets: a man in profile (the hidden eye has a keypoint but cannot be boxed), a small dark face
+  (51 px) and a face cut by the top edge, plus boxes a little off the keypoint. Eye box width = 0.56 x the distance between the eyes
+  (median).
+- **Reading:** Qwen can box hands about as well as YOLO's hand model, and often finds hands it misses; eyes only inside the face
+  crop. Whether redrawing hands or eyes improves them is phase 2 (not measured yet): in the 2026-12-06 tests Impact's hand pass
+  did not raise the hands' sharpness, and Base + Turbo v2.0 drew no broken hands there.
+
+### Redrawing hands and eyes: phase 2 of the hand / eye detailer check (2026-12-10)
+
+- **Script:** `I:/HaDeS_MOSS/adetailer/hands_eyes/phase2.py` (`log2.json`, `det/`, blind sheets `blind_{hands,eyes}_1-6.jpg`, key
+  `blind_key.json`); lab node `I:/HaDeS_MOSS/lab_nodes/hades_lab_detailer` (not in the Suite), clean 8189.
+- **Images (48):** 24 prompts with hands doing something hard (interlaced fingers, coins in a palm, needle, piano, violin, knitting,
+  cards, chopsticks, a heart made with the hands, sign language, juggling...) x seeds 7 / 8; Base + Turbo Base v2.0, 8 steps, CFG 1,
+  1152 x 1536.
+- **Hands:** MOSS Face Detailer's code with Qwen asked for hands; crop x1.7, sampled at 1024, mask ellipse 1.41 x the box,
+  feather 20, denoise 0.50, Turbo Base v2.0 8 steps, the image's own prompt, seed 1. Hands found and redrawn in 48 of 48 images;
+  5.6 s an image (median); 46 % of the masked pixels changed (median).
+- **Eyes:** for each face Qwen finds, the face crop (x1.6, 1024), Qwen asked for the eyes on that crop, only the eyes redrawn
+  (ellipse 1.5 x each eye box, feathered), same sampling. Eyes redrawn in 43 of 48 images (none in the rest: faces turned away or
+  too small); 3.7 s an image (median); 45 % of the masked pixels changed (median).
+- Outside the masks: largest difference 19-20 / 255, in the feathered edge only.
+- **User's verdict on the blind sheets** (overall, not counted row by row): the eyes clearly better; the hands better more subtly,
+  more detailed, above all the nails.
+
+### MOSS Face Detailer `target` (eyes / hands) in the Suite (2026-12-10)
+
+- **Against the lab node** (`I:/HaDeS_MOSS/adetailer/hands_eyes/check_node.py`, `check_node.json`; 6 of the 48 images, same image,
+  prompt and seed): `hands` gives the lab's image pixel for pixel (max difference 0 in 6 of 6); `eyes` differs by at most 7-19 / 255
+  in 4 small patches (mean 0.003-0.016: the eye mask is built at the face crop's size, the lab built it at the sampling size);
+  2 of the 6 had no eyes to redraw (a pianist seen from the side, the potter's face out of frame) in both.
+- **UI (frontend 1.59.6, clean 8189, the Face Detailer example with the local file names):** classic canvas with HaDeS widgets
+  (TARGET row last, its list opened and `eyes` picked, status line shows "eyes", run: Image Saver line "eyes of 1 of 1 faces"),
+  classic canvas with standard widgets (`target` combo, stepped to `hands` with its arrow, run: "2 of 2 hands"), Nodes 2.0 / Vue
+  (list opened and `face` picked, run with `eyes` after a reload, boxes preview with the face and the two eye boxes). Save / reload
+  keeps the value; a saved workflow without `target` (widgets_values one shorter) loads as `face` with the other values in place.
+  The eye boxes were drawn filled at 6 px (the boxes are about 30 px): outlined thinner now (a sixth of the box's short side).

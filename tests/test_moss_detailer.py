@@ -41,6 +41,17 @@ class FakeClip:
         return self.answer
 
 
+class SeqClip(FakeClip):
+    """Answers in turn (the face list, then the eyes in each face's crop)."""
+
+    def __init__(self, answers):
+        super().__init__(None)
+        self.answers = list(answers)
+
+    def decode(self, ids):
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
 class FakeVae:
     """Encode: 1/16 size, 4 channels. Decode: a flat 0.9 image of the latent's size x 16."""
 
@@ -108,7 +119,7 @@ class TestNode(unittest.TestCase):
     def run_node(self, answer, image=None, **kw):
         fake_ksampler.calls = []
         image = torch.full((1, 320, 240, 3), 0.2) if image is None else image
-        args = dict(image=image, model=object(), clip=FakeClip(answer), vae=FakeVae(), positive=[[torch.zeros(1), {}]],
+        args = dict(image=image, model=object(), clip=FakeClip(answer) if answer is not None else None, vae=FakeVae(), positive=[[torch.zeros(1), {}]],
                     negative=[[torch.zeros(1), {}]], seed=5, denoise=0.5, steps=8, cfg=1.0, crop_factor=1.6, crop_size=1024,
                     feather=4, max_faces=8)
         args.update(kw)
@@ -210,6 +221,53 @@ class TestNode(unittest.TestCase):
     def test_seed_wraps_inside_the_widget_range(self):
         self.run_node("[[100, 100, 300, 300], [600, 600, 800, 800]]", seed=0xFFFFFFFFFFFFFFFF)
         self.assertEqual([c["seed"] for c in fake_ksampler.calls], [0xFFFFFFFFFFFFFFFF, 0])
+
+    # 1.0.7: target face / eyes / hands (tools/RESULTS.md, 2026-12-10)
+    def test_target_hands_asks_for_hands_with_a_wider_crop(self):
+        clip = FakeClip("[[400, 200, 600, 400]]")
+        img, mask, boxes, info = self.run_node(None, clip=clip, target="hands")
+        self.assertIn("human hand", clip.calls[0][0])
+        meta = common.parse_info_meta(info)
+        self.assertEqual((meta["target"], meta["found"], meta["redrawn"]), ("hands", 1, 1))
+        # box 48 x 64 px (240 x 320 image); crop x1.7 -> 82 x 108 (x1.6 would be 77 x 102)
+        x1, y1, x2, y2 = meta["images"][0]["faces"][0]["crop"]
+        self.assertEqual((x2 - x1, y2 - y1), (82, 108))
+        self.assertIn("1 hand found", info)
+        # the hand's ellipse reaches the box's corner (1.41 x), the face's does not
+        hand_corner = float(mask[0, 64 + 3, 96 + 3])
+        face_mask = self.run_node("[[400, 200, 600, 400]]")[1]
+        self.assertGreater(hand_corner, float(face_mask[0, 64 + 3, 96 + 3]))
+
+    def test_target_eyes_redraws_only_the_eyes_found_in_the_face_crop(self):
+        clip = SeqClip(["[[400, 200, 600, 400]]", "[[300, 300, 450, 400], [550, 300, 700, 400]]"])
+        img, mask, boxes, info = self.run_node(None, clip=clip, target="eyes")
+        self.assertIn("human face", clip.calls[0][0])
+        self.assertIn("human eye", clip.calls[1][0])
+        self.assertEqual(tuple(clip.calls[1][1]["image"].shape[1:3]), tuple(c * 16 for c in fake_ksampler.calls[0]["shape"][2:]))
+        meta = common.parse_info_meta(info)
+        self.assertEqual((meta["target"], meta["found"], meta["redrawn"]), ("eyes", 1, 1))
+        self.assertEqual(meta["images"][0]["faces"][0]["eyes"], 2)
+        self.assertIn("eyes redrawn in 1", info)
+        # the face's centre (between the eyes, below them) is left; the face box's mask under target face covers it
+        self.assertAlmostEqual(float(img[0, 112, 120, 0]), 0.2, places=3)
+        self.assertGreater(float(mask.sum()), 0.0)
+        self.assertLess(float(mask.sum()), float(self.run_node("[[400, 200, 600, 400]]")[1].sum()))
+
+    def test_target_eyes_without_eyes_leaves_the_face(self):
+        image = torch.rand(1, 320, 240, 3)
+        img, mask, boxes, info = self.run_node(None, image=image, clip=SeqClip(["[[400, 200, 600, 400]]", "[]"]), target="eyes")
+        self.assertTrue(torch.equal(img, image))
+        self.assertEqual(fake_ksampler.calls, [])
+        self.assertIn("no eyes found", info)
+
+    def test_target_default_is_face_and_unknown_is_refused(self):
+        meta = common.parse_info_meta(self.run_node("[[400, 200, 600, 400]]")[3])
+        self.assertEqual(meta["target"], "face")
+        with self.assertRaises(ValueError):
+            self.run_node("[]", target="feet")
+        self.assertEqual(det.HaDeSMossFaceDetailer.INPUT_TYPES()["required"]["target"][1]["default"], "face")
+        self.assertEqual(list(det.HaDeSMossFaceDetailer.INPUT_TYPES()["required"])[-1], "target")  # last: saved workflows keep their values
+
 
 if __name__ == "__main__":
     sys.argv = TEST_ARGV

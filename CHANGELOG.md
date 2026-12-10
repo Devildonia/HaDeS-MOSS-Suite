@@ -7,6 +7,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **MOSS Face Detailer:** a `target` option (`face`, `eyes`, `hands`; default `face`, last widget, so saved workflows load unchanged). `eyes` redraws only the eyes, which Qwen finds inside each face's crop (91 % of the eyes found there, 46 % on the whole image); `hands` redraws each hand (Qwen boxed 52 of the 54 hands Impact Pack's hand model found, and hands it missed), cropped 0.1 wider than `crop_factor` with an ellipse that reaches the box's corners. Blind sheets on 48 images with hard hands: eyes clearly better, hands more subtly (more detail, the nails) (`tools/RESULTS.md`, 2026-12-10). The Image Saver's A1111 line and the node's info name the target; the status line shows it; small boxes (eyes) are outlined thinner in `boxes`. Tests; the Face Detailer example has the new widget; checked in the three views.
+
 ## [1.0.6] - 2026-12-08
 
 ### Added

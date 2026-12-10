@@ -207,7 +207,9 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True):
     for fd in [m for m in metas if m.get("node") == "face_detailer"]:
         # the faces were sampled again after the KSampler: a reader of this line alone would not know (audit 1.0.5 #7)
         parts = [f"denoise {fd.get('denoise', 0):g}", f"{fd.get('steps')} steps", f"CFG {fd.get('cfg', 0):g}",
-                 f"{fd.get('redrawn', 0)} of {fd.get('found', 0)} faces"]
+                 f"{fd.get('redrawn', 0)} of {fd.get('found', 0)} {'hands' if fd.get('target') == 'hands' else 'faces'}"]
+        if fd.get("target") == "eyes":  # 1.0.7: target eyes redraws only the eyes of those faces
+            parts[3] = f"eyes of {fd.get('redrawn', 0)} of {fd.get('found', 0)} faces"
         if fd.get("turbo"):
             parts.append(f"turbo {stem(fd['turbo'])} x {fd.get('turbo_strength', 1.0):g}")
         fields.append(("Face detailer", '"' + ", ".join(parts) + '"'))

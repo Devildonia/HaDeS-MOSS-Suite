@@ -451,7 +451,8 @@
     1.6,
     1024,
     20,
-    8
+    8,
+    "face"
    ],
    "properties": {
     "Node name for S&R": "HaDeSMossFaceDetailer"
