@@ -1,7 +1,7 @@
 [project]
 name = "hades-moss-suite"
 description = "ComfyUI nodes for the MOSS-Image model family: a one-node loader, block and multi-model mergers (TIES, DARE, Model Stock, SLERP), a model saver (bf16, int8 ConvRot, HMS v1) that stores the recipe, a metadata reader, a multi-LoRA loader with per-layer-group strength and LoRA tools, color / depth control with a depth map maker, a prompt enhancer (captions, layouts, edit references, 295 styles) using the model's own text encoder, a layout editor that drafts boxes from a sentence, a KSampler with metadata and a turbo input, a fast draft preview, a face detailer that finds faces with the model's own text encoder (no YOLO), an image compare slider with the figures of what changed, an image saver with A1111 metadata for Civitai, a compare sampler and sheet (blind mode too), a text check and a telemetry node."
-version = "1.0.6"
+version = "1.0.7"
 authors = [
     { name = "Devildonia" }
 ]
