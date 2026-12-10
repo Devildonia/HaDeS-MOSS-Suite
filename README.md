@@ -4,6 +4,8 @@ ComfyUI nodes for the **MOSS-Image** model family (OpenMOSS / Comfy Org: 42-laye
 
 Claims about what layer groups do are measured with [`tools/moss_eval.py`](https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/moss_eval.py), not assumed.
 
+**New here?** Watch the [install and full tour video](https://youtu.be/8NzcIaAxDR0) (8 min): install from ComfyUI Manager or with `git clone`, the four model files, your first image and a tour of the Suite. Audio in English, Spanish, French, German and Italian.
+
 ## Your first image
 
 1. **Install** the Suite from ComfyUI-Manager (search *HaDeS MOSS Suite*) or with `git clone` (below), and restart ComfyUI.

@@ -19,7 +19,7 @@ Every section by topic, in the order it appears below (newest work is near the e
 
 **LoRA tools and LoRA formats:** [LoRA Extractor](#lora-extractor); [LoRA Resize and LoRA Merger](#lora-resize-and-lora-merger); [Where LoRAs act (LoRA Block Weight)](#where-loras-act-lora-block-weight); [Community LoRA formats in the core loader](#community-lora-formats-in-the-core-loader); [LoRA atlas: block recipes on three LoRAs (2026-11-17)](#lora-atlas-block-recipes-on-three-loras-2026-11-17).
 
-**Published models:** [QwenLook LoRA and HaDeS MOSS v1.0 Turbo (2026-11-13)](#qwenlook-lora-and-hades-moss-v10-turbo-2026-11-13); [HaDeS MOSS v1.0 Turbo int8 ConvRot (2026-11-14)](#hades-moss-v10-turbo-int8-convrot-2026-11-14); [Bulle d'Encre Preview 2 (2026-11-29 / 30)](#bulle-dencre-preview-2-2026-11-29--30); [Finetune comparison at 8 steps: Shutter8, Juggernaut Moss Turbo, Kromoss, Latentia Candid (2026-12-05)](#finetune-comparison-at-8-steps-shutter8-juggernaut-moss-turbo-kromoss-latentia-candid-2026-12-05); [HaDeS MOSS Sakuga8 v1.0: MossYume + Turbo Faithful + QwenLook (2026-12-05)](#hades-moss-sakuga8-v10-mossyume--turbo-faithful--qwenlook-2026-12-05); [HaDeS MOSS Sakuga8 v1.0 int8 ConvRot and HMS v1 (2026-12-06)](#hades-moss-sakuga8-v10-int8-convrot-and-hms-v1-2026-12-06).
+**Published models:** [QwenLook LoRA and HaDeS MOSS v1.0 Turbo (2026-11-13)](#qwenlook-lora-and-hades-moss-v10-turbo-2026-11-13); [HaDeS MOSS v1.0 Turbo int8 ConvRot (2026-11-14)](#hades-moss-v10-turbo-int8-convrot-2026-11-14); [Bulle d'Encre Preview 2 (2026-11-29 / 30)](#bulle-dencre-preview-2-2026-11-29--30); [Finetune comparison at 8 steps: Shutter8, Juggernaut Moss Turbo, Kromoss, Latentia Candid (2026-12-05)](#finetune-comparison-at-8-steps-shutter8-juggernaut-moss-turbo-kromoss-latentia-candid-2026-12-05); [HaDeS MOSS Sakuga8 v1.0: MossYume + Turbo Faithful + QwenLook (2026-12-05)](#hades-moss-sakuga8-v10-mossyume--turbo-faithful--qwenlook-2026-12-05); [HaDeS MOSS Sakuga8 v1.0 int8 ConvRot and HMS v1 (2026-12-06)](#hades-moss-sakuga8-v10-int8-convrot-and-hms-v1-2026-12-06).; [Turbo Faithful v0.1 on other models and on anime prompts (2026-12-10)](#turbo-faithful-v01-on-other-models-and-on-anime-prompts-2026-12-10)
 
 **Few-step (turbo) LoRAs and Detailer LoRA:** [Few-step LoRAs](#few-step-loras); [Turbo LoRAs above CFG 1 (2026-11-08)](#turbo-loras-above-cfg-1-2026-11-08); [HaDeS MOSS v0.9.4 baked Turbo: CFG / step screen (2026-11-11)](#hades-moss-v094-baked-turbo-cfg--step-screen-2026-11-11); [Baked v0.9.4 versus SFT/Base + Turbo LoRA v0.9 (2026-11-11)](#baked-v094-versus-sftbase--turbo-lora-v09-2026-11-11); [Held-out v0.9.4 versus SFT + Turbo v0.9: eight new scenes (2026-11-11)](#held-out-v094-versus-sft--turbo-v09-eight-new-scenes-2026-11-11); [Quick practical comparison: baked v0.9.4 versus SFT + Turbo v0.7 (2026-11-11)](#quick-practical-comparison-baked-v094-versus-sft--turbo-v07-2026-11-11); [HaDeS MOSS v0.9.4 Turbo outside 8 steps / CFG 1: steps, CFG and café bias (2026-11-11)](#hades-moss-v094-turbo-outside-8-steps--cfg-1-steps-cfg-and-café-bias-2026-11-11); [Turbo v1.0: neutral people prompts against the café bias (2026-11-12)](#turbo-v10-neutral-people-prompts-against-the-café-bias-2026-11-12); [HaDeS MOSS v0.9.4 Turbo: source and baked recipe (2026-11-11)](#hades-moss-v094-turbo-source-and-baked-recipe-2026-11-11); [Turbo v2.0 (Base, 2048 prompts and 2048 regression pairs, 2026-11-25)](#turbo-v20-base-2048-prompts-and-2048-regression-pairs-2026-11-25); [PCM pilot, Turbo + PCM recipes and HaDeS MOSS Detailer v0.1 (Base, 2026-11-27)](#pcm-pilot-turbo--pcm-recipes-and-hades-moss-detailer-v01-base-2026-11-27).
 
@@ -3375,12 +3375,12 @@ rank 16 on layers 24-41, lr 2e-5, batch 16, 512 px; data: the 2,048 Base renders
 run. 4.3 s/update, 13.9 GB peak. Trained to update 3,500: the loss sat at about 0.00002 with the gradient near zero from about update
 1,000, and previews at 1,000 / 2,000 / 3,000 looked alike. Run folder `I:/HaDeS_MOSS/pcm/pilot_r16`.
 
-**Alone, against Base euler 25 steps CFG 2.5** (22 prompts, seed 1001, 1024 x 1024, 8 steps euler / simple; MAE at 512 px; Turbo v2.0
+**Alone, against Base euler 25 steps CFG 2.5** (22 prompts, seed 1001, 1024 x 1024, 8 steps euler / simple; MAE at 512 px, median over the 22 prompts; Turbo v2.0
 at 8 steps CFG 1: edges 0.601, MAE 39.9): u1000 at CFG 1 / 2 / 3 / 4 MAE 28.9 / 20.1 / 27.2 / 32.4, edges at CFG 2 0.372; u3500 the
 same within noise (CFG 2 MAE 21.3), better texture distance (0.560 against 0.865). Quality alone is not there: ghosting at CFG 1, dark
 and muddy at CFG 3, a broken poster title. Floor: Base euler 50 steps against 25 steps, MAE 10.5, edges 0.136.
 
-**Mixed with Turbo v2.0** (same 22 prompts and reference; sharpness = Laplacian std as a ratio to Base's, median):
+**Mixed with Turbo v2.0** (same 22 prompts and reference; MAE the median over the prompts; sharpness = Laplacian std as a ratio to Base's, median):
 
 | Mix, 8 steps euler / simple, CFG 2 | Shift | Edges | MAE | Sharpness |
 |---|---:|---:|---:|---:|
@@ -3396,8 +3396,8 @@ café portrait the mix drew Base's own people. As a 4-step mix (v2.0 1.0 + PCM, 
 **Merged into one LoRA** (ranks stacked, 2 + 16 = 18, fp16; product error 2.6e-4 relative): not pixel-identical to loading the two LoRAs,
 and no merged file can be. ComfyUI adds each LoRA patch in fp16 on this GPU (`lora_compute_dtype`) and stochastic-rounds to bf16,
 so the order matters: the same two LoRAs loaded in the opposite order moved the images by MAE 3-11. On the 22 prompts the merged
-faithful file gave MAE 13.1 and sharpness 0.83 against Base, the two-LoRA mix 11.1-11.2 and 0.78-0.79 in either order; the merged
-fast file MAE 37.6 and sharpness 0.95, the mix 36.9-37.2 and 0.84-0.85 (`I:/HaDeS_MOSS/pcm/sweep/results_merge_fidelity.txt`).
+faithful file gave MAE 13.1 (median; mean 14.85) and sharpness 0.83 against Base, the two-LoRA mix 11.1-11.2 and 0.78-0.79 in either order; the merged
+fast file MAE 37.6 and sharpness 0.95, the mix 36.9-37.2 and 0.84-0.85 (`I:/HaDeS_MOSS/pcm/sweep/results_merge_fidelity.txt`). On other models and on anime prompts: [Turbo Faithful v0.1 on other models and on anime prompts (2026-12-10)](#turbo-faithful-v01-on-other-models-and-on-anime-prompts-2026-12-10).
 Published as `HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors` (SHA256 `036b66cbc62b8f498300a27858be8757ea81e72fcf28ac31e0bef10499f024bd`)
 and `HaDeS-MOSS-Turbo-Fast-4steps-v0.1.safetensors` (SHA256 `c55826bd3be806256bc1d3bc9feb6f86c29437f62363591167627ecf6a64cd57`),
 31.9 MB each: on Civitai 2026-12-01 (the hashes Civitai reports match), on Hugging Face `DeVilDoNia/HaDeS-MOSS-Turbo` 2026-12-03.
@@ -4312,3 +4312,27 @@ In the 8189 (clean ComfyUI, HaDeS MOSS v1.0 Turbo, 8 steps, a lighthouse prompt,
   and Check (the frontend keeps the order in which each category's first node is registered); fixed after 1.0.7 by registering the
   nodes sorted by category.
 - **Video:** 8:21, English voice and es / fr / de / it tracks, subtitles in 7 languages (`I:/HaDeS_MOSS/videos/install_tour`).
+
+## Turbo Faithful v0.1 on other models and on anime prompts (2026-12-10)
+
+- **Why:** a tester saw Faithful drift further from his own merge on anime prompts than the figures above; is it the prompt domain or
+  the model?
+- **Setup:** the released `HaDeS-MOSS-Turbo-Faithful-8steps-v0.1.safetensors` through LoraLoaderModelOnly at 1.0, 8 steps, euler /
+  simple, CFG 2, flow_shift 9 and 5 (MOSS KSampler), against each model's own render at 25 steps euler / simple CFG 2.5 (model shift);
+  1024 x 1024, prompt as written, the default negative; seeds 1001 and 1002; 22 photo prompts (the set above: 18 photographs) and 22 anime
+  prompts (12 of the Sakuga8 test, 10 more in the same style). MAE at 512 px (Lanczos, 0-255) over 44 images per row. Re-check first:
+  Base, photo, seed 1001, shift 9 reproduced the November renders pixel for pixel (median 13.10, mean 14.85).
+- **Models:** MOSS-Image Base (Faithful's teacher); MossYume v0.1 (public anime finetune of Base); a private community merge (figures
+  shared with its author, not here).
+
+| Model | Prompts | Shift 9, mean / median | Shift 5, mean / median | Shift 9 closer |
+|---|---|---:|---:|---:|
+| Base | photo | 15.20 / 14.03 | 22.58 / 21.24 | 40 of 44 |
+| Base | anime | 16.87 / 16.04 | 20.58 / 19.33 | 31 of 44 |
+| MossYume v0.1 | photo | 13.77 / 13.75 | 20.38 / 19.13 | 40 of 44 |
+| MossYume v0.1 | anime | 14.88 / 13.19 | 19.49 / 19.35 | 32 of 44 |
+
+- **Reading:** anime prompts add 1-2 points at shift 9, on the anime finetune too; shift 9 stays closer than shift 5 on both models and
+  both domains, by less on anime. The private merge sat about 11-13 points further from its own reference than these two on the same
+  prompts, at both shifts and in both domains (shift 9 still closer): there the gap was the model moving away from Base, not the domain.
+- Renders and `summary.json`: `I:/HaDeS_MOSS/bd_faithful`.
