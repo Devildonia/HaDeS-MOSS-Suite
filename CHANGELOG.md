@@ -11,6 +11,9 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 - The node library lists the Suite's categories in their numbers (1 Generate, 2 Fix and Guide, 3 LoRA, 4 Models, 5 Compare and
   Check, 6 Dev Tools); 1.0.7 showed 1, 4, 3, 2, 5, the order in which each category's first node was registered.
+- Face Detailer example's note: target `eyes` / `hands` is now measured (denoise sweep on 12 images, `tools/RESULTS.md`): hands
+  at 0.50 (0.65 at most; at 0.80 they broke in 12 of 12), eyes up to 0.65 with a look at the iris colour; the note no longer
+  lists hands as not measured.
 
 ## [1.0.7] - 2026-12-10
 

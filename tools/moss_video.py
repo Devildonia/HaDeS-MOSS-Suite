@@ -10405,6 +10405,312 @@ face_detailer_video.prepare = fd_prepare
 
 # ---- end face_detailer ----
 
+# ---- eyes_hands_detailer (Basic Tutorial 14) ----
+
+EH_LINES = [
+    ("Hi, I'm HaDeS, and welcome back to the channel.", "Hola, soy HaDeS, y bienvenido de nuevo al canal."),
+    ("In the last video, we fixed faces with MOSS Face Detailer. Today, the same node fixes eyes and hands.",
+     "En el último vídeo arreglamos caras con MOSS Face Detailer. Hoy, el mismo nodo arregla ojos y manos."),
+    ("And we'll learn the most important setting of any detailer: denoise. Because if you push it too far, you get this: a tiny woman, drawn inside a hand.",
+     "Y vamos a aprender el ajuste más importante de cualquier detailer: el denoise. Porque si te pasas, te sale esto: una mujer diminuta dibujada dentro de una mano."),
+    ("As always, everything is free, and all the links are in the description.",
+     "Como siempre, todo es gratis y tienes todos los enlaces en la descripción."),
+    ("We start from an empty canvas. The first part is the same as in the last video, so we'll go fast.",
+     "Empezamos desde un lienzo vacío. La primera parte es igual que en el último vídeo, así que iremos rápido."),
+    ("MOSS Loader, with MOSS-Image Base, the int8 text encoder and the Flux 2 VAE.",
+     "MOSS Loader, con MOSS-Image Base, el text encoder int8 y el VAE de Flux 2."),
+    ("The Prompt Enhancer, as written. Our prompt: a full-body anime illustration of two adult women shaking hands in front of a school gate, cherry blossoms falling.",
+     "El Prompt Enhancer, en \"as written\". Nuestro prompt: una ilustración anime de cuerpo entero de dos mujeres adultas dándose la mano delante de la verja de una escuela, con pétalos de cerezo cayendo."),
+    ("MOSS Latent at 1152 x 1536, with seed 22 fixed. And the KSampler with my Turbo 8-steps v2.0 LoRA.",
+     "MOSS Latent a 1152 por 1536, con la semilla 22 fija. Y el KSampler con mi LoRA Turbo 8-steps versión dos.",
+     "MOSS Latent at eleven fifty-two by fifteen thirty-six, with seed twenty-two fixed. And the KSampler with my Turbo 8-steps version two LoRA."),
+    ("Let's run it.", "Vamos a ejecutarlo."),
+    ("Here's our image. Let's look at the eyes and the hands up close.",
+     "Aquí está nuestra imagen. Miremos de cerca los ojos y las manos."),
+    ("At this size, MOSS with the turbo already draws them quite well. So a detailer can only add small details. And how much it changes depends on one setting: denoise.",
+     "A este tamaño, MOSS con el turbo ya los dibuja bastante bien. Así que un detailer solo puede añadir detalles pequeños. Y cuánto cambia depende de un ajuste: el denoise."),
+    ("Now MOSS Face Detailer. The image from the KSampler. Model, clip and VAE from the loader. The image's own prompt. And the same turbo as the KSampler.",
+     "Ahora MOSS Face Detailer. La imagen, desde el KSampler. Model, clip y VAE, desde el loader. El prompt de la propia imagen. Y el mismo turbo que el KSampler."),
+    ("The new part is the last setting: target. Face, eyes, or hands.",
+     "Lo nuevo es el último ajuste: target. Face, eyes o hands."),
+    ("With eyes, Qwen first finds each face, then looks for the eyes inside that face. Only the eyes are redrawn. The rest of the face is not touched.",
+     "Con eyes, Qwen primero encuentra cada cara y luego busca los ojos dentro de esa cara. Solo se redibujan los ojos; el resto de la cara no se toca."),
+    ("With hands, Qwen looks for the hands in the whole image. In my tests, it found almost every hand that a YOLO hand model found, and many hands that YOLO missed.",
+     "Con hands, Qwen busca las manos en toda la imagen. En mis pruebas encontró casi todas las manos que encontró un modelo YOLO de manos, y muchas que YOLO se dejó."),
+    ("Now, denoise. What is it, exactly?", "Ahora, el denoise. ¿Qué es exactamente?"),
+    ("The detailer cuts out the area, enlarges it, and covers it with noise. Denoise says how much noise. Then the model removes the noise again, guided by your prompt.",
+     "El detailer recorta la zona, la amplía y la cubre de ruido. El denoise dice cuánto ruido. Luego el modelo vuelve a quitar el ruido, guiado por tu prompt."),
+    ("With a little noise, the model can only touch up what's already there. With a lot of noise, the original is almost gone, and the model has to invent most of it.",
+     "Con poco ruido, el modelo solo puede retocar lo que ya hay. Con mucho ruido, el original casi desaparece y el modelo tiene que inventarse casi todo."),
+    ("Let's see it. Target eyes, denoise 0.5, the default. I add a preview for the boxes, and the Image Saver. Run.",
+     "Vamos a verlo. Target eyes, denoise cero coma cinco, el valor por defecto. Añado una vista previa para las cajas y el Image Saver. Ejecutamos.",
+     "Let's see it. Target eyes, denoise zero point five, the default. I add a preview for the boxes, and the Image Saver. Run."),
+    ("Here are the boxes: Qwen found both faces, and the two eyes inside each one.",
+     "Aquí están las cajas: Qwen ha encontrado las dos caras, y los dos ojos dentro de cada una."),
+    ("Up close: the eyes of the woman with glasses are a little cleaner, and the colour of the iris changed a bit.",
+     "De cerca: los ojos de la mujer de las gafas están un poco más limpios, y el color del iris ha cambiado un poco."),
+    ("Now the same at 0.35, 0.65 and 0.8.", "Ahora lo mismo a cero coma treinta y cinco, cero coma sesenta y cinco y cero coma ocho.",
+     "Now the same at zero point three five, zero point six five, and zero point eight."),
+    ("Side by side: the higher the denoise, the further from the original. At 0.65 and 0.8, the iris becomes a plain blue. It's a new eye.",
+     "Uno al lado del otro: cuanto más alto el denoise, más lejos del original. A cero coma sesenta y cinco y cero coma ocho, el iris se vuelve de un azul liso. Es un ojo nuevo.",
+     "Side by side: the higher the denoise, the further from the original. At zero point six five and zero point eight, the iris becomes a plain blue. It's a new eye."),
+    ("I measured this on twelve images. The average change inside the eyes almost doubles from 0.35 to 0.8. No eye came out broken, but the colour can change.",
+     "Lo medí en doce imágenes. El cambio medio dentro de los ojos casi se duplica de cero coma treinta y cinco a cero coma ocho. Ningún ojo salió roto, pero el color puede cambiar.",
+     "I measured this on twelve images. The average change inside the eyes almost doubles from zero point three five to zero point eight. No eye came out broken, but the colour can change."),
+    ("Now hands. Target hands, and back to 0.5. Run.", "Ahora las manos. Target hands, y otra vez cero coma cinco. Ejecutamos.",
+     "Now hands. Target hands, and back to zero point five. Run."),
+    ("The handshake, up close: almost the same hands, with slightly finer lines. A small change.",
+     "El apretón de manos, de cerca: casi las mismas manos, con las líneas un poco más finas. Un cambio pequeño."),
+    ("Now let's push it: 0.8.", "Ahora vamos a pasarnos: cero coma ocho.", "Now let's push it: zero point eight."),
+    ("Look at this hand. Where the hand was, there's now a tiny woman, and a little hand floating above her.",
+     "Mira esta mano. Donde estaba la mano, ahora hay una mujer diminuta, y una manita flotando encima de ella."),
+    ("Why? The detailer uses the image's prompt. At 0.8, the area is almost all noise, so the model draws a new picture there. And the prompt asks for two women shaking hands at a school gate. So that's what it draws, in miniature.",
+     "¿Por qué? El detailer usa el prompt de la imagen. A cero coma ocho, la zona es casi todo ruido, así que el modelo dibuja ahí una imagen nueva. Y el prompt pide dos mujeres dándose la mano delante de una escuela. Así que dibuja justo eso, en miniatura.",
+     "Why? The detailer uses the image's prompt. At zero point eight, the area is almost all noise, so the model draws a new picture there. And the prompt asks for two women shaking hands at a school gate. So that's what it draws, in miniature."),
+    ("This is not bad luck. In my test with twelve images, the hands at 0.8 broke in all twelve. In eight of them, a tiny person appeared. At 0.5, none broke.",
+     "No es mala suerte. En mi prueba con doce imágenes, las manos a cero coma ocho se rompieron en las doce. En ocho apareció una persona diminuta. A cero coma cinco no se rompió ninguna.",
+     "This is not bad luck. In my test with twelve images, the hands at zero point eight broke in all twelve. In eight of them, a tiny person appeared. At zero point five, none broke."),
+    ("Can a different prompt fix it? I tried a prompt with only a hand. The tiny people were gone. But at 0.8, the hands still broke in at least five of the twelve: they let go of the knife or the umbrella, or the fingers melted.",
+     "¿Lo arregla otro prompt? Probé un prompt solo con una mano. Las personas diminutas desaparecieron. Pero a cero coma ocho las manos se siguieron rompiendo en al menos cinco de las doce: soltaban el cuchillo o el paraguas, o los dedos se deshacían.",
+     "Can a different prompt fix it? I tried a prompt with only a hand. The tiny people were gone. But at zero point eight, the hands still broke in at least five of the twelve: they let go of the knife or the umbrella, or the fingers melted."),
+    ("So the prompt explains the tiny people. But the real problem is too much denoise.",
+     "Así que el prompt explica las personas diminutas. Pero el problema de verdad es el exceso de denoise."),
+    ("Here's the whole range for this hand. Up to 0.65 it's still the same hand. At 0.8 it breaks. In my twelve images, the change inside the hands more than doubled from 0.65 to 0.8.",
+     "Aquí tienes todo el recorrido para esta mano. Hasta cero coma sesenta y cinco sigue siendo la misma mano. A cero coma ocho se rompe. En mis doce imágenes, el cambio dentro de las manos se multiplicó por más de dos de cero coma sesenta y cinco a cero coma ocho.",
+     "Here's the whole range for this hand. Up to zero point six five it's still the same hand. At zero point eight it breaks. In my twelve images, the change inside the hands more than doubled from zero point six five to zero point eight."),
+    ("My advice: for hands, keep the default, 0.5, and 0.65 at most. For eyes, you can go up to 0.65, but check the colour of the iris.",
+     "Mi consejo: para las manos, deja el valor por defecto, cero coma cinco, y como mucho cero coma sesenta y cinco. Para los ojos puedes subir hasta cero coma sesenta y cinco, pero mira el color del iris.",
+     "My advice: for hands, keep the default, zero point five, and zero point six five at most. For eyes, you can go up to zero point six five, but check the colour of the iris."),
+    ("And a rule for any detailer, not just this one: low denoise touches up, high denoise reinvents. If you see strange things inside the area, lower the denoise first.",
+     "Y una regla para cualquier detailer, no solo este: poco denoise retoca, mucho denoise reinventa. Si ves cosas raras dentro de la zona, lo primero, baja el denoise."),
+    ("The Face Detailer workflow from the last video works as it is. Just change the target. It's free to download from the description.",
+     "El workflow del Face Detailer del último vídeo funciona tal cual. Solo cambia el target. Se descarga gratis desde la descripción."),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!",
+     "Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!"),
+    ("Thanks for watching, and see you in the next one.", "Gracias por verlo, y nos vemos en el próximo."),
+]
+
+EH_PROMPT = "A full-body anime illustration of two adult women shaking hands in front of a school gate, cherry blossoms falling."
+EH_SEED = 22
+EH_MEASURE = Path(r"I:\HaDeS_MOSS\videos\eyes_hands_detailer\measure\a03s22")  # measure_take.py: the same graph, for the opening
+EH_HP = Path(r"I:\HaDeS_MOSS\videos\eyes_hands")  # handprompt.py strips (RESULTS, "Denoise sweep for eyes and hands")
+EH_EYES = (659, 146, 918, 405)  # the woman with glasses, around the eye mask (measure/a03s22/figs.json)
+EH_EYES2 = (253, 148, 506, 401)
+EH_HAND = (783, 667, 1060, 945)  # her free hand: the tiny woman at 0.80
+EH_SHAKE = (457, 626, 639, 809)  # the handshake
+EH_POS = {"loader": (0, 0), "enhancer": (440, 0), "latent": (940, 0), "turbo": (940, 460), "ks": (1380, 0), "ks_prev": (1380, 560),
+          "fd": (1820, 0), "boxes": (1820, 760), "saver": (2260, 0)}
+EH_BOX = [-60, -60, 2740, 1300]
+
+
+async def eh_prepare(page):
+    """Off camera: one run of the pipeline at another seed through the Image Saver with hashes, so the takes on camera are as measured."""
+    await page.evaluate("() => window.__hv.app().extensionManager.command.execute('Comfy.RefreshNodeDefinitions')")
+    await asyncio.sleep(0.5)
+    g = {
+        "1": {"class_type": "HaDeSMossLoader", "inputs": dict(BASIC_LOADER, weight_dtype="default", clip_device="default")},
+        "2": {"class_type": "HaDeSMossPromptEnhancer", "inputs": {
+            "clip": ["1", 1], "idea": EH_PROMPT, "mode": "as written", "width": 1024, "height": 1024,
+            "temperature": 0.7, "seed": 1, "max_tokens": 1024, "negative": ""}},
+        "3": {"class_type": "HaDeSMossLatent", "inputs": {
+            "aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1152, "custom_height": 1536, "batch_size": 1, "seed": 8}},
+        "4": {"class_type": "HaDeSMossTurbo", "inputs": {
+            "lora_name": FD_TURBO, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"}},
+        "5": {"class_type": "HaDeSMossKSampler", "inputs": {
+            "model": ["1", 0], "positive": ["2", 0], "negative": ["2", 1], "latent_image": ["3", 0], "vae": ["1", 2],
+            "turbo": ["4", 0], "seed": ["3", 4], "steps": 25, "cfg": 2.5, "sampler_name": "er_sde", "scheduler": "simple",
+            "denoise": 1.0, "flow_shift": 0.0, "slg": "off"}},
+        "6": {"class_type": "HaDeSMossFaceDetailer", "inputs": {
+            "image": ["5", 1], "model": ["1", 0], "clip": ["1", 1], "vae": ["1", 2], "positive": ["2", 0], "negative": ["2", 1],
+            "seed": 1, "denoise": 0.5, "steps": 8, "cfg": 1.0, "crop_factor": 1.6, "crop_size": 1024, "feather": 20, "max_faces": 8,
+            "target": "eyes", "turbo": ["4", 0]}},
+        "7": {"class_type": "HaDeSMossImageSaver", "inputs": {
+            "images": ["6", 0], "filename_prefix": "MOSS/warmup_eh", "hashes": True, "embed_workflow": False}},
+    }
+    print("warm-up run:", await page.evaluate(UP_WARM_JS, g), flush=True)
+
+
+async def eyes_hands_detailer(d: Director):
+    """Basic Tutorial 14: eyes and hands with MOSS Face Detailer's target, and what denoise does (GUION.md in the scene folder)."""
+    P = EH_POS
+    await d.camera({"box": EH_BOX}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+    m_orig, m_080 = fd_data(EH_MEASURE / "orig.png"), fd_data(EH_MEASURE / "hands_0.80.png")
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite", "Fix eyes and hands: what denoise really does", 7.0)
+    await d.say(0)
+    await d.say(1)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(m_orig, "Original", 640, EH_HAND), fd_crop(m_080, "Hands · denoise 0.80", 640, EH_HAND)))
+    await d.say(2)
+    await d.hold(0.6)
+    await d.js("() => window.__hv.hide()")
+    await d.say(3)
+
+    # 2. the base image, fast
+    await d.camera({"box": [-60, -60, 1860, 1100]}, 900, pad=60, top=60)
+    await d.say(4)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.say(5)
+    await basic_point(d, loader, "unet_name")
+    enhancer = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enhancer"])
+    await basic_link(d, loader, "CLIP", enhancer, "clip", 700)
+    await up_set(d, enhancer, {"mode": "as written"})
+    box = await d.js("""(id) => { const w = window.__hv.widget(id, 'idea'); w.value = ''; if (w.element) w.element.value = '';
+        const r = w.element.getBoundingClientRect(); return [r.left, r.top]; }""", enhancer)
+    await d.click(box[0] + 40, box[1] + 30)
+    if not await d.js("() => document.activeElement?.tagName === 'TEXTAREA'"):
+        raise SystemExit("the prompt box is not focused; nothing typed")
+    await d.say(6)
+    async with d.fast(2.0):
+        await d.page.keyboard.type(EH_PROMPT, delay=10)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1152, "custom_height": 1536,
+                             "seed": EH_SEED, "control_after_generate": "fixed"})
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    turbo = await basic_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"})
+    await d.say(7)
+    async with d.fast(5.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enhancer, "positive", "positive"), (enhancer, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, ks, inp, 650)
+        ks_prev = await basic_add(d, "PreviewImage", "Preview Image", P["ks_prev"])
+        await d.js("(id) => { const n = window.__hv.node(id); n.setSize([380, 520]); n.setDirtyCanvas(true, true); }", ks_prev)
+        await basic_link(d, ks, "image", ks_prev, "images", 700)
+    await d.say(8)
+    url_base, _ = await basic_run(d, ks_prev)
+    await d.camera([ks_prev], 900, pad=100, top=60)
+    await d.say(9)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Eyes", 600, EH_EYES), fd_crop(url_base, "Hands", 600, EH_SHAKE),
+                                                   fd_crop(url_base, "Hand", 600, EH_HAND)))
+    await d.say(10)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. MOSS Face Detailer and its target
+    await d.camera({"box": [-60, -60, 2260, 1100]}, 900, pad=60, top=60)
+    fd = await basic_add(d, "HaDeSMossFaceDetailer", "MOSS Face Detailer", P["fd"])
+    await up_set(d, fd, {"seed": 1, "control_after_generate": "fixed", "denoise": 0.5})
+    await d.say(11)
+    async with d.fast(6.0):
+        await basic_link(d, ks, "image", fd, "image", 700)
+        for out, inp in (("MODEL", "model"), ("CLIP", "clip"), ("VAE", "vae")):
+            await basic_link(d, loader, out, fd, inp, 650)
+        await basic_link(d, enhancer, "positive", fd, "positive", 650)
+        await basic_link(d, enhancer, "negative", fd, "negative", 650)
+        await basic_link(d, turbo, "turbo", fd, "turbo", 650)
+    await d.camera([fd], 900, pad=160, top=60)
+    await d.say(12)
+    await basic_point(d, fd, "target")
+    await d.say(13)
+    await basic_point(d, fd, "target", {"target": "eyes"})
+    await d.say(14)
+    await basic_point(d, fd, "target", {"target": "hands"})
+    await d.hold(0.4)
+
+    # 4. what denoise is
+    await d.say(15)
+    await basic_point(d, fd, "denoise")
+    await d.say(16)
+    await d.say(17)
+
+    # 5. eyes at 0.50, then the range
+    await basic_point(d, fd, "target", {"target": "eyes"})
+    await d.camera({"box": [1300, -60, 2740, 1300]}, 900, pad=60, top=60)
+    boxes = await basic_add(d, "PreviewImage", "Preview Image", P["boxes"])
+    await d.js("(id) => { const n = window.__hv.node(id); n.setSize([380, 520]); n.setDirtyCanvas(true, true); }", boxes)
+    await basic_link(d, fd, "boxes", boxes, "images", 700)
+    saver = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["saver"])
+    await up_set(d, saver, {"filename_prefix": "MOSS/HaDeS_MOSS_eyes_hands_%seed%"})
+    await basic_link(d, fd, "image", saver, "images", 700)
+    await d.say(18)
+    eyes = {}
+    eyes[0.5], t_eyes = await basic_run(d, saver)
+    await d.camera([boxes], 900, pad=100, top=60)
+    await d.say(19)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Original", 640, EH_EYES), fd_crop(eyes[0.5], "Eyes · 0.50", 640, EH_EYES)))
+    await d.say(20)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([fd], 900, pad=160, top=60)
+    await d.say(21)
+    async with d.fast(4.0):
+        for dn in (0.35, 0.65, 0.8):
+            await basic_point(d, fd, "denoise", {"denoise": dn})
+            eyes[dn], _ = await basic_run(d, saver)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Original", 340, EH_EYES), *[fd_crop(eyes[k], f"{k:.2f}", 340, EH_EYES)
+                                                                                                  for k in (0.35, 0.5, 0.65, 0.8)]))
+    await d.say(22)
+    await d.hold(0.8)
+    await d.say(23)
+    await d.js("() => window.__hv.hide()")
+
+    # 6. hands at 0.50, then 0.80
+    await d.camera([fd], 900, pad=160, top=60)
+    await basic_point(d, fd, "target", {"target": "hands"})
+    await basic_point(d, fd, "denoise", {"denoise": 0.5})
+    await d.say(24)
+    hands = {}
+    hands[0.5], t_hands = await basic_run(d, saver)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Original", 640, EH_SHAKE), fd_crop(hands[0.5], "Hands · 0.50", 640, EH_SHAKE)))
+    await d.say(25)
+    await d.js("() => window.__hv.hide()")
+    await d.say(26)
+    await basic_point(d, fd, "denoise", {"denoise": 0.8})
+    hands[0.8], _ = await basic_run(d, saver)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Original", 640, EH_HAND), fd_crop(hands[0.8], "Hands · 0.80", 640, EH_HAND)))
+    await d.say(27)
+    await d.hold(0.6)
+    await d.say(28)
+    await d.say(29)
+    a05, m04 = fd_data(EH_HP / "handprompt_strips" / "a05s22.jpg"), fd_data(EH_HP / "handprompt_strips" / "m04s21.jpg")
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="display:flex;flex-direction:column;gap:26px;align-items:center">'
+               '<div style="color:#fff;font:600 28px Segoe UI,sans-serif">Scene prompt against a hand-only prompt (2 of the 12 test images)</div>'
+               f'<img src="{a05}" style="width:1760px;border-radius:6px"><img src="{m04}" style="width:1760px;border-radius:6px"></div>')
+    await d.say(30)
+    await d.hold(0.6)
+    await d.say(31)
+    await d.js("() => window.__hv.hide()")
+
+    # 7. the whole range for this hand, the advice
+    await d.camera([fd], 900, pad=160, top=60)
+    async with d.fast(4.0):
+        for dn in (0.35, 0.65):
+            await basic_point(d, fd, "denoise", {"denoise": dn})
+            hands[dn], _ = await basic_run(d, saver)
+    await d.js("(h) => window.__hv.show(h)", fd_row(fd_crop(url_base, "Original", 340, EH_HAND), *[fd_crop(hands[k], f"{k:.2f}", 340, EH_HAND)
+                                                                                                  for k in (0.35, 0.5, 0.65, 0.8)]))
+    await d.say(32)
+    await d.hold(0.6)
+    await d.js("() => window.__hv.hide()")
+    await basic_point(d, fd, "denoise", {"denoise": 0.5})
+    await d.say(33)
+    await d.say(34)
+
+    # 8. closing
+    await d.camera({"box": EH_BOX}, 900, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1200px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (link in the description)</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Face Detailer.json</div>'
+               '<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">target: face · eyes · hands</div></div>')
+    await d.say(35)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               f'<div style="display:flex;align-items:center;gap:80px;margin-top:40px"><img src="{hands[0.5]}" style="height:780px;border-radius:6px">'
+               '<div style="color:#fff;max-width:640px"><div style="font:900 72px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+               '<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Fix eyes and hands: what denoise really does</div>'
+               '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:44px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(36)
+    await d.say(37)
+    await d.end(1.5)
+    print(f"times: eyes {t_eyes:.2f} s, hands {t_hands:.2f} s", flush=True)
+
+
+eyes_hands_detailer.prepare = eh_prepare
+
+# ---- end eyes_hands_detailer ----
+
 # ---- install_tour ----
 
 IT_LINES = [
@@ -10991,6 +11297,7 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "finetune_compare": (None, finetune_compare, FC_LINES),
           "styles_video": (None, styles_video, STYLES_LINES),
           "face_detailer": (None, face_detailer_video, FD_LINES),
+          "eyes_hands_detailer": (None, eyes_hands_detailer, EH_LINES),
           "install_tour": (None, install_tour, IT_LINES)}
 
 # spoken forms where the written caption reads badly aloud

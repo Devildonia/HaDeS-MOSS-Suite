@@ -4249,6 +4249,56 @@ the original, mean / min / faces below 0.6; face sharpness = Laplacian ratio ins
   keeps the value; a saved workflow without `target` (widgets_values one shorter) loads as `face` with the other values in place.
   The eye boxes were drawn filled at 6 px (the boxes are about 30 px): outlined thinner now (a sixth of the box's short side).
 
+### Denoise sweep for eyes and hands: the fourteenth video (2026-12-12)
+
+- **Scripts:** `I:/HaDeS_MOSS/videos/eyes_hands/batch.py` (images, the 0.50 pass), `sweep.py` (0.35 / 0.65 / 0.80, blind sheets),
+  `strips.py` (strips with the values, `strips_change.json`), `handprompt.py` (`handprompt_change.json`). Clean 8189.
+- **Images:** 16 prompts with small hands and eyes (medium and full shots, 8 photo, 8 anime, all adults) x seeds 21 / 22; Base +
+  Turbo Base v2.0, 8 steps, CFG 1, euler / simple, shift 5, 1152 x 1536. The sweep uses 12 of them (6 photo, 6 anime).
+- **Detailer:** MOSS Face Detailer (Suite 1.0.7) with its defaults (crop 1.6, crop size 1024, feather 20, 8 steps, CFG 1, Turbo
+  Base v2.0, seed 1, the image's own prompt) and only the denoise changed; target `eyes` and `hands`, each on the original image.
+  About 8 s a pass (median 7.9-9.3 s, models loaded).
+- **At the default 0.50** (32 images): the change is small; the largest is in anime eyes (a little crisper; 2 iris colours moved),
+  the hands nearly identical.
+- **Change inside the mask** (mean absolute pixel difference from the original, 0-255, median of the 12 images):
+
+| Denoise | 0.35 | 0.50 | 0.65 | 0.80 |
+|---|---:|---:|---:|---:|
+| Eyes | 7.5 | 9.3 | 11.9 | 14.2 |
+| Hands | 5.9 | 8.4 | 13.7 | 33.4 |
+
+- **By eye** (every hand strip at 100 %, not blind for this count): hands at 0.80 broke in 12 of 12: in 8 the model drew a small
+  whole person from the scene's prompt inside the hand's crop (the woman with the lantern, the man with the umbrella and flowers,
+  the adventurer, the man feeding pigeons...), in the other 4 invented objects or melted fingers. At 0.65 one small flaw (white
+  fingertips on a gloved hand, a07); at 0.35 and 0.50 none. The eyes never broke; at 0.65-0.80 an iris colour can move (a03: blue to
+  lavender).
+- **User's look at the blind sheets:** 9 of the 12 eye sheets kept as usable for the video (m04, m05, m07, a01, a02, a03, a05, a06,
+  a07); the hand sheets left out because of the 0.80 artifacts.
+- **A hand-only prompt** (`A close-up photograph of an adult's hand.` / `A close-up anime illustration of an adult's hand.` into
+  the detailer instead of the scene's prompt, same 12 images and seed): at 0.80 no small people (0 of 12, against 8 of 12), but the
+  hands still broke in at least 5 of 12 (they let go of what they held: the knife, the umbrella's handle; a glove turned into bare
+  fingers; deformed or ghost fingers); change inside the mask 27.3 (scene prompt 33.4). At 0.65 the same as the scene prompt
+  (13.6 against 13.7), no new flaws.
+- **Reading:** the denoise is how much of the crop the detailer redraws. Up to 0.50 it touches up what is there; at 0.80 it
+  draws a new picture in the crop from the prompt, and the scene's prompt asks for the whole scene. A hand prompt removes the small
+  people, not the redrawing: for hands keep the denoise at 0.50 (0.65 at most); eyes take 0.65 with a look at the iris colour.
+
+### Eyes and hands: the fourteenth video's take (2026-12-12)
+
+- **Scripts:** `I:/HaDeS_MOSS/videos/eyes_hands_detailer/measure_take.py` (`measure/a03s22/`, the Face Detailer example's graph
+  with the local file names, the scene's prompt and seed), then the take itself (`take_full.log`). Clean 8189, models loaded by a
+  run at another seed.
+- **Image:** the sweep's a03s22 (two adult women shaking hands at a school gate, anime), 1152 x 1536, seed 22, Base + Turbo Base
+  v2.0; the same pixels as in the sweep (mean difference 0.0).
+- **Times on camera** (`/history`): the base image 6.9-7.3 s with the prompt read; MOSS Face Detailer with the base cached, eyes
+  14.5-14.9 s (Qwen finds the 2 faces, then the eyes in each), hands 12.7-13.0 s (2 hands).
+- **What the take shows:** eyes, the woman with glasses: the iris changes with the denoise and is a plain blue at 0.65 and 0.80.
+  The first eye pass at 0.50 of a session gave a slightly different iris than a later identical run (mean difference 0.055 over the
+  image; the later passes at 0.35 / 0.65 / 0.80 matched the measured images to 0.001). Hands at 0.80: her free hand becomes a small
+  woman standing at the gate with a hand floating above her, as in the sweep (difference from the measured image 0.013).
+- **Change inside the mask** in this image (mean absolute pixel difference, as the sweep): eyes 16.3 / 19.6 / 26.8 / 30.2, hands
+  5.7 / 8.0 / 12.1 / 24.9 at 0.35 / 0.50 / 0.65 / 0.80.
+
 ## MOSS Image Saver without Suite Telemetry (2026-12-10, Suite 1.0.7)
 
 Every example with a MOSS Image Saver, built by `tools/make_examples.py` and run twice on a clean ComfyUI (8189, RTX 5090): A as published (the Saver's `metadata` from Suite Telemetry), B with the Saver's `metadata` and `primary_stage_metadata` unplugged, so the Saver reads the infos the nodes recorded when they ran. B ran right after A, so every node upstream of the Saver came from ComfyUI's cache. Compared: the PNG's `parameters` text, Saver by Saver. Run record: `<archive>/polish/saver_ab/report.json`.
