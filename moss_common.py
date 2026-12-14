@@ -124,6 +124,13 @@ def wrap_for_registry(cls):
         return result
 
     cls.INPUT_TYPES = classmethod(input_types)
+    # ComfyUI passes the hidden inputs to IS_CHANGED too; one without **kwargs (MOSS Loader, Metadata Reader) raised, and ComfyUI
+    # then treats the node as changed on every run: the Loader and everything after it ran again each time (1.0.7-1.0.8, 1.0.9 fix)
+    original_is_changed = getattr(cls, "IS_CHANGED", None)
+    if callable(original_is_changed):
+        def is_changed(klass, *args, hades_graph=None, hades_node_id=None, **kwargs):
+            return original_is_changed(*args, **kwargs)
+        cls.IS_CHANGED = classmethod(is_changed)
     cls._hades_run = run
     cls.FUNCTION = "_hades_run"
     cls._hades_registry = True

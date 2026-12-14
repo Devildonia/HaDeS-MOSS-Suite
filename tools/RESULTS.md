@@ -31,7 +31,7 @@ Every section by topic, in the order it appears below (newest work is near the e
 
 **Sampling: samplers, shift, SLG, denoise, upscaling:** [Two-resolution sampling (prototype)](#two-resolution-sampling-prototype); [Upscaling a MOSS latent](#upscaling-a-moss-latent); [Resolution and flow shift](#resolution-and-flow-shift); [Skip-layer guidance (SLG)](#skip-layer-guidance-slg); [Samplers and schedulers](#samplers-and-schedulers); [MOSS KSampler denoise_mode: core against exact on img2img (2026-11-12)](#moss-ksampler-denoise_mode-core-against-exact-on-img2img-2026-11-12).
 
-**Saving, metadata and other nodes:** [Model Saver](#model-saver); [Dev Tools validation (2026-11-11)](#dev-tools-validation-2026-11-11); [MOSS Image Saver: selected-stage provenance and UI validation (2026-11-11)](#moss-image-saver-selected-stage-provenance-and-ui-validation-2026-11-11); [Pair Guard and Recipe Preview: development-node validation (2026-11-11)](#pair-guard-and-recipe-preview-development-node-validation-2026-11-11); [Model Saver nearest and live LoRAs (2026-11-18)](#model-saver-nearest-and-live-loras-2026-11-18); [Compare Sheet peak RAM (2026-11-19, audit 0.8.1 #9)](#compare-sheet-peak-ram-2026-11-19-audit-081-9); [MOSS Depth Map (2026-11-28)](#moss-depth-map-2026-11-28); [MOSS Depth Map without another node pack's code (2026-11-28, after the 0.9.9 Registry flag)](#moss-depth-map-without-another-node-packs-code-2026-11-28-after-the-099-registry-flag); [Model Saver nearest and Dynamic VRAM (2026-12-05)](#model-saver-nearest-and-dynamic-vram-2026-12-05); [MOSS Image Saver without Suite Telemetry (2026-12-10, Suite 1.0.7)](#moss-image-saver-without-suite-telemetry-2026-12-10-suite-107).
+**Saving, metadata and other nodes:** [Model Saver](#model-saver); [Dev Tools validation (2026-11-11)](#dev-tools-validation-2026-11-11); [MOSS Image Saver: selected-stage provenance and UI validation (2026-11-11)](#moss-image-saver-selected-stage-provenance-and-ui-validation-2026-11-11); [Pair Guard and Recipe Preview: development-node validation (2026-11-11)](#pair-guard-and-recipe-preview-development-node-validation-2026-11-11); [Model Saver nearest and live LoRAs (2026-11-18)](#model-saver-nearest-and-live-loras-2026-11-18); [Compare Sheet peak RAM (2026-11-19, audit 0.8.1 #9)](#compare-sheet-peak-ram-2026-11-19-audit-081-9); [MOSS Depth Map (2026-11-28)](#moss-depth-map-2026-11-28); [MOSS Depth Map without another node pack's code (2026-11-28, after the 0.9.9 Registry flag)](#moss-depth-map-without-another-node-packs-code-2026-11-28-after-the-099-registry-flag); [Model Saver nearest and Dynamic VRAM (2026-12-05)](#model-saver-nearest-and-dynamic-vram-2026-12-05); [MOSS Image Saver without Suite Telemetry (2026-12-10, Suite 1.0.7)](#moss-image-saver-without-suite-telemetry-2026-12-10-suite-107).; [Cache: nodes ran again on every run in 1.0.7 and 1.0.8 (2026-12-14, Suite 1.0.9)](#cache-nodes-ran-again-on-every-run-in-107-and-108-2026-12-14-suite-109)
 
 **Setup and other notes:** [Original benchmark environment](#original-benchmark-environment); [AI-model reviews (qualitative, not measurements)](#ai-model-reviews-qualitative-not-measurements); [VAE decode at large sizes (2026-12-10, Suite 1.0.7)](#vae-decode-at-large-sizes-2026-12-10-suite-107).
 
@@ -4405,3 +4405,23 @@ In the 8189 (clean ComfyUI, HaDeS MOSS v1.0 Turbo, 8 steps, a lighthouse prompt,
 - **Tests:** `tests/test_moss_prompt_library.py`, 13 tests (save / load by index, name, random; no duplicates; keep both / replace;
   the Enhancer's info; library names cleaned to the folder; .txt and plain JSON lists; errors; re-read on change; the sample library
   never written).
+
+## Cache: nodes ran again on every run in 1.0.7 and 1.0.8 (2026-12-14, Suite 1.0.9)
+
+Found while measuring the fifteenth video (Prompt Library). Clean ComfyUI 0.46.0 on port 8189, RTX 5090, MOSS-Image Base bf16 + Turbo
+Base v2.0, 8 steps, 1024 x 1024, models loaded; times from `/history` (`execution_start` to `execution_success`); script
+`I:/HaDeS_MOSS/videos/prompt_library/measure.py`.
+
+- **Cause:** the info registry of 1.0.7 adds two hidden inputs (`hades_graph`, `hades_node_id`) to every node with an `info` output.
+  ComfyUI passes hidden inputs to `IS_CHANGED` too; the MOSS Loader's and the Metadata Reader's took only their own inputs and raised
+  (`HaDeSMossLoader.IS_CHANGED() got an unexpected keyword argument 'hades_graph'` in the log), and ComfyUI then treats the node as
+  changed. `execution_cached` listed only MOSS Latent and MOSS Turbo LoRA: the Loader, the Prompt Enhancer, the KSampler and the
+  Image Saver ran on every Run.
+- **Before (1.0.8):** the same workflow sent again, nothing changed: 6.4 s (everything ran again). A Prompt Save added to a workflow
+  that had run: 6.6 s. An image with the Enhancer `as written`: 5.1-5.5 s.
+- **After (1.0.9, the wrapper drops the hidden inputs before calling a node's own `IS_CHANGED`):** the same workflow sent again: 0.01 s,
+  every node from the cache. The Prompt Save added: 0.01 s, only the new node ran. An image `as written`: 3.7 s; caption mode
+  (the Enhancer writes, then the image): 5.0-5.3 s. No warning in the log. Regression test `test_is_changed_takes_the_hidden_inputs`.
+- **Also fixed:** MOSS Prompt Library raised in `INPUT_TYPES` (and was missing from `/object_info`) when `models/moss_prompts` was
+  deleted while ComfyUI ran: ComfyUI's cached file list reads the folder's time and raised `FileNotFoundError`. The list is now read
+  again. Regression test `test_folder_deleted_while_running`.

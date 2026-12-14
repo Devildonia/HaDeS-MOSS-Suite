@@ -34,7 +34,12 @@ NAME_RE = re.compile(r"[^\w\- ]+", re.UNICODE)
 
 
 def library_names():
-    names = sorted(n for n in folder_paths.get_filename_list(FOLDER) if n.lower().endswith(EXTENSIONS))
+    try:
+        found = folder_paths.get_filename_list(FOLDER)
+    except OSError:  # a library folder deleted while ComfyUI runs: ComfyUI's cached list stats it and raises; list again
+        folder_paths.filename_list_cache.pop(FOLDER, None)
+        found = folder_paths.get_filename_list(FOLDER)
+    names = sorted(n for n in found if n.lower().endswith(EXTENSIONS))
     return names or [NO_LIBRARY]
 
 

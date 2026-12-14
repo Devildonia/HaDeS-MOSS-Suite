@@ -1163,6 +1163,23 @@ class TestImageSaver(unittest.TestCase):
         self.assertTrue(all(getattr(c, "_hades_registry", False) for c in (sampler.HaDeSMossKSampler, enhancer.HaDeSMossPromptEnhancer, telemetry.HaDeSMossSuiteTelemetry)
                             if hasattr(c, "RETURN_NAMES")))
 
+    def test_is_changed_takes_the_hidden_inputs(self):
+        """1.0.9: ComfyUI passes the registry's hidden inputs to IS_CHANGED too. The Loader's and the Metadata Reader's raised, and
+        ComfyUI ran them (and everything after them) again on every run. Every wrapped IS_CHANGED takes them and stays stable."""
+        pack = importlib.import_module(PACK)
+        hidden = {"hades_graph": {"1": {"class_type": "x", "inputs": {}}}, "hades_node_id": "1"}
+        args = {"HaDeSMossLoader": {"unet_name": "missing.safetensors", "clip_name": "missing.safetensors", "vae_name": "missing.safetensors"},
+                "HaDeSMossMetadataReader": {"lora_name": "none", "model_name": "none", "sha256": False}}
+        for name, kwargs in args.items():
+            cls = pack.NODE_CLASS_MAPPINGS[name]
+            self.assertTrue(cls._hades_registry, name)
+            a = cls.IS_CHANGED(**kwargs, **hidden)
+            self.assertEqual(a, cls.IS_CHANGED(**kwargs, **hidden), name)
+            self.assertEqual(a, cls.IS_CHANGED(**kwargs), name)
+        for name, cls in pack.NODE_CLASS_MAPPINGS.items():  # no wrapped IS_CHANGED without the filter
+            if getattr(cls, "_hades_registry", False) and hasattr(cls, "IS_CHANGED"):
+                self.assertIn("hades_graph", inspect.signature(cls.IS_CHANGED).parameters, name)
+
     def test_saver_reads_the_graph_without_telemetry(self):
         """1.0.7: metadata not connected: the Saver walks up from its images to the HaDeS nodes' recorded infos. With two
         KSamplers the stage is the one nearest to the images and the nodes feeding it (the first stage's Latent is not in it)."""

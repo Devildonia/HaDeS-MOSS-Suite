@@ -7,6 +7,21 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-14
+
+Hotfix, the same day as 1.0.8.
+
+### Fixed
+
+- **Nodes ran again on every run (1.0.7 and 1.0.8):** ComfyUI passes the hidden inputs the Suite added in 1.0.7 (for the Image
+  Saver to read the workflow) to `IS_CHANGED` too; the MOSS Loader's and the Metadata Reader's did not take them, so ComfyUI
+  logged a warning and treated them as changed: the Loader and everything after it (Prompt Enhancer, KSampler, Image Saver)
+  ran again on every Run, even with nothing changed. Now an unchanged workflow comes from the cache, and a node added to a
+  workflow that already ran is the only one that runs (the same workflow sent again: 0.01 s instead of 6.4 s;
+  an image `as written` 3.7 s instead of 5.1-5.5 s on an RTX 5090, `tools/RESULTS.md`). Regression test.
+- **MOSS Prompt Library** stays in the node list when its library folder is deleted while ComfyUI runs (ComfyUI's cached file
+  list raised, and the node was missing until a restart). Regression test.
+
 ## [1.0.8] - 2026-12-14
 
 ### Added

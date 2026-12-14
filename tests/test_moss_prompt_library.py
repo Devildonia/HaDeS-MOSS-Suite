@@ -145,6 +145,20 @@ class PromptLibraryTests(unittest.TestCase):
         self.save("y")
         self.assertNotEqual(a, pn.HaDeSMossPromptLibrary.IS_CHANGED(library="my prompts.json"))
 
+    def test_folder_deleted_while_running(self):
+        """A library folder deleted after ComfyUI listed it: its cached list raised FileNotFoundError and the node vanished from
+        object_info (found while measuring the fifteenth video)."""
+        gone = tempfile.mkdtemp(prefix="hades_moss_prompts_gone_")  # first in the list, as models/moss_prompts is
+        with open(os.path.join(self.tmp, "my prompts.json"), "w", encoding="utf-8") as f:
+            json.dump(["x"], f)
+        folder_paths.folder_names_and_paths[pn.FOLDER] = ([gone, self.tmp], self.saved_paths[1])
+        folder_paths.filename_list_cache.pop(pn.FOLDER, None)
+        self.assertIn("my prompts.json", pn.library_names())  # cached now, with both folders
+        sub = gone
+        os.rmdir(sub)
+        self.assertIn("my prompts.json", pn.library_names())
+        self.assertIn("library", pn.HaDeSMossPromptLibrary.INPUT_TYPES()["required"])
+
     def test_empty_folder_shows_a_hint(self):
         self.assertEqual(pn.library_names(), [pn.NO_LIBRARY])
 
