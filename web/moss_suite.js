@@ -67,7 +67,8 @@ function tagFor(name) {
 }
 
 // Seed + control_after_generate as HaDeS rows; the native widgets stay (hidden) so ComfyUI's control logic and serialization work unchanged.
-function addSeedRows(node, wSeed, wControl) {
+// Also any other number with its own control_after_generate (Prompt Library's index), tagged with its own name.
+function addSeedRows(node, wSeed, wControl, tag = "SEED") {
     hideBackingWidget(wSeed);
     hideBackingWidget(wControl);
     const seedLinked = () => node.getSlotFromWidget(wSeed)?.link != null;
@@ -77,12 +78,15 @@ function addSeedRows(node, wSeed, wControl) {
         this.setDirtyCanvas(true, true);
     };
     node.addCustomWidget(createStyledTextRowWidget(node, wSeed, {
-        tag: "SEED", numeric: true, promptTitle: "Seed", isDisabled: seedLinked, disabledText: "From the linked seed input",
+        tag, numeric: true, promptTitle: tag === "SEED" ? "Seed" : wSeed.name, isDisabled: seedLinked,
+        disabledText: tag === "SEED" ? "From the linked seed input" : "From the linked input",
     }));
     if (wControl) {
         node.addCustomWidget(createStyledComboWidget(node, wControl, {
             tag: "AFTER RUN", isDisabled: seedLinked,
-            tooltip: "<strong>Control after generate</strong><br>fixed, increment, decrement or randomize the seed after each queued run. Inactive while the seed input is linked.",
+            tooltip: tag === "SEED"
+                ? "<strong>Control after generate</strong><br>fixed, increment, decrement or randomize the seed after each queued run. Inactive while the seed input is linked."
+                : `<strong>Control after generate</strong><br>fixed, increment, decrement or randomize ${wSeed.name} after each queued run. Inactive while its input is linked.`,
         }));
     }
 }
@@ -185,8 +189,11 @@ function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null, zeroLabe
         const color = colors[w.name] || GROUP_COLORS[w.name];
         const isDimmed = dimmed ? () => dimmed(w.name) : null;
         const opts = w.options || {};
+        const ownControl = w.linkedWidgets?.find((x) => x.name === "control_after_generate");
         if (w.name === "seed" || w.name === "noise_seed") {
-            addSeedRows(node, w, node.widgets.find((x) => x.name === "control_after_generate"));
+            addSeedRows(node, w, ownControl ?? node.widgets.find((x) => x.name === "control_after_generate"));
+        } else if (ownControl) {
+            addSeedRows(node, w, ownControl, tagFor(w.name));
         } else if (w.type === "combo") {
             hideBackingWidget(w);
             node.addCustomWidget(advancedRow(createStyledComboWidget(node, w, { tag: tagFor(w.name), cleanFileNames: /_name$|^lora_[ab]$/.test(w.name), marker: color, isDimmed }), w));
@@ -429,6 +436,8 @@ const GENERIC = {
     HaDeSMossSamplerMetadata: { title: "SAMPLER METADATA" },
     HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [0, 6] }, zeroLabels: { steps: "auto (from the file)", cfg: "auto" } },
     HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
+    HaDeSMossPromptSave: { title: "PROMPT SAVE · LIBRARY" },
+    HaDeSMossPromptLibrary: { title: "PROMPT LIBRARY · LOAD" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
     HaDeSMossControl: { title: "CONTROL · COLOR / DEPTH", sliders: { strength: [0, 2], start_percent: [0, 1], end_percent: [0, 1], blur: [0, 32] } },
@@ -451,6 +460,7 @@ const UNUSED_ROWS = {
         return false;
     },
     HaDeSMossCompareSheet: (node, name) => name === "blind_seed" && widget(node, "blind")?.value !== true,
+    HaDeSMossPromptLibrary: (node, name) => name === "name" && widget(node, "select")?.value !== "name",
 };
 
 for (const [cls, { title, sliders = {}, zeroLabels = {} }] of Object.entries(GENERIC)) {

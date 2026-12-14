@@ -1,0 +1,7 @@
+# HaDeS MOSS Suite sample prompts: one prompt per line, lines starting with # are skipped.
+# Read only (it comes with the Suite). Prompts you save with MOSS Prompt Save go to models/moss_prompts.
+Photograph of an old fisherman with a grey beard mending a net on a wooden dock at sunrise, seagulls in the background.
+Impressionist oil painting of an old fisherman mending a net on a wooden dock at stormy night, glowing lantern light, thick impasto brushstrokes, dramatic dark clouds.
+Oil painting of a medieval knight in weathered steel armor mending a chainmail cloak on a stone castle parapet at sunset, warm torches, sea in the background.
+An adult woman in a long red coat holding a cup of coffee on a city street at sunset.
+A full-body photograph of an adult woman in a red dress standing by a stone fountain in a town square, daylight.

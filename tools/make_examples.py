@@ -1352,6 +1352,40 @@ EXAMPLES["HaDeS MOSS Suite - Face Detailer"] = {
                 "fd": (1820, 0), "cmp": (1340, 760), "boxes": (1840, 760), "save": (2260, 0), "tel": (2260, 760)},
 }
 
+EXAMPLES["HaDeS MOSS Suite - Prompt Library"] = {
+    # MOSS Prompt Library + MOSS Prompt Save (Suite 1.0.8): a prompt from the Suite's sample library, encoded as written; Base + Turbo
+    # Base v2.0 as the Face Detailer example. The save node starts muted: unmuted, it keeps the prompt in models/moss_prompts
+    **loader(BASE),
+    "lib": ("HaDeSMossPromptLibrary", {"library": "HaDeS MOSS sample prompts.txt", "select": "index", "index": 0, "name": ""}),
+    "enh": prompt(("lib", 0), negative=("lib", 1)),
+    "keep": ("HaDeSMossPromptSave", {"prompt": ("enh", 2), "library": "my prompts", "name": "", "if_name_exists": "keep both",
+                                     "prompt_info": ("enh", 6)}, MUTED),
+    "latent": latent(seed=7),
+    "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V20, "strength": 1.0, "steps": 8}),
+    "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "turbo": ("turbo", 0)}),
+    "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_library_%seed%",
+                                     "hashes": True, "embed_workflow": True}),
+    "tel": ("HaDeSMossSuiteTelemetry", {"report_title": "HaDeS MOSS Suite Telemetry", "info_1": ("load", 3), "info_2": ("enh", 6),
+                                        "info_3": ("latent", 3), "info_4": ("ks", 2), "info_5": ("turbo", 1)}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Prompt Library\n\n"
+                              "Keep prompts in a file and use them again.\n"
+                              "  - MOSS Prompt Library loads one prompt from a library in models/moss_prompts: by index (0 is the\n"
+                              "    first), by name, or random (index is the seed). Its info output lists the names.\n"
+                              "  - libraries: a .json written by MOSS Prompt Save, or a .txt with one prompt per line (lines starting\n"
+                              "    with # are skipped). The Suite brings 'HaDeS MOSS sample prompts.txt' (read only).\n"
+                              "  - the whole library, one prompt per run: set index's after run to increment, then Run with a batch\n"
+                              "    count of the library's size.\n"
+                              "  - MOSS Prompt Save (muted here: select it and press Ctrl+M) adds the prompt to 'my prompts.json',\n"
+                              "    with its negative and, from the Enhancer's info, mode, style and seed. The same prompt is not added\n"
+                              "    twice. Set the Enhancer to caption or detailed to keep the prompts it writes.\n"
+                              "  - a new library shows up in the list after pressing R.\n"
+                              "The Image Saver keeps the prompt in the PNG as usual.\n\n"
+                              "Models: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n"
+                              "   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo)."}),
+    "_layout": {"note": (0, 560), "load": (0, 0), "lib": (440, 0), "enh": (880, 0), "keep": (880, 760), "latent": (1360, 0),
+                "turbo": (1360, 420), "ks": (1800, 0), "save": (2240, 0), "tel": (2240, 760)},
+}
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
                            "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime"}

@@ -1,0 +1,858 @@
+{
+ "id": "11274e1c-38bd-5cd0-89b8-e11202a77484",
+ "revision": 0,
+ "last_node_id": 10,
+ "last_link_id": 19,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "HaDeSMossLoader",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "moss_image_base_bf16.safetensors",
+    "qwen3.5_9b_int8_convrot.safetensors",
+    "flux2-vae.safetensors",
+    "default",
+    "default"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLoader",
+    "models": [
+     {
+      "name": "moss_image_base_bf16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_base_bf16.safetensors",
+      "directory": "diffusion_models"
+     },
+     {
+      "name": "qwen3.5_9b_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+      "directory": "text_encoders"
+     },
+     {
+      "name": "flux2-vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      6
+     ]
+    },
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      1
+     ]
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      11
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "HaDeSMossPromptLibrary",
+   "pos": [
+    440,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "HaDeS MOSS sample prompts.txt",
+    "index",
+    0,
+    "fixed",
+    ""
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptLibrary"
+   },
+   "outputs": [
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      2
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "links": [
+      3
+     ]
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "count",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "HaDeSMossPromptEnhancer",
+   "pos": [
+    880,
+    0
+   ],
+   "size": [
+    440,
+    100
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 1
+    },
+    {
+     "name": "idea",
+     "type": "STRING",
+     "link": 2,
+     "widget": {
+      "name": "idea"
+     }
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "link": 3,
+     "widget": {
+      "name": "negative"
+     },
+     "shape": 7
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "",
+    "as written",
+    1024,
+    1024,
+    0.7,
+    1,
+    "fixed",
+    1024,
+    "",
+    "off",
+    1.0,
+    "off"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptEnhancer"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      7
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      8
+     ]
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      4
+     ]
+    },
+    {
+     "name": "draft",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      5,
+      16
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "HaDeSMossPromptSave",
+   "pos": [
+    880,
+    760
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 2,
+   "inputs": [
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "link": 4,
+     "widget": {
+      "name": "prompt"
+     }
+    },
+    {
+     "name": "prompt_info",
+     "type": "STRING",
+     "link": 5,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "",
+    "my prompts",
+    "",
+    "keep both",
+    ""
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptSave"
+   },
+   "outputs": [
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "HaDeSMossLatent",
+   "pos": [
+    1360,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "1:1",
+    1.0,
+    1024,
+    1024,
+    1,
+    7,
+    "fixed"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLatent"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      9
+     ]
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      17
+     ]
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "links": [
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "HaDeSMossTurbo",
+   "pos": [
+    1360,
+    420
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors",
+    1.0,
+    8,
+    0.0,
+    "euler",
+    "simple",
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossTurbo",
+    "models": [
+     {
+      "name": "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors",
+      "url": "https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo/resolve/main/HaDeS-MOSS-Turbo-8steps-v2.0.safetensors",
+      "directory": "loras"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "links": [
+      12
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      19
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "HaDeSMossKSampler",
+   "pos": [
+    1800,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 6
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 7
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 8
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 9
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": 10,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 11,
+     "shape": 7
+    },
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "link": 12,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    0,
+    "fixed",
+    25,
+    2.5,
+    "er_sde",
+    "simple",
+    1.0,
+    0.0,
+    "off",
+    "steps / denoise (core)"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossKSampler"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      13
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      18
+     ]
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "HaDeSMossImageSaver",
+   "pos": [
+    2240,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 13
+    },
+    {
+     "name": "metadata",
+     "type": "STRING",
+     "link": 14,
+     "shape": 7
+    },
+    {
+     "name": "primary_stage_metadata",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "positive",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "MOSS/HaDeS_MOSS_library_%seed%",
+    true,
+    true,
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossImageSaver"
+   },
+   "outputs": [
+    {
+     "name": "parameters",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "HaDeSMossSuiteTelemetry",
+   "pos": [
+    2240,
+    760
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "info_1",
+     "type": "STRING",
+     "link": 15,
+     "shape": 7
+    },
+    {
+     "name": "info_2",
+     "type": "STRING",
+     "link": 16,
+     "shape": 7
+    },
+    {
+     "name": "info_3",
+     "type": "STRING",
+     "link": 17,
+     "shape": 7
+    },
+    {
+     "name": "info_4",
+     "type": "STRING",
+     "link": 18,
+     "shape": 7
+    },
+    {
+     "name": "info_5",
+     "type": "STRING",
+     "link": 19,
+     "shape": 7
+    },
+    {
+     "name": "info_6",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "info_7",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "info_8",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "HaDeS MOSS Suite Telemetry"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossSuiteTelemetry"
+   },
+   "outputs": [
+    {
+     "name": "report",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "json",
+     "type": "STRING",
+     "links": [
+      14
+     ]
+    },
+    {
+     "name": "summary",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "Note",
+   "pos": [
+    0,
+    560
+   ],
+   "size": [
+    800,
+    520
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "widgets_values": [
+    "HaDeS MOSS Suite - Prompt Library\n\nKeep prompts in a file and use them again.\n  - MOSS Prompt Library loads one prompt from a library in models/moss_prompts: by index (0 is the\n    first), by name, or random (index is the seed). Its info output lists the names.\n  - libraries: a .json written by MOSS Prompt Save, or a .txt with one prompt per line (lines starting\n    with # are skipped). The Suite brings 'HaDeS MOSS sample prompts.txt' (read only).\n  - the whole library, one prompt per run: set index's after run to increment, then Run with a batch\n    count of the library's size.\n  - MOSS Prompt Save (muted here: select it and press Ctrl+M) adds the prompt to 'my prompts.json',\n    with its negative and, from the Enhancer's info, mode, style and seed. The same prompt is not added\n    twice. Set the Enhancer to caption or detailed to keep the prompts it writes.\n  - a new library shows up in the list after pressing R.\nThe Image Saver keeps the prompt in the PNG as usual.\n\nModels: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo)."
+   ],
+   "properties": {}
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   1,
+   3,
+   0,
+   "CLIP"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   1,
+   "STRING"
+  ],
+  [
+   3,
+   2,
+   1,
+   3,
+   3,
+   "STRING"
+  ],
+  [
+   4,
+   3,
+   2,
+   4,
+   0,
+   "STRING"
+  ],
+  [
+   5,
+   3,
+   6,
+   4,
+   1,
+   "STRING"
+  ],
+  [
+   6,
+   1,
+   0,
+   7,
+   0,
+   "MODEL"
+  ],
+  [
+   7,
+   3,
+   0,
+   7,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   8,
+   3,
+   1,
+   7,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   5,
+   0,
+   7,
+   3,
+   "LATENT"
+  ],
+  [
+   10,
+   5,
+   4,
+   7,
+   4,
+   "INT"
+  ],
+  [
+   11,
+   1,
+   2,
+   7,
+   5,
+   "VAE"
+  ],
+  [
+   12,
+   6,
+   0,
+   7,
+   6,
+   "MOSS_TURBO"
+  ],
+  [
+   13,
+   7,
+   1,
+   8,
+   0,
+   "IMAGE"
+  ],
+  [
+   14,
+   9,
+   1,
+   8,
+   1,
+   "STRING"
+  ],
+  [
+   15,
+   1,
+   3,
+   9,
+   0,
+   "STRING"
+  ],
+  [
+   16,
+   3,
+   6,
+   9,
+   1,
+   "STRING"
+  ],
+  [
+   17,
+   5,
+   3,
+   9,
+   2,
+   "STRING"
+  ],
+  [
+   18,
+   7,
+   2,
+   9,
+   3,
+   "STRING"
+  ],
+  [
+   19,
+   6,
+   1,
+   9,
+   4,
+   "STRING"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}

@@ -26,7 +26,7 @@ import make_examples  # noqa: E402  (input_specs / is_widget: the same widget ru
 
 DEV_FILES = {"moss_dev_nodes.py", "web/moss_dev_tools.js"}
 FORBIDDEN_DIRS = ("tests/", ".github/", "docs/", "examples/dev/")
-REQUIRED = {"__init__.py", "pyproject.toml", "README.md", "CHANGELOG.md", "LICENSE", "tools/RESULTS.md"}
+REQUIRED = {"__init__.py", "pyproject.toml", "README.md", "CHANGELOG.md", "LICENSE", "tools/RESULTS.md", "prompt_library/HaDeS MOSS sample prompts.txt"}
 # frontend-only node types the examples may use besides the server's nodes
 FRONTEND_NODES = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode"}
 

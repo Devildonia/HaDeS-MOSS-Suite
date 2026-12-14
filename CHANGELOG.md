@@ -7,6 +7,15 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **MOSS Prompt Library** and **MOSS Prompt Save** (`HaDeS/MOSS/1 Generate`): keep prompts in a library file
+  (`models/moss_prompts`, `.json`; a `.txt` with one prompt per line is read too) and load one again by index, by name or at
+  random. Save takes the Prompt Enhancer's prompt and info (mode, style, seed kept with it), never adds the same prompt twice
+  and writes atomically; Library reads a file again when it changes and lists its names in `info`. The Suite brings a read-only
+  sample library (`prompt_library/`). Standard library only. New example `Prompt Library`; tests
+  (`tests/test_moss_prompt_library.py`, in CI).
+
 ### Fixed
 
 - The node library lists the Suite's categories in their numbers (1 Generate, 2 Fix and Guide, 3 LoRA, 4 Models, 5 Compare and
