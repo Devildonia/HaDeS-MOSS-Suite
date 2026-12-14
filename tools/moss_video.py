@@ -10711,6 +10711,628 @@ eyes_hands_detailer.prepare = eh_prepare
 
 # ---- end eyes_hands_detailer ----
 
+# ---- prompt_library ----
+
+import html  # noqa: E402  (escapes the texts this scene shows)
+
+PL_LINES = [
+    ("Hi, I'm HaDeS, and welcome back to the channel.", "Hola, soy HaDeS, y bienvenido de nuevo al canal."),
+    ("You write a prompt you really like. A week later, you want it again, and it's gone.",
+     "Escribes un prompt que te encanta. Una semana después lo quieres otra vez, y ya no está."),
+    ("Today we fix that with two new nodes in version 1.0.8: MOSS Prompt Save and MOSS Prompt Library.",
+     "Hoy lo arreglamos con dos nodos nuevos de la versión 1.0.8: MOSS Prompt Save y MOSS Prompt Library.",
+     "Today we fix that with two new nodes in version one point oh point eight: MOSS Prompt Save and MOSS Prompt Library."),
+    ("We'll save prompts, load them by number or by name, build a whole library automatically, and at the end, one click gives us this: five images, each with its own prompt.",
+     "Vamos a guardar prompts, cargarlos por número o por nombre, crear una biblioteca entera de forma automática, y al final, un solo clic nos da esto: cinco imágenes, cada una con su propio prompt."),
+    ("As always, everything is free, and all the links are in the description.",
+     "Como siempre, todo es gratis y tienes todos los enlaces en la descripción."),
+    ("We start from an empty canvas. Double-click, and search for MOSS Loader.",
+     "Empezamos desde un lienzo vacío. Doble clic, y buscamos MOSS Loader."),
+    ("It loads the three files MOSS-Image needs in one node: the model, MOSS-Image Base; the text encoder, Qwen 3.5 in int8; and the Flux 2 VAE.",
+     "Carga en un solo nodo los tres archivos que necesita MOSS-Image: el modelo, MOSS-Image Base; el text encoder, Qwen 3.5 en int8; y el VAE de Flux 2.",
+     "It loads the three files MOSS-Image needs in one node: the model, MOSS-Image Base; the text encoder, Qwen three point five in int eight; and the Flux 2 VAE."),
+    ("Next, the Prompt Enhancer. Its clip comes from the loader. It's our prompt box, and it can also write the prompt for us.",
+     "Después, el Prompt Enhancer. Su clip viene del loader. Es nuestra caja de prompt, y además puede escribir el prompt por nosotros."),
+    ("MOSS Latent sets the size of the image: square, one megapixel, so 1024 by 1024. And the seed, which it shares with the sampler.",
+     "MOSS Latent fija el tamaño de la imagen: cuadrada, un megapíxel, es decir, 1024 por 1024. Y la semilla, que comparte con el sampler.",
+     "MOSS Latent sets the size of the image: square, one megapixel, so ten twenty-four by ten twenty-four. And the seed, which it shares with the sampler."),
+    ("I fix the seed at 42, so you get the same image as me.", "Fijo la semilla en 42, para que te salga la misma imagen que a mí.",
+     "I fix the seed at forty-two, so you get the same image as me."),
+    ("The MOSS KSampler: the model from the loader, positive and negative from the Enhancer, the latent and the seed from MOSS Latent, and the VAE, so it gives us the image directly.",
+     "El MOSS KSampler: el modelo, desde el loader; positive y negative, desde el Enhancer; el latent y la semilla, desde MOSS Latent; y el VAE, para que nos dé directamente la imagen."),
+    ("On its turbo input, MOSS Turbo LoRA with my Turbo 8-steps v2.0. It reads its steps and CFG from the file: 8 steps, CFG 1.",
+     "En su entrada turbo, MOSS Turbo LoRA con mi Turbo 8-steps versión dos. Lee sus pasos y su CFG del propio archivo: 8 pasos, CFG 1.",
+     "On its turbo input, MOSS Turbo LoRA with my Turbo 8-steps version two. It reads its steps and CFG from the file: 8 steps, CFG 1."),
+    ("And the MOSS Image Saver, which saves the PNG with the prompt and the settings, ready for Civitai.",
+     "Y el MOSS Image Saver, que guarda el PNG con el prompt y los ajustes, listo para Civitai."),
+    ("Back to the Enhancer. I switch it from \"as written\" to caption. Now I give it a short idea, and it writes the full prompt.",
+     "Volvemos al Enhancer. Lo paso de \"as written\" a caption. Ahora le doy una idea corta y escribe el prompt completo."),
+    ("My idea: an old lighthouse keeper reading by the window during a storm.",
+     "Mi idea: un viejo farero leyendo junto a la ventana durante una tormenta."),
+    ("Run. A few seconds: first the Enhancer writes the prompt, then the image is drawn.",
+     "Ejecutamos. Unos segundos: primero el Enhancer escribe el prompt y luego se dibuja la imagen."),
+    ("I like this one. Here's the prompt it wrote: 64 words. I would never remember all of that. So let's keep it.",
+     "Esta me gusta. Aquí está el prompt que ha escrito: 64 palabras. Nunca me acordaría de todo eso. Así que vamos a guardarlo.",
+     "I like this one. Here's the prompt it wrote: sixty-four words. I would never remember all of that. So let's keep it."),
+    ("MOSS Prompt Save. Like the other nodes, it's under HaDeS, MOSS, 1 Generate.",
+     "MOSS Prompt Save. Como los otros nodos, está en HaDeS, MOSS, 1 Generate.",
+     "MOSS Prompt Save. Like the other nodes, it's under HaDeS, MOSS, one, Generate."),
+    ("Its prompt comes from the Enhancer's prompt output. And I also connect the Enhancer's info to prompt info. That way, it keeps the mode, the style and the seed with the prompt.",
+     "Su prompt viene de la salida prompt del Enhancer. Y conecto también el info del Enhancer a prompt info. Así guarda el modo, el estilo y la semilla junto con el prompt."),
+    ("Library is the name of the file. I leave the default, \"my prompts\".", "Library es el nombre del archivo. Dejo el que viene, \"my prompts\"."),
+    ("Name is the name of this prompt inside the library, to find it later. I call it lighthouse. If you leave it empty, it uses the first words of the prompt.",
+     "Name es el nombre de este prompt dentro de la biblioteca, para encontrarlo luego. Lo llamo lighthouse. Si lo dejas vacío, usa las primeras palabras del prompt."),
+    ("Run. The image doesn't change: ComfyUI only runs the new node. It saves, and tells us where.",
+     "Ejecutamos. La imagen no cambia: ComfyUI solo ejecuta el nodo nuevo. Guarda, y nos dice dónde."),
+    ("If I run it again, nothing happens: the same prompt is never saved twice.",
+     "Si lo vuelvo a ejecutar, no pasa nada: el mismo prompt nunca se guarda dos veces."),
+    ("But what if I use the same name for a different prompt? I change the Enhancer's seed, and it writes another version.",
+     "¿Y si uso el mismo nombre para otro prompt? Cambio la semilla del Enhancer y escribe otra versión."),
+    ("The last setting decides. \"Keep both\" saves the new one as \"lighthouse (2)\". \"Replace\" overwrites the old one. I keep both. Run.",
+     "Lo decide el último ajuste. \"Keep both\" guarda el nuevo como \"lighthouse (2)\". \"Replace\" sobrescribe el antiguo. Me quedo con los dos. Ejecutamos.",
+     "The last setting decides. \"Keep both\" saves the new one as \"lighthouse two\". \"Replace\" overwrites the old one. I keep both. Run."),
+    ("The file is in your ComfyUI folder, models, moss prompts: \"my prompts dot json\". It's plain text. You can open it, read it and edit it with any text editor.",
+     "El archivo está en tu carpeta de ComfyUI, models, moss prompts: \"my prompts punto json\". Es texto normal. Lo puedes abrir, leer y editar con cualquier editor de texto."),
+    ("And if you already have prompts in a text file, one prompt per line, just put it in that folder. The Library reads text files too. Lines that start with a hash are skipped, so you can add notes.",
+     "Y si ya tienes prompts en un archivo de texto, un prompt por línea, ponlo en esa carpeta. La Library también lee archivos de texto. Las líneas que empiezan por almohadilla se saltan, así que puedes añadir notas."),
+    ("Now the other side: loading. First I mute Prompt Save, so it doesn't save these too. MOSS Prompt Library, in the same menu.",
+     "Ahora el otro lado: cargar. Primero silencio Prompt Save, para que no guarde también estos. MOSS Prompt Library, en el mismo menú."),
+    ("The Suite comes with a small sample library, so you can try it right away. Five prompts from my earlier videos.",
+     "La Suite trae una pequeña biblioteca de ejemplo, para que lo pruebes enseguida. Cinco prompts de mis vídeos anteriores."),
+    ("The Library's prompt goes into the Enhancer's idea, and its negative into the Enhancer's negative. If a prompt has no negative, the Enhancer uses its own.",
+     "El prompt de la Library va al idea del Enhancer, y su negative, al negative del Enhancer. Si un prompt no tiene negative, el Enhancer usa el suyo."),
+    ("Important: switch the Enhancer back to \"as written\". The prompt is already complete. We don't want it rewritten.",
+     "Importante: vuelve a poner el Enhancer en \"as written\". El prompt ya está completo. No queremos que lo reescriba."),
+    ("Select, index. Index zero is the first prompt. Run.", "Select, index. El índice cero es el primer prompt. Ejecutamos."),
+    ("Our old fisherman, from the first videos.", "Nuestro viejo pescador, de los primeros vídeos."),
+    ("I connect the Library's info to a text preview. It lists every prompt in the library, with its number and its name. The arrow marks the one we loaded.",
+     "Conecto el info de la Library a una vista previa de texto. Lista todos los prompts de la biblioteca, con su número y su nombre. La flecha marca el que hemos cargado."),
+    ("Index two: the knight. Run.", "Índice dos: el caballero. Ejecutamos."),
+    ("Now my own library. A new file only shows up in the list after a refresh: press R on the canvas.",
+     "Ahora mi propia biblioteca. Un archivo nuevo solo aparece en la lista después de refrescar: pulsa R en el lienzo."),
+    ("My prompts. Select, name. And the name: lighthouse. Upper or lower case doesn't matter. The name row lights up only in this mode.",
+     "My prompts. Select, name. Y el nombre: lighthouse. Da igual mayúsculas o minúsculas. La fila name solo se activa en este modo."),
+    ("Run. Same prompt, same seed: the same image as before, pixel for pixel.",
+     "Ejecutamos. Mismo prompt, misma semilla: la misma imagen que antes, píxel a píxel."),
+    ("Here's a trick. The Prompt Enhancer can invent prompts: in detailed mode, with an empty idea, the seed picks a medium, a subject and a place.",
+     "Un truco. El Prompt Enhancer puede inventarse prompts: en modo detailed, con el idea vacío, la semilla elige una técnica, un tema y un lugar."),
+    ("So: I disconnect the Library, empty the idea, and set the Enhancer to detailed.",
+     "Así que: desconecto la Library, vacío el idea y pongo el Enhancer en detailed."),
+    ("The Enhancer's seed: I start at 27. And after run: increment. Every run, a new random prompt.",
+     "La semilla del Enhancer: empiezo en la 27. Y after run: increment. Cada ejecución, un prompt nuevo al azar.",
+     "The Enhancer's seed: I start at twenty-seven. And after run: increment. Every run, a new random prompt."),
+    ("And Prompt Save back on, with a new library: random ideas. Name empty, so each one is named by its first words.",
+     "Y Prompt Save otra vez activo, con una biblioteca nueva: random ideas. Name vacío, para que cada uno se llame por sus primeras palabras."),
+    ("Next to the Run button, the batch count: five. That's five runs, one after the other. Run.",
+     "Al lado del botón Run, el número de ejecuciones: cinco. Son cinco ejecuciones, una detrás de otra. Ejecutamos."),
+    ("Five new prompts, five images, and all five saved. About 30 seconds in total, because the Enhancer writes each prompt first.",
+     "Cinco prompts nuevos, cinco imágenes, y los cinco guardados. Unos 30 segundos en total, porque el Enhancer escribe primero cada prompt.",
+     "Five new prompts, five images, and all five saved. About thirty seconds in total, because the Enhancer writes each prompt first."),
+    ("Leave it running for an evening, keep the ones you like, and you have your own library.",
+     "Déjalo funcionando una tarde, quédate con los que te gusten, y ya tienes tu propia biblioteca."),
+    ("And now we play it back. The Library into the Enhancer again, and the Enhancer back to \"as written\".",
+     "Y ahora la reproducimos. La Library otra vez al Enhancer, y el Enhancer otra vez en \"as written\"."),
+    ("After refreshing, random ideas. Select index, index zero.", "Tras refrescar, random ideas. Select index, índice cero."),
+    ("Under index there's \"after run\". I set it to increment. Now, after every run, the index goes up by one.",
+     "Debajo de index está \"after run\". Lo pongo en increment. Ahora, después de cada ejecución, el índice sube uno."),
+    ("Batch count five, and Run. One click.", "Cinco ejecuciones, y Run. Un clic."),
+    ("Five images, five prompts. This time about 20 seconds: nothing to write, only to draw.",
+     "Cinco imágenes, cinco prompts. Esta vez unos 20 segundos: no hay nada que escribir, solo que dibujar.",
+     "Five images, five prompts. This time about twenty seconds: nothing to write, only to draw."),
+    ("And each PNG keeps its own prompt in the metadata.", "Y cada PNG guarda su propio prompt en los metadatos."),
+    ("Past the end, the index starts again from the first prompt. So you can leave increment on and keep going.",
+     "Al pasar del final, el índice vuelve a empezar por el primer prompt. Así puedes dejar increment puesto y seguir."),
+    ("One more mode: random. Here, index works as a seed: the same index always picks the same prompt. Set its after run to randomize, and you get a surprise every time.",
+     "Un modo más: random. Aquí el índice funciona como semilla: el mismo índice siempre elige el mismo prompt. Pon su after run en randomize y tendrás una sorpresa cada vez."),
+    ("So: Prompt Save keeps the prompts you like, and Prompt Library brings them back. By number, by name, at random, or the whole list in one click.",
+     "Resumiendo: Prompt Save guarda los prompts que te gustan y Prompt Library los recupera. Por número, por nombre, al azar, o toda la lista de un clic."),
+    ("You need the Suite 1.0.9 or later. Update it from the Manager. The workflow is free to download from the description.",
+     "Necesitas la Suite 1.0.9 o posterior. Actualízala desde el Manager. El workflow se descarga gratis desde la descripción.",
+     "You need the Suite one point oh point nine or later. Update it from the Manager. The workflow is free to download from the description."),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!",
+     "Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!"),
+    ("Thanks for watching, and see you in the next one.", "Gracias por verlo, y nos vemos en el próximo."),
+]
+
+PL_IDEA = "an old lighthouse keeper reading by the window during a storm"
+PL_SEED = 42  # picked on the clean 8189 (I:/HaDeS_MOSS/videos/prompt_library/measure/contact_lighthouse.jpg)
+PL_RANDOM_START = 27  # Enhancer seeds 27-31 in detailed mode with an empty idea: checked by eye (measure/contact_random_26_31.jpg)
+PL_PROMPTS = Path(r"H:\Comfy_UI_V61\ComfyUI\models\moss_prompts")  # the libraries the take writes; removed afterwards
+PL_LIBS = ("my prompts.json", "random ideas.json")
+PL_OUT = Path("I:/HaDeS_MOSS/videos/comfy_output")
+# the opening: the five replayed images of the measurement (phase_b_42.json, Enhancer seeds 27-31), the same graph as the take
+PL_OPENING = [PL_OUT / "MOSS" / "plib_measure" / f"img_{k:05d}_.png" for k in range(91, 96)]
+PL_POS = {"loader": (0, 0), "enhancer": (440, 0), "latent": (940, 0), "turbo": (940, 460), "ks": (1380, 0), "saver": (1820, 0),
+          "lib": (0, 340), "lib_info": (0, 760), "save": (440, 690), "save_info": (940, 880)}
+PL_BOX = [-260, -60, 2260, 1200]
+PL_CREATED = []  # the libraries this take created (only these are removed)
+
+
+def pl_card(title, text, note="", width=1500, size=22):
+    esc = html.escape(text)
+    return (f'<div style="width:{width}px;color:#fff">'
+            f'<div style="font:600 30px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:18px">{html.escape(title)}</div>'
+            f'<pre style="font:400 {size}px Consolas,monospace;white-space:pre-wrap;background:#1d1d22;padding:26px;border-radius:8px;'
+            f'max-height:760px;overflow:hidden;margin:0">{esc}</pre>'
+            + (f'<div style="font:500 24px Segoe UI,sans-serif;color:#c9c9d1;margin-top:16px">{html.escape(note)}</div>' if note else "")
+            + "</div>")
+
+
+def pl_grid(urls, labels, title, side=340):
+    cells = "".join(f'<div style="width:{side}px;text-align:center"><img src="{u}" style="width:{side}px;height:{side}px;border-radius:6px">'
+                    f'<div style="color:#c9c9d1;font:500 18px Segoe UI,sans-serif;margin-top:10px;line-height:1.25">{html.escape(t)}</div></div>'
+                    for u, t in zip(urls, labels))
+    return (f'<div style="text-align:center"><div style="color:#ffcc33;font:600 30px Segoe UI,sans-serif;margin-bottom:26px">'
+            f'{html.escape(title)}</div><div style="display:flex;gap:22px;justify-content:center">{cells}</div></div>')
+
+
+def pl_image(url, label, h=780):
+    return (f'<div style="text-align:center"><img src="{url}" style="height:{h}px;border-radius:6px">'
+            f'<div style="color:#ffcc33;font:600 28px Segoe UI,sans-serif;margin-top:14px">{html.escape(label)}</div></div>')
+
+
+def pl_png_prompt(path):
+    from PIL import Image
+    return Image.open(path).info.get("parameters", "").split("\nNegative prompt:")[0]
+
+
+async def pl_refresh(d):
+    await d.js("() => window.__hv.app().extensionManager.command.execute('Comfy.RefreshNodeDefinitions')")
+    await d.hold(1.0)
+
+
+async def pl_size(d, node, w, h):
+    await d.js("([id, w, h]) => { const n = window.__hv.node(id); n.setSize([w, h]); n.setDirtyCanvas(true, true); }", [node, w, h])
+
+
+async def pl_mode(d, node, mode):
+    """0 = always, 2 = muted (Ctrl+M); the pointer goes to the node's title first."""
+    x, y = await d.js("(id) => window.__hv.screen(id, window.__hv.node(id).size[0] * 0.5, -14)", node)
+    await d.move(x, y)
+    await d.hold(0.3)
+    await d.js("([id, m]) => { const n = window.__hv.node(id); n.mode = m; window.__hv.app().graph.setDirtyCanvas(true, true); }", [node, mode])
+    await d.hold(0.4)
+
+
+async def pl_unlink(d, node, inputs):
+    for name in inputs:
+        x, y = await d.js("([id, n]) => window.__hv.slot(id, n, false)", [node, name])
+        await d.move(x, y, 500)
+        await d.js("""([id, name]) => { const n = window.__hv.node(id), i = n.inputs.findIndex(s => s.name === name);
+            if (i >= 0) n.disconnectInput(i); window.__hv.app().graph.setDirtyCanvas(true, true); }""", [node, name])
+        await d.hold(0.3)
+
+
+async def pl_batch_count(d, n):
+    """Type the batch count next to Run (a focused input only: never type on the canvas)."""
+    box = await d.page.locator('input[aria-label="Batch Count"]').first.bounding_box()
+    if not box:
+        raise SystemExit("no batch count field next to Run")
+    await d.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await d.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, click_count=3)
+    if not await d.js("() => document.activeElement?.getAttribute('aria-label') === 'Batch Count'"):
+        raise SystemExit("the batch count field is not focused; nothing typed")
+    await d.page.keyboard.press("Control+A")
+    await d.page.keyboard.type(str(n), delay=120)
+    await d.page.keyboard.press("Tab")
+    await d.hold(0.4)
+    got = await d.js("() => document.querySelector('input[aria-label=\"Batch Count\"]').value")
+    if str(got) != str(n):
+        raise SystemExit(f"the batch count is {got}, not {n}")
+
+
+async def pl_batch(d, saver, n):
+    """Run with the batch count already set; returns (image urls in order, their PNG paths, seconds from the first start to the last
+    success)."""
+    run = d.page.locator("button:has-text('Run')").first
+    b = await run.bounding_box()
+    await d.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    async with d.fast(3.0):
+        await d.hold(1.5)
+        for _ in range(2400):
+            if await d.js("() => fetch('/queue').then(r => r.json()).then(q => q.queue_running.length + q.queue_pending.length)") == 0:
+                break
+            await asyncio.sleep(0.25)
+        else:
+            raise SystemExit("the batch did not finish in 10 minutes")
+        await d.hold(0.5)
+    runs = list((await d.js(f"() => fetch('/history?max_items={n}').then(r => r.json())")).values())
+    rows = []
+    for r in runs:
+        st = r["status"]
+        if st.get("status_str") != "success":
+            raise SystemExit(f"a batch run failed: {st}")
+        stamps = {m[0]: m[1]["timestamp"] for m in st["messages"]}
+        img = r["outputs"][str(saver)]["images"][0]
+        rows.append((stamps["execution_start"], stamps["execution_success"], img))
+    rows.sort()
+    secs = (rows[-1][1] - rows[0][0]) / 1000
+    urls = [f"/view?filename={i['filename']}&subfolder={i['subfolder']}&type={i['type']}" for _, _, i in rows]
+    paths = [PL_OUT / i["subfolder"] / i["filename"] for _, _, i in rows]
+    print(f"batch of {n}: {secs:.2f} s " + " ".join(i["filename"] for _, _, i in rows), flush=True)
+    return urls, paths, secs
+
+
+async def pl_text(d, node):
+    """The text a Preview as Text node shows after the last run."""
+    run = next(iter((await d.js("() => fetch('/history?max_items=1').then(r => r.json())")).values()))
+    return (run["outputs"].get(str(node), {}).get("text") or [""])[0]
+
+
+async def pl_same_pixels(d, u1, u2):
+    return await d.js("""async ([a, b]) => { const px = async (u) => { const i = new Image(); i.src = u; await i.decode();
+        const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d');
+        x.drawImage(i, 0, 0); return x.getImageData(0, 0, i.width, i.height).data; };
+        const p = await px(a), q = await px(b); if (p.length !== q.length) return false;
+        for (let k = 0; k < p.length; k++) if (p[k] !== q[k]) return false; return true; }""", [u1, u2])
+
+
+async def pl_prepare(page):
+    """Off camera: no library of the take may exist yet (the take would add to it; it is never removed if it was there before), then one
+    run through the Image Saver with hashes loads the models and the LoRA, as the measurement did."""
+    PL_CREATED.clear()
+    for name in PL_LIBS:
+        if (PL_PROMPTS / name).exists():
+            raise SystemExit(f"{PL_PROMPTS / name} already exists: move it away before the take (it is not deleted)")
+    await page.evaluate("() => window.__hv.app().extensionManager.command.execute('Comfy.RefreshNodeDefinitions')")
+    await asyncio.sleep(0.5)
+    g = {
+        "1": {"class_type": "HaDeSMossLoader", "inputs": dict(BASIC_LOADER, weight_dtype="default", clip_device="default")},
+        "2": {"class_type": "HaDeSMossPromptEnhancer", "inputs": {
+            "clip": ["1", 1], "idea": "warm up", "mode": "as written", "width": 1024, "height": 1024,
+            "temperature": 0.7, "seed": 1, "max_tokens": 1024, "negative": ""}},
+        "3": {"class_type": "HaDeSMossLatent", "inputs": {
+            "aspect_ratio": "1:1", "megapixels": 1.0, "custom_width": 1024, "custom_height": 1024, "batch_size": 1, "seed": 8}},
+        "4": {"class_type": "HaDeSMossTurbo", "inputs": {"lora_name": FD_TURBO, "strength": 1.0, "steps": 0, "cfg": 0.0}},
+        "5": {"class_type": "HaDeSMossKSampler", "inputs": {
+            "model": ["1", 0], "positive": ["2", 0], "negative": ["2", 1], "latent_image": ["3", 0], "vae": ["1", 2],
+            "turbo": ["4", 0], "seed": ["3", 4], "steps": 25, "cfg": 2.5, "sampler_name": "er_sde", "scheduler": "simple",
+            "denoise": 1.0, "flow_shift": 0.0, "slg": "off"}},
+        "6": {"class_type": "HaDeSMossImageSaver", "inputs": {
+            "images": ["5", 1], "filename_prefix": "MOSS/warmup_pl", "hashes": True, "embed_workflow": False}},
+    }
+    status = await page.evaluate(UP_WARM_JS, g)
+    print("warm-up run:", status, flush=True)
+    if status != "success":
+        raise SystemExit(f"warm-up failed: {status}")
+
+
+def pl_cleanup():
+    for name in PL_CREATED:
+        p = PL_PROMPTS / name
+        if p.exists():
+            p.unlink()
+            print("removed", p, flush=True)
+    if PL_PROMPTS.exists() and not any(PL_PROMPTS.iterdir()):
+        PL_PROMPTS.rmdir()
+
+
+async def prompt_library_video(d: Director):
+    try:
+        await pl_body(d)
+    finally:
+        pl_cleanup()
+
+
+async def pl_body(d: Director):
+    """Basic Tutorial 15: MOSS Prompt Save and MOSS Prompt Library (GUION.md in the scene folder)."""
+    P = PL_POS
+    for name in PL_LIBS:  # the take only removes what it wrote
+        if not (PL_PROMPTS / name).exists():
+            PL_CREATED.append(name)
+    await d.camera({"box": BASIC_BOX}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite", "Save your best prompts and reuse them: MOSS Prompt Library", 7.0)
+    await d.say(0)
+    await d.say(1)
+    await d.say(2)
+    opening_names = ["claymation scene, macro photography style using", "product photograph of a vibrant, slightly",
+                     "Franco-Belgian comic panel rendered in", "Franco-Belgian comic panel depicting a wide",
+                     "A tight, macro documentary shot of a weathered"]
+    await d.js("(h) => window.__hv.show(h)", pl_grid([fd_data(p) for p in PL_OPENING], opening_names,
+                                                      "One click: five images, five prompts from a library"))
+    await d.say(3)
+    await d._after_voice(0.4)
+    await d.js("() => window.__hv.hide()")
+    await d.say(4)
+
+    # 2. the base, node by node
+    await d.say(5)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.camera([loader], 900, pad=200, top=60)
+    await d.say(6)
+    for w in ("unet_name", "clip_name", "vae_name"):
+        await basic_point(d, loader, w)
+        await d.hold(0.9)
+    await d._after_voice(0.1)
+    await d.camera({"box": BASIC_BOX}, 900, pad=60, top=60)
+    enhancer = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enhancer"])
+    await up_set(d, enhancer, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await d.say(7)
+    await basic_link(d, loader, "CLIP", enhancer, "clip", 800)
+    await basic_point(d, enhancer, "idea")
+    await d._after_voice(0.1)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"aspect_ratio": "1:1", "megapixels": 1.0, "control_after_generate": "fixed"})
+    await d.say(8)
+    for w in ("aspect_ratio", "megapixels", "seed"):
+        await basic_point(d, latent, w)
+        await d.hold(0.8)
+    await d._after_voice(0.1)
+    await d.say(9)
+    await basic_point(d, latent, "seed", {"seed": PL_SEED})
+    await d._after_voice(0.1)
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    await d.say(10)
+    async with d.fast(3.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enhancer, "positive", "positive"), (enhancer, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae")):
+            await basic_link(d, a, out, ks, inp, 650)
+    await d._after_voice(0.1)
+    turbo = await basic_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0})
+    await d.say(11)
+    await basic_link(d, turbo, "turbo", ks, "turbo", 800)
+    await basic_point(d, turbo, "lora_name")
+    await d.hold(0.6)
+    await basic_point(d, turbo, "steps")
+    await d._after_voice(0.1)
+    saver = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["saver"])
+    await up_set(d, saver, {"filename_prefix": "MOSS/HaDeS_MOSS_library"})
+    await d.say(12)
+    await basic_link(d, ks, "image", saver, "images", 800)
+    await d._after_voice(0.1)
+
+    # 3. a prompt worth keeping
+    await d.camera([enhancer], 900, pad=120, top=60)
+    await d.say(13)
+    await basic_point(d, enhancer, "mode", {"mode": "caption"})
+    await d._after_voice(0.1)
+    await d.say(14)
+    await pe_type(d, enhancer, "idea", PL_IDEA)
+    await d._after_voice(0.1)
+    await d.say(15)
+    url_cap, t_cap, text_cap = await pe_run(d, saver, enhancer)
+    print(f"caption: {t_cap:.2f} s, {len(text_cap.split())} words", flush=True)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="display:flex;gap:60px;align-items:center">' + pl_image(url_cap, "caption · seed 42", 760)
+               + pl_card(f"The Enhancer's prompt · {len(text_cap.split())} words", text_cap, width=820, size=24) + "</div>")
+    await d.say(16)
+    await d._after_voice(0.5)
+    await d.js("() => window.__hv.hide()")
+
+    # 4. MOSS Prompt Save
+    await d.camera({"box": [-260, -60, 1860, 1200]}, 900, pad=60, top=60)
+    await d.say(17)
+    save = await basic_add(d, "HaDeSMossPromptSave", "MOSS Prompt Save", P["save"])
+    await d._after_voice(0.1)
+    await d.say(18)
+    await basic_link(d, enhancer, "prompt", save, "prompt", 900)
+    await basic_link(d, enhancer, "info", save, "prompt_info", 900)
+    await d._after_voice(0.1)
+    await d.camera([save], 900, pad=160, top=60)
+    await d.say(19)
+    await basic_point(d, save, "library")
+    await d._after_voice(0.1)
+    await d.say(20)
+    await basic_point(d, save, "name", {"name": "lighthouse"})
+    await d._after_voice(0.1)
+    save_info = await basic_add(d, "PreviewAny", "Preview as Text", P["save_info"])
+    await pl_size(d, save_info, 460, 300)
+    await basic_link(d, save, "info", save_info, "source", 800)
+    await d.camera([save, save_info], 900, pad=80, top=60)
+    _, t_save = await basic_run(d, saver)
+    print(f"save after the caption run: {t_save:.2f} s; {(await pl_text(d, save_info))[:200]!r}", flush=True)
+    await d.say(21)
+    await d.hold(0.6)
+    await d.say(22)
+    _, t_again = await basic_run(d, saver)
+    print(f"save again: {t_again:.2f} s", flush=True)
+    await d._after_voice(0.2)
+    await d.camera([enhancer, save], 900, pad=80, top=60)
+    await d.say(23)
+    await basic_point(d, enhancer, "seed", {"seed": 2})
+    await d._after_voice(0.1)
+    await d.say(24)
+    await basic_point(d, save, "if_name_exists")
+    await d.hold(0.6)
+    await basic_point(d, save, "if_name_exists", {"if_name_exists": "keep both"})
+    await d._after_voice(0.1)
+    url_cap2, t_cap2 = await basic_run(d, saver)
+    await d.camera([save, save_info], 900, pad=80, top=60)
+    await d.hold(1.5)
+    mine = (PL_PROMPTS / "my prompts.json").read_text(encoding="utf-8")
+    await d.js("(h) => window.__hv.show(h)", pl_card("ComfyUI / models / moss_prompts / my prompts.json", mine,
+                                                      "Plain text: open it, read it and edit it in any text editor.", size=19))
+    await d.say(25)
+    await d._after_voice(0.3)
+    sample = (Path(__file__).resolve().parent.parent / "prompt_library" / "HaDeS MOSS sample prompts.txt").read_text(encoding="utf-8")
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               pl_card("A .txt library: one prompt per line (the sample that comes with the Suite)", sample,
+                       "Lines that start with # are skipped.", size=21))
+    await d.say(26)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 5. MOSS Prompt Library
+    await d.camera({"box": [-260, -60, 1860, 1200]}, 900, pad=60, top=60)
+    await d.say(27)
+    await pl_mode(d, save, 2)
+    await d.js("(id) => { window.__hv.node(id).mode = 2; window.__hv.app().graph.setDirtyCanvas(true, true); }", save_info)
+    lib = await basic_add(d, "HaDeSMossPromptLibrary", "MOSS Prompt Library", P["lib"])
+    await up_set(d, lib, {"library": "HaDeS MOSS sample prompts.txt", "select": "index", "index": 0, "control_after_generate": "fixed"})
+    await d._after_voice(0.1)
+    await d.say(28)
+    await basic_point(d, lib, "library")
+    await d._after_voice(0.1)
+    await d.say(29)
+    await basic_link(d, lib, "prompt", enhancer, "idea", 900)
+    await basic_link(d, lib, "negative", enhancer, "negative", 900)
+    await d._after_voice(0.1)
+    await d.say(30)
+    await basic_point(d, enhancer, "mode", {"mode": "as written"})
+    await d._after_voice(0.1)
+    await d.camera([lib], 900, pad=200, top=60)
+    await d.say(31)
+    await basic_point(d, lib, "select")
+    await d.hold(0.5)
+    await basic_point(d, lib, "index")
+    await d._after_voice(0.1)
+    url_s0, t_s0 = await basic_run(d, saver)
+    await d.js("(h) => window.__hv.show(h)", pl_image(url_s0, "sample library · index 0"))
+    await d.say(32)
+    await d._after_voice(0.4)
+    await d.js("() => window.__hv.hide()")
+    lib_info = await basic_add(d, "PreviewAny", "Preview as Text", P["lib_info"])
+    await pl_size(d, lib_info, 400, 420)
+    await d.say(33)
+    await basic_link(d, lib, "info", lib_info, "source", 800)
+    await basic_run(d, saver)
+    await d.camera([lib, lib_info], 900, pad=60, top=60)
+    await d._after_voice(0.6)
+    await d.say(34)
+    await basic_point(d, lib, "index", {"index": 2})
+    url_s2, t_s2 = await basic_run(d, saver)
+    await d.js("(h) => window.__hv.show(h)", pl_image(url_s2, "sample library · index 2"))
+    await d.hold(2.0)
+    await d.js("() => window.__hv.hide()")
+
+    # 6. by name
+    await d.say(35)
+    await pl_refresh(d)
+    await d._after_voice(0.1)
+    await d.say(36)
+    await basic_point(d, lib, "library", {"library": "my prompts.json"})
+    await d.hold(0.4)
+    await basic_point(d, lib, "select", {"select": "name"})
+    await d.hold(0.4)
+    await basic_point(d, lib, "name", {"name": "Lighthouse"})
+    await d._after_voice(0.1)
+    url_name, t_name = await basic_run(d, saver)
+    same = await pl_same_pixels(d, url_cap, url_name)
+    print(f"by name: {t_name:.2f} s, identical to the caption image: {same}", flush=True)
+    if not same:
+        print("WARNING: the by-name image is not identical; line 38 says pixel for pixel", flush=True)
+    await d.js("(h) => window.__hv.show(h)", '<div style="display:flex;gap:50px">' + pl_image(url_cap, "caption · first run", 700)
+               + pl_image(url_name, "my prompts · name \"Lighthouse\"", 700) + "</div>")
+    await d.say(37)
+    await d._after_voice(0.4)
+    await d.js("() => window.__hv.hide()")
+
+    # 7. a whole library, automatically
+    await d.camera([lib, enhancer], 900, pad=60, top=60)
+    await d.say(38)
+    await d._after_voice(0.1)
+    await d.say(39)
+    await pl_unlink(d, enhancer, ("idea", "negative"))
+    await pe_type(d, enhancer, "idea", "")
+    await basic_point(d, enhancer, "mode", {"mode": "detailed"})
+    await d._after_voice(0.1)
+    await d.say(40)
+    await basic_point(d, enhancer, "seed", {"seed": PL_RANDOM_START})
+    await d.hold(0.5)
+    await basic_point(d, enhancer, "control_after_generate", {"control_after_generate": "increment"})
+    await d._after_voice(0.1)
+    await d.camera([save, save_info], 900, pad=80, top=60)
+    await d.say(41)
+    await pl_mode(d, save, 0)
+    await d.js("(id) => { window.__hv.node(id).mode = 0; window.__hv.app().graph.setDirtyCanvas(true, true); }", save_info)
+    await basic_point(d, save, "library", {"library": "random ideas"})
+    await d.hold(0.4)
+    await basic_point(d, save, "name", {"name": ""})
+    await d._after_voice(0.1)
+    await d.say(42)
+    await pl_batch_count(d, 5)
+    await d._after_voice(0.1)
+    urls_r, paths_r, t_rand = await pl_batch(d, saver, 5)
+    names_r = [e["name"] for e in json.loads((PL_PROMPTS / "random ideas.json").read_text(encoding="utf-8"))["prompts"]]
+    await d.js("(h) => window.__hv.show(h)", pl_grid(urls_r, names_r, f"Five random prompts, saved to random ideas.json · {t_rand:.0f} s"))
+    await d.say(43)
+    await d.say(44)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 8. the whole library in one click
+    await d.camera([lib, enhancer], 900, pad=60, top=60)
+    await d.say(45)
+    await basic_link(d, lib, "prompt", enhancer, "idea", 800)
+    await basic_link(d, lib, "negative", enhancer, "negative", 800)
+    await basic_point(d, enhancer, "mode", {"mode": "as written"})
+    await d._after_voice(0.1)
+    await pl_refresh(d)
+    await d.camera([lib, lib_info], 900, pad=60, top=60)
+    await d.say(46)
+    await basic_point(d, lib, "library", {"library": "random ideas.json"})
+    await d.hold(0.4)
+    await basic_point(d, lib, "select", {"select": "index"})
+    await d.hold(0.4)
+    await basic_point(d, lib, "index", {"index": 0})
+    await d._after_voice(0.1)
+    await d.say(47)
+    await basic_point(d, lib, "control_after_generate", {"control_after_generate": "increment"})
+    await d._after_voice(0.1)
+    await d.say(48)
+    box = await d.page.locator('input[aria-label="Batch Count"]').first.bounding_box()
+    await d.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    await d._after_voice(0.1)
+    urls_p, paths_p, t_play = await pl_batch(d, saver, 5)
+    await d.js("(h) => window.__hv.show(h)", pl_grid(urls_p, names_r, f"random ideas.json, index 0 to 4 · one click · {t_play:.0f} s"))
+    await d.say(49)
+    await d._after_voice(0.3)
+    stored = [e["prompt"] for e in json.loads((PL_PROMPTS / "random ideas.json").read_text(encoding="utf-8"))["prompts"]]
+    in_png = [pl_png_prompt(p) for p in paths_p]
+    match = [a.strip() == b.strip() for a, b in zip(stored, in_png)]
+    print(f"PNG prompts match the library: {match}", flush=True)
+    if not all(match):
+        print("WARNING: a PNG's prompt differs from its library entry; line 51 says each PNG keeps its own prompt", flush=True)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               pl_card("The prompt inside each PNG (metadata)", "\n\n".join(f"{p.name}\n  {t[:150]}..." for p, t in zip(paths_p, in_png)),
+                       size=20))
+    await d.say(50)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([lib, lib_info], 900, pad=60, top=60)
+    await basic_point(d, lib, "index")
+    await d.say(51)
+    await d._after_voice(0.1)
+
+    # 9. random
+    await d.say(52)
+    await basic_point(d, lib, "select", {"select": "random"})
+    await d.hold(1.2)
+    await basic_point(d, lib, "control_after_generate", {"control_after_generate": "randomize"})
+    await d._after_voice(0.2)
+
+    # 10. closing
+    await d.camera({"box": PL_BOX}, 900, pad=60, top=60)
+    await d.say(53)
+    await d.hold(0.4)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1300px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (link in the description)</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Prompt Library.json</div>'
+               '<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">HaDeS MOSS Suite 1.0.9 or later · update it from the Manager</div></div>')
+    await d.say(54)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               f'<div style="display:flex;align-items:center;gap:80px;margin-top:40px"><img src="{url_cap}" style="height:780px;border-radius:6px">'
+               '<div style="color:#fff;max-width:640px"><div style="font:900 72px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+               '<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Save your best prompts and reuse them: MOSS Prompt Library</div>'
+               '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:44px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(55)
+    await d.say(56)
+    await d.end(1.5)
+    print(f"times: caption {t_cap:.2f} s, save {t_save:.2f} s, again {t_again:.2f} s, caption seed 2 {t_cap2:.2f} s, sample 0 {t_s0:.2f} s, "
+          f"sample 2 {t_s2:.2f} s, by name {t_name:.2f} s, random x5 {t_rand:.2f} s, replay x5 {t_play:.2f} s", flush=True)
+
+
+prompt_library_video.prepare = pl_prepare
+
+# ---- end prompt_library ----
+
 # ---- install_tour ----
 
 IT_LINES = [
@@ -11298,7 +11920,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "styles_video": (None, styles_video, STYLES_LINES),
           "face_detailer": (None, face_detailer_video, FD_LINES),
           "eyes_hands_detailer": (None, eyes_hands_detailer, EH_LINES),
-          "install_tour": (None, install_tour, IT_LINES)}
+          "install_tour": (None, install_tour, IT_LINES),
+          "prompt_library": (None, prompt_library_video, PL_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}

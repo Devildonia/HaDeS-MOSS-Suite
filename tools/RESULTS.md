@@ -4405,6 +4405,15 @@ In the 8189 (clean ComfyUI, HaDeS MOSS v1.0 Turbo, 8 steps, a lighthouse prompt,
 - **Tests:** `tests/test_moss_prompt_library.py`, 13 tests (save / load by index, name, random; no duplicates; keep both / replace;
   the Enhancer's info; library names cleaned to the folder; .txt and plain JSON lists; errors; re-read on change; the sample library
   never written).
+- **The fifteenth video's take** (2026-12-14, Suite 1.0.9, the same clean 8189, recorded at 1440p by `tools/moss_video.py
+  prompt_library`; latent seed 42 and Enhancer seeds 27-31 picked on contact sheets, adults only): caption mode with the idea "an old
+  lighthouse keeper reading by the window during a storm" (Enhancer seed 1) wrote 64 words, 5.6 s with the image (5.0-5.3 s off
+  camera). Prompt Save added to that workflow: 0.01 s, the same again 0.01 s (nothing written: already in). Enhancer seed 2 under the
+  same name, keep both: `lighthouse (2)`. Sample library index 0 / 2, as written: 3.8 / 4.1 s. `my prompts.json`, select name,
+  "Lighthouse": 4.1 s, the same image as the caption run pixel for pixel. Detailed with an empty idea, Enhancer seed on increment from
+  27, batch count 5, Save to `random ideas`: 31.3 s for the five (named by their first words); played back from the library (index
+  on increment, batch count 5, as written): 20.8 s, each PNG's prompt equal to its library entry (5 of 5), the five images
+  pixel-identical to the measurement's. The libraries the take wrote were removed afterwards.
 
 ## Cache: nodes ran again on every run in 1.0.7 and 1.0.8 (2026-12-14, Suite 1.0.9)
 
