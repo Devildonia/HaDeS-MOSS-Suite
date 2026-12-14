@@ -7,6 +7,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-14
+
 ### Added
 
 - **MOSS Prompt Library** and **MOSS Prompt Save** (`HaDeS/MOSS/1 Generate`): keep prompts in a library file
@@ -15,6 +17,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
   and writes atomically; Library reads a file again when it changes and lists its names in `info`. The Suite brings a read-only
   sample library (`prompt_library/`). Standard library only. New example `Prompt Library`; tests
   (`tests/test_moss_prompt_library.py`, in CI).
+
+### Changed
+
+- A number input with its own *control after generate* (Prompt Library's `index`) gets the styled AFTER RUN row in the HaDeS
+  view, as seeds do; before, its control was drawn as a plain ComfyUI widget above the node's title row.
 
 ### Fixed
 
