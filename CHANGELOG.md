@@ -7,6 +7,14 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **MOSS Storyboard Split** (1 Generate): cuts a storyboard sheet (one image with a grid of panels) into its panels, as a batch
+  of the same size: finds the gutters between panels near the grid's lines and cuts them away (an even cut where none is
+  found), with `rows`, `columns`, `mode` (`find gutters` / `even grid`) and `trim`. On 36 MOSS-Image sheets of the pilot it
+  found all 72 gutters; a character keeps its face better across the panels of one sheet than across separate images (12 of
+  12 sheets, `tools/RESULTS.md`). Tests (`tests/test_moss_storyboard.py`, in CI); checked in the three views.
+
 ## [1.0.9] - 2026-12-14
 
 Hotfix, the same day as 1.0.8.

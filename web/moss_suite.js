@@ -438,6 +438,7 @@ const GENERIC = {
     HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
     HaDeSMossPromptSave: { title: "PROMPT SAVE · LIBRARY" },
     HaDeSMossPromptLibrary: { title: "PROMPT LIBRARY · LOAD" },
+    HaDeSMossStoryboardSplit: { title: "STORYBOARD SPLIT · PANELS" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
     HaDeSMossControl: { title: "CONTROL · COLOR / DEPTH", sliders: { strength: [0, 2], start_percent: [0, 1], end_percent: [0, 1], blur: [0, 32] } },

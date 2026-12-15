@@ -1,4 +1,4 @@
-from . import moss_compare_nodes, moss_control_nodes, moss_depth_nodes, moss_detailer_nodes, moss_enhancer_nodes, moss_image_saver_nodes, moss_imagecompare_nodes, moss_loader_nodes, moss_lora_nodes, moss_merger_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_prompt_nodes, moss_sampler_nodes, moss_saver_nodes, moss_telemetry_nodes, moss_textcheck_nodes
+from . import moss_compare_nodes, moss_control_nodes, moss_depth_nodes, moss_detailer_nodes, moss_enhancer_nodes, moss_image_saver_nodes, moss_imagecompare_nodes, moss_loader_nodes, moss_lora_nodes, moss_merger_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_prompt_nodes, moss_sampler_nodes, moss_saver_nodes, moss_storyboard_nodes, moss_telemetry_nodes, moss_textcheck_nodes
 
 __version__ = "1.0.9"
 
@@ -15,7 +15,7 @@ if os.path.exists(os.path.join(os.path.dirname(__file__), "moss_dev_nodes.py")):
     except Exception:  # the rest of the pack still loads; the log says why the two Dev Tools are missing
         logging.getLogger(__name__).exception("HaDeS MOSS Suite: the Dev Tools (moss_dev_nodes.py) failed to import")
 
-_MODULES = (moss_loader_nodes, moss_merger_nodes, moss_saver_nodes, moss_lora_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_control_nodes, moss_depth_nodes, moss_enhancer_nodes, moss_prompt_nodes, moss_sampler_nodes, moss_detailer_nodes, moss_image_saver_nodes, moss_compare_nodes, moss_imagecompare_nodes, moss_textcheck_nodes, moss_telemetry_nodes) + ((_dev_nodes,) if _dev_nodes else ())
+_MODULES = (moss_loader_nodes, moss_merger_nodes, moss_saver_nodes, moss_lora_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_control_nodes, moss_depth_nodes, moss_enhancer_nodes, moss_prompt_nodes, moss_sampler_nodes, moss_storyboard_nodes, moss_detailer_nodes, moss_image_saver_nodes, moss_compare_nodes, moss_imagecompare_nodes, moss_textcheck_nodes, moss_telemetry_nodes) + ((_dev_nodes,) if _dev_nodes else ())
 NODE_CLASS_MAPPINGS = {k: v for m in _MODULES for k, v in m.NODE_CLASS_MAPPINGS.items()}
 # the node library lists categories in the order their first node is registered: sorted by category, 1 Generate ... 6 Dev Tools come
 # out in their numbers (stable: each category keeps its nodes in the order above) (1.0.8)

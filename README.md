@@ -91,6 +91,12 @@ Menu `HaDeS/MOSS/1 Generate`: make an image.
 - **Behaviour:** the same prompt with the same negative is not added twice (`info` says where it already is). The file is written whole to a temporary file and renamed, so an interrupted save never leaves half a library.
 - **Outputs:** `prompt` (unchanged) and `info`.
 
+#### `MOSS Storyboard Split`
+- **Class:** `HaDeSMossStoryboardSplit`
+- **Purpose:** cuts a storyboard sheet (one image with a grid of panels, e.g. a 2 x 2 sheet asked for in the prompt) into its panels. MOSS-Image draws every panel of a sheet in one pass, so the character keeps its face and clothes from panel to panel better than in separate images ([measured](tools/RESULTS.md#moss-storyboard-split-pilot-and-ui-check-2026-12-15)).
+- **Inputs:** `image` (a sheet, or a batch of sheets); `rows` and `columns` (1 to 8); `mode`: `find gutters` looks for the plain lines between panels near where an even grid puts them and cuts them away, with a plain outer border of the same colour, and cuts evenly where it finds none (`info` says where); `even grid` cuts into equal parts; `trim` (pixels taken off each side of every panel, default 2).
+- **Outputs:** `panels` (a batch in reading order, all the size of the smallest panel, the others centred), `count`, `width`, `height`, `info` (each gutter found, or not).
+
 #### `MOSS KSampler`
 - **Class:** `HaDeSMossKSampler`
 - **Purpose:** KSampler with the official ComfyUI MOSS-Image template settings as defaults (25 steps, CFG 2.5, `er_sde` / `simple`, the model's shift 5.0), an optional flow shift, optional skip-layer guidance and optional decode. With the same settings it renders the same image as the stock graph (`KSampler`, `ModelSamplingAuraFlow`, `SkipLayerGuidanceDiTSimple`, `VAEDecode`).
@@ -411,7 +417,7 @@ Frontend setting tests (Node.js, no extra packages):
 node --test custom_nodes/HaDeS-MOSS-Suite/tests/test_moss_widgets.mjs
 ```
 
-Node checks without a model (CPU): `tests/test_moss_prompt_library.py` (Prompt Library / Prompt Save, on a temporary folder), `tests/test_moss_detailer.py`, `tests/test_moss_imagecompare.py`.
+Node checks without a model (CPU): `tests/test_moss_prompt_library.py` (Prompt Library / Prompt Save, on a temporary folder), `tests/test_moss_storyboard.py` (Storyboard Split, on drawn sheets), `tests/test_moss_detailer.py`, `tests/test_moss_imagecompare.py`.
 
 Dev Tools and tool checks (CPU, no model loading): `python custom_nodes/HaDeS-MOSS-Suite/tests/test_moss_dev_nodes.py`, `tests/test_moss_pair_check.py`, `tests/test_moss_edit_eval.py`.
 
