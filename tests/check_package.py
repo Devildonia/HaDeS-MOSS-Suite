@@ -148,7 +148,12 @@ def check_server(server, log, pack_dir):
             for _, kind, options, _ in make_examples.input_specs(info[cls]):
                 if make_examples.is_widget(kind, options):
                     n_widgets += 1 + bool(options.get("control_after_generate"))
-            if len(node.get("widgets_values", [])) != n_widgets:
+            n_values = len(node.get("widgets_values", []))
+            # a newer ComfyUI may add optional widgets at the end of a core node (CreateVideo gained a fifth after 0.43.0);
+            # an older frontend leaves the extra trailing values unused. The pack's own nodes must match exactly.
+            if n_values > n_widgets and not cls.startswith("HaDeSMoss"):
+                continue
+            if n_values != n_widgets:
                 errors.append(f"{path.name}: {cls} (node {node['id']}) has {len(node.get('widgets_values', []))} widget values, the server declares {n_widgets}")
     print(f"server: {len(got)} pack nodes, {len(ours)} frontend files, {len(examples)} examples checked")
     return errors
