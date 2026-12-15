@@ -1386,9 +1386,59 @@ EXAMPLES["HaDeS MOSS Suite - Prompt Library"] = {
                 "turbo": (1360, 420), "ks": (1800, 0), "save": (2240, 0), "tel": (2240, 760)},
 }
 
+SB_CHAR = "a woman in her thirties with short black hair and a red raincoat"
+SB_STYLE = "Cinematic photograph, natural light, 35 mm film look. Medium shot, her face clearly visible, looking towards the camera."
+SB_PANELS = ["she waits at a rainy bus stop at night, under a streetlight", "she sits on a bus, city lights behind her",
+             "she buys bread at the counter of a small bakery at dawn", "she drinks a coffee outside the bakery, the street still wet"]
+SB_POS = ["top left", "top right", "bottom left", "bottom right"]
+SB_PROMPT = ("A storyboard sheet: a 2 x 2 grid of four panels separated by thin white gutters, the same character in every panel: "
+             f"{SB_CHAR}. " + " ".join(f"Panel {i + 1} ({SB_POS[i]}): {p}." for i, p in enumerate(SB_PANELS)) + " " + SB_STYLE)
+SB_SEED = 23
+EXAMPLES["HaDeS MOSS Suite - Storyboard"] = {
+    # MOSS Storyboard Split (the Suite after 1.0.9): one 2 x 2 sheet, cut into four frames, each refined at 1280 x 720. Measured in
+    # tools/RESULTS.md (storyboard pilot and example run)
+    **loader(BASE),
+    # 1. the whole story in one prompt: the four panels are drawn together, so she keeps her face and coat
+    "enh": prompt(SB_PROMPT),
+    "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 2048, "custom_height": 1152,
+                                   "batch_size": 1, "seed": SB_SEED}),
+    "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V20, "strength": 1.0, "steps": 0, "cfg": 0.0}),
+    "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "turbo": ("turbo", 0)}),
+    "sheet": ("HaDeSMossImageSaver", {"images": ("ks", 1), "filename_prefix": "MOSS/HaDeS_MOSS_storyboard_sheet_%seed%",
+                                      "hashes": True, "embed_workflow": True}),
+    # 2. cut into four frames, gutters removed
+    "split": ("HaDeSMossStoryboardSplit", {"image": ("ks", 1), "rows": 2, "columns": 2, "mode": "find gutters", "trim": 2}),
+    "split_info": ("PreviewAny", {"source": ("split", 4)}),
+    # 3. each frame to 1280 x 720 and a light pass (denoise 0.3, exact) with the character alone as the prompt
+    "up": ("ImageScale", {"image": ("split", 0), "upscale_method": "lanczos", "width": 1280, "height": 720, "crop": "disabled"}),
+    "enc": ("VAEEncode", {"pixels": ("up", 0), "vae": ("load", 2)}),
+    "enh2": ("HaDeSMossPromptEnhancer", {**prompt(f"{SB_CHAR}. {SB_STYLE}")[1]}),
+    "ks2": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("enc", 0), seed=("latent", 4), enh="enh2")[1], "turbo": ("turbo", 0),
+                                  "denoise": 0.3, "denoise_mode": "exact"}),
+    "frames": ("HaDeSMossImageSaver", {"images": ("ks2", 1), "filename_prefix": "MOSS/HaDeS_MOSS_storyboard_frame_%seed%",
+                                       "hashes": True, "embed_workflow": True}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Storyboard (advanced)\n\n"
+                              "A four-frame story with the same woman in every frame. Three steps:\n"
+                              "1. One prompt asks for a 2 x 2 storyboard sheet (2048 x 1152, four 16:9 panels) and describes each panel.\n"
+                              "   MOSS-Image draws the four panels together, so she keeps her face, hair and coat from panel to panel.\n"
+                              "2. MOSS Storyboard Split finds the white gutters and cuts the sheet into four frames (a batch).\n"
+                              "3. Each frame is scaled to 1280 x 720 and redrawn lightly (denoise 0.3, exact) with the character alone as the prompt.\n\n"
+                              "Write your own story: keep the first sentence (the grid and the gutters), describe the character once,\n"
+                              "then one sentence per panel, and end with the style. Medium shots with the face visible keep the face\n"
+                              "best; wide shots and backs work too, but the face is small. 3 x 2 or 1 x 3: set rows / columns to match.\n\n"
+                              "Measured (tools/RESULTS.md), RTX 5090: a clean grid in 24 of 24 sheets; the whole workflow about 15 s. The same\n"
+                              "character, by ArcFace, across the panels of one sheet 0.33 / 0.46 against 0.21 / 0.23 for separate\n"
+                              "images (12 of 12 sheets higher). Step 3 keeps her face (ArcFace frame to panel 0.45-0.55 on this seed);\n"
+                              "lower its denoise to keep the face closer.\n\n"
+                              "Next: the frames are keyframes for a video model (first and last frame), or panels for a comic."}),
+    "_layout": {"note": (0, 520), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0),
+                "sheet": (1820, 0), "split": (1820, 520), "split_info": (1820, 900), "up": (2260, 0), "enc": (2260, 200),
+                "enh2": (2260, 400), "ks2": (2700, 0), "frames": (3140, 0)},
+}
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
-                           "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime"}
+                           "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime", "HaDeS MOSS Suite - Storyboard"}
 
 
 def fetch(server, path, data=None):

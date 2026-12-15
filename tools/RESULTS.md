@@ -4467,6 +4467,15 @@ steps, CFG 1). Sheets 2048 x 1152 (2 x 2 panels of 1024 x 576). Scripts and data
   with HaDeS widgets (banner, rows, ran: 4 panels of 1007 x 561), the `even grid` mode run (4 of 1024 x 576); classic canvas with
   standard widgets (ran, saved and loaded again with its values); Nodes 2.0 / Vue (rows typed into its field, 1 x 2 ran: 2 panels).
   Not checked: manual resizing, zoom.
+- **Storyboard example** (`examples/advanced/`, the woman's medium-shot story of the pilot as one prompt, Turbo v2.0 auto, the
+  frames refined with the character sentence alone as the prompt, denoise 0.3 exact, 1280 x 720): seeds 11 / 23 / 37 / 71 each
+  14.6 s with the models loaded (sheet, split, four frames), the same workflow sent again 0.01 s. Gutters found on all four.
+  ArcFace panel (lanczos to 1280 x 720) to refined frame: seed 11 0.20 / 0.67 / 0.44 / 0.63 (the 0.20: a small face seen from
+  the side), 23 0.45 / 0.53 / 0.51 / 0.55, 37 0.51 / 0.66 / 0.63 / 0.50, 71 0.41 / 0.61 / 0.60 / 0.63; the frames' sharpness
+  against the lanczos panel x 0.55-1.15 (with one shared prompt the pass smooths as often as it sharpens; the pilot's
+  per-panel prompts gave x 1.18-1.36), so the example does not promise more detail. Seed 23 chosen (every face visible, the
+  steadiest figures). The JSON loaded and ran in the clean 8189 frontend with local file names (24.2 s on a fresh server,
+  models loading included).
 - **Tests:** `tests/test_moss_storyboard.py`, 11 tests (gutters off the centre, reading order, outer border, a dark picture edge
   kept, a wide plain stretch not taken for a gutter, the even-cut fallback, even grid, 1 x 3 with trim, a batch of sheets, errors,
   the info trailer).

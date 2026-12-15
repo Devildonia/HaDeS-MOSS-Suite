@@ -14,6 +14,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
   found), with `rows`, `columns`, `mode` (`find gutters` / `even grid`) and `trim`. On 36 MOSS-Image sheets of the pilot it
   found all 72 gutters; a character keeps its face better across the panels of one sheet than across separate images (12 of
   12 sheets, `tools/RESULTS.md`). Tests (`tests/test_moss_storyboard.py`, in CI); checked in the three views.
+- **Storyboard** advanced example: one 2 x 2 sheet asked for in the prompt, cut by MOSS Storyboard Split into four frames,
+  each scaled to 1280 x 720 and redrawn at denoise 0.3 (exact); Base + Turbo 8-steps v2.0, about 15 s a run.
 
 ## [1.0.9] - 2026-12-14
 
