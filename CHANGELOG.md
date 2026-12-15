@@ -7,6 +7,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
 ### Added
 
 - **MOSS Storyboard Split** (1 Generate): cuts a storyboard sheet (one image with a grid of panels) into its panels, as a batch

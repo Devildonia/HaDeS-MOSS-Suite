@@ -11333,6 +11333,676 @@ prompt_library_video.prepare = pl_prepare
 
 # ---- end prompt_library ----
 
+# ---- adv_storyboard ----
+# Advanced workflow #9: one prompt asks for a 2 x 2 storyboard sheet, MOSS Storyboard Split cuts it, each frame is refined at 1280 x 720.
+# Script: I:/HaDeS_MOSS/videos/advanced/adv_storyboard/GUION.md; measured on the clean 8189 (measure.py / measure.json there):
+# run 1 sheet only 6.57 s, run 2 the whole workflow 9.13 s, run 3 unchanged 0.0 s, seed 71 picked for the second seed (37 has a
+# second woman in the same coat in the bakery: shown as a limit).
+
+SB_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number nine: the storyboard.",
+     'Hola, soy HaDeS, y bienvenido al workflow avanzado número nueve: el storyboard.'),
+    ('Four frames of a little story: a bus stop at night, the bus, a bakery at dawn, a coffee outside. And the same woman in all four.',
+     'Cuatro fotogramas de una pequeña historia: una parada de autobús de noche, el autobús, una panadería al amanecer, un café fuera. Y la misma mujer en los cuatro.'),
+    ('No LoRA of her, no reference photo, no face swap. One prompt, and one new node: MOSS Storyboard Split.',
+     'Sin LoRA de ella, sin foto de referencia, sin cambio de cara. Un prompt, y un nodo nuevo: MOSS Storyboard Split.'),
+    ('As always, we build it together from an empty canvas, everything is free, and all the links are in the description.',
+     'Como siempre, lo montamos juntos desde el lienzo vacío, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ('First, the problem. If I make four separate images with the same description, I get four different women. Similar hair, similar coat, but not the same person.',
+     'Primero, el problema. Si hago cuatro imágenes separadas con la misma descripción, me salen cuatro mujeres distintas. Pelo parecido, abrigo parecido, pero no la misma persona.'),
+    ("The idea: don't ask for four images. Ask for one image with four panels, like a storyboard sheet.",
+     'La idea: no pidas cuatro imágenes. Pide una imagen con cuatro viñetas, como una hoja de storyboard.'),
+    ("Why does that help? MOSS-Image draws the whole picture in one go. Every part of the image sees every other part while it's being drawn.",
+     '¿Por qué ayuda? MOSS-Image dibuja toda la imagen de una vez. Cada parte de la imagen ve a todas las demás mientras se dibuja.'),
+    ('So the four panels look at each other, and they agree on one face, one coat, one light.',
+     'Así que las cuatro viñetas se miran entre sí, y se ponen de acuerdo en una cara, un abrigo, una luz.'),
+    ("Then we cut the sheet into four frames, and make each one bigger and cleaner. That's the whole workflow: three steps.",
+     'Luego cortamos la hoja en cuatro fotogramas, y hacemos cada uno más grande y más limpio. Ese es todo el workflow: tres pasos.'),
+    ('Empty canvas. Double-click, and search for MOSS Loader.',
+     'Lienzo vacío. Doble clic, y buscamos MOSS Loader.'),
+    ('It loads the three files in one node: MOSS-Image Base, the Qwen 3.5 text encoder in int8, and the Flux 2 VAE.',
+     'Carga los tres archivos en un solo nodo: MOSS-Image Base, el text encoder Qwen 3.5 en int8, y el VAE de Flux 2.',
+     'It loads the three files in one node: MOSS-Image Base, the Qwen three point five text encoder in int eight, and the Flux 2 VAE.'),
+    ('The Prompt Enhancer, with its clip from the loader. It stays on "as written": the story is our own text, and we don\'t want it rewritten.',
+     'El Prompt Enhancer, con su clip desde el loader. Se queda en "as written": la historia es texto nuestro, y no queremos que la reescriba.'),
+    ("MOSS Latent. Here's the first important setting: the size of the sheet.",
+     'MOSS Latent. Aquí está el primer ajuste importante: el tamaño de la hoja.'),
+    ('Aspect ratio: custom. Width 2048, height 1152.',
+     'Aspect ratio: custom. Ancho 2048, alto 1152.',
+     'Aspect ratio: custom. Width twenty forty-eight, height eleven fifty-two.'),
+    ('Why those numbers? Two by two panels of 1024 by 576. Each panel is sixteen by nine, like a video frame.',
+     '¿Por qué esos números? Dos por dos viñetas de 1024 por 576. Cada viñeta es dieciséis por nueve, como un fotograma de vídeo.',
+     'Why those numbers? Two by two panels of ten twenty-four by five seventy-six. Each panel is sixteen by nine, like a video frame.'),
+    ("The seed: 23. It's the one I chose after trying four, so you get the same story as me.",
+     'La semilla: 23. Es la que elegí después de probar cuatro, para que te salga la misma historia que a mí.',
+     "The seed: twenty-three. It's the one I chose after trying four, so you get the same story as me."),
+    ('The MOSS KSampler: model from the loader, positive and negative from the Enhancer, the latent and the seed from MOSS Latent, and the VAE, so it gives us the image directly.',
+     'El MOSS KSampler: el modelo, desde el loader; positive y negative, desde el Enhancer; el latent y la semilla, desde MOSS Latent; y el VAE, para que nos dé directamente la imagen.'),
+    ('On its turbo input, MOSS Turbo LoRA with my Turbo 8-steps v2.0. Steps and CFG at zero: it reads them from the file. Eight steps, CFG one.',
+     'En su entrada turbo, MOSS Turbo LoRA con mi Turbo 8-steps versión dos. Pasos y CFG a cero: los lee del archivo. Ocho pasos, CFG uno.',
+     'On its turbo input, MOSS Turbo LoRA with my Turbo 8-steps version two. Steps and CFG at zero: it reads them from the file. Eight steps, CFG one.'),
+    ('And a MOSS Image Saver for the sheet, with its own file name, so we keep it.',
+     'Y un MOSS Image Saver para la hoja, con su propio nombre de archivo, para guardarla.'),
+    ("Now the prompt. This is where the storyboard really happens, so let's go sentence by sentence.",
+     'Ahora el prompt. Aquí es donde de verdad se hace el storyboard, así que vamos frase a frase.'),
+    ('First sentence: what the image is. A storyboard sheet: a two by two grid of four panels, separated by thin white gutters. The same character in every panel.',
+     'Primera frase: qué es la imagen. Una hoja de storyboard: una rejilla de dos por dos con cuatro viñetas, separadas por calles blancas finas. El mismo personaje en todas las viñetas.'),
+    ('The gutters are the white lines between the panels. Asking for them matters: later, the node uses them to know where to cut.',
+     'Las calles son las líneas blancas entre las viñetas. Pedirlas importa: después, el nodo las usa para saber dónde cortar.'),
+    ('Second: the character, described once. A woman in her thirties, with short black hair and a red raincoat.',
+     'Segunda: el personaje, descrito una sola vez. Una mujer de treinta y tantos, con el pelo corto y negro y un impermeable rojo.'),
+    ('Then one sentence per panel, with its place in the grid. Panel one, top left: she waits at a rainy bus stop at night, under a streetlight.',
+     'Después, una frase por viñeta, con su sitio en la rejilla. Viñeta uno, arriba a la izquierda: espera en una parada de autobús bajo la lluvia, de noche, bajo una farola.'),
+    ('Panel two, top right: she sits on a bus, city lights behind her. Panel three: she buys bread in a small bakery at dawn. Panel four: a coffee outside, the street still wet.',
+     'Viñeta dos, arriba a la derecha: sentada en un autobús, con las luces de la ciudad detrás. Viñeta tres: compra pan en una pequeña panadería al amanecer. Viñeta cuatro: un café fuera, con la calle todavía mojada.'),
+    ('And the style at the end: a cinematic photograph, natural light, a 35 millimetre film look. Medium shot, her face clearly visible.',
+     'Y el estilo al final: una fotografía cinematográfica, luz natural, aspecto de película de 35 milímetros. Plano medio, con la cara bien visible.',
+     'And the style at the end: a cinematic photograph, natural light, a thirty-five millimetre film look. Medium shot, her face clearly visible.'),
+    ("That last part is not decoration. Medium shots with the face visible are what kept the face best in my tests. I'll show you the numbers later.",
+     'Esa última parte no es decoración. Los planos medios con la cara visible son lo que mejor mantuvo la cara en mis pruebas. Luego te enseño las cifras.'),
+    ("Let's see the sheet first. Run.",
+     'Veamos primero la hoja. Ejecutamos.'),
+    ('Under ten seconds, including encoding the prompt.',
+     'Menos de diez segundos, contando la codificación del prompt.'),
+    ("Four panels, two straight white gutters. Let's zoom in. Night, bus, bakery, coffee. Same short hair, same red raincoat, and the same face.",
+     'Cuatro viñetas, dos calles blancas rectas. Hacemos zoom. Noche, autobús, panadería, café. El mismo pelo corto, el mismo impermeable rojo, y la misma cara.'),
+    ('Is that luck? I tried 24 sheets: two stories, photo and anime, six seeds. All 24 came out as a clean grid with straight gutters.',
+     '¿Es suerte? Probé 24 hojas: dos historias, foto y anime, seis semillas. Las 24 salieron como una rejilla limpia con calles rectas.',
+     'Is that luck? I tried twenty-four sheets: two stories, photo and anime, six seeds. All twenty-four came out as a clean grid with straight gutters.'),
+    ('Step two: cutting. MOSS Storyboard Split, in HaDeS, MOSS, 1 Generate. Its image comes from the KSampler.',
+     'Paso dos: cortar. MOSS Storyboard Split, en HaDeS, MOSS, 1 Generate. Su imagen viene del KSampler.'),
+    ('Rows and columns: two and two, like the grid we asked for.',
+     'Rows y columns: dos y dos, como la rejilla que hemos pedido.'),
+    ("Mode: find gutters. The gutters aren't always exactly in the middle: on these sheets they moved a few pixels either way. So the node looks for the plain lines near where each cut should be, and cuts there.",
+     'Mode: find gutters. Las calles no siempre caen justo en el centro: en estas hojas se movían unos píxeles a un lado o a otro. Así que el nodo busca las líneas lisas cerca de donde debería ir cada corte, y corta ahí.'),
+    ('It also removes the gutters themselves, and a plain border around the sheet if there is one. No white edges on your frames.',
+     'También quita las propias calles, y un borde liso alrededor de la hoja si lo hay. Sin bordes blancos en tus fotogramas.'),
+    ("If it can't find a gutter, it cuts evenly there, and the info output tells you. The other mode, even grid, always cuts into equal parts, for sheets that have no gutters.",
+     'Si no encuentra una calle, ahí corta a partes iguales, y la salida info te lo dice. El otro modo, even grid, siempre corta en partes iguales, para hojas que no tienen calles.'),
+    ('Trim takes two more pixels off every edge, to be safe. I leave it at two.',
+     'Trim quita dos píxeles más de cada borde, por seguridad. Lo dejo en dos.'),
+    ('The output is a batch: four images of the same size, in reading order. Left to right, top to bottom.',
+     'La salida es un lote: cuatro imágenes del mismo tamaño, en orden de lectura. De izquierda a derecha, de arriba abajo.'),
+    ('And I connect its info to a Preview Any. It tells us the size of the panels and exactly where it found each gutter.',
+     'Y conecto su info a un Preview Any. Nos dice el tamaño de las viñetas y exactamente dónde encontró cada calle.'),
+    ("Step three: each frame, bigger and cleaner. An Image Scale: lanczos, 1280 by 720. That's 720p, sixteen by nine.",
+     'Paso tres: cada fotograma, más grande y más limpio. Un Image Scale: lanczos, 1280 por 720. Eso es 720p, dieciséis por nueve.',
+     "Step three: each frame, bigger and cleaner. An Image Scale: lanch-ohs, twelve eighty by seven twenty. That's seven twenty P, sixteen by nine."),
+    ('A VAE Encode, with the VAE from the loader, to turn the frames back into a latent.',
+     'Un VAE Encode, con el VAE del loader, para volver a convertir los fotogramas en un latent.'),
+    ('A second Prompt Enhancer, as written. Here, only the character and the style. No panels, no grid.',
+     'Un segundo Prompt Enhancer, as written. Aquí, solo el personaje y el estilo. Sin viñetas, sin rejilla.'),
+    ('Why? These four frames go through as one batch, with one prompt. If I left the grid in the prompt, it would try to draw a grid inside every frame.',
+     '¿Por qué? Estos cuatro fotogramas pasan como un solo lote, con un solo prompt. Si dejara la rejilla en el prompt, intentaría dibujar una rejilla dentro de cada fotograma.'),
+    ('A second MOSS KSampler. Same model, same turbo, the same seed. Its latent comes from the VAE Encode.',
+     'Un segundo MOSS KSampler. El mismo modelo, el mismo turbo, la misma semilla. Su latent viene del VAE Encode.'),
+    ("Denoise: zero point three, and denoise mode: exact. It redraws lightly, on top of what's there, so the face stays hers.",
+     'Denoise: cero coma tres, y denoise mode: exact. Redibuja con suavidad, encima de lo que hay, para que la cara siga siendo la suya.'),
+    ('And a second Image Saver, for the frames.',
+     'Y un segundo Image Saver, para los fotogramas.'),
+    ("Run. ComfyUI doesn't draw the sheet again: it only runs what's new.",
+     'Ejecutamos. ComfyUI no vuelve a dibujar la hoja: solo ejecuta lo nuevo.'),
+    ('About ten seconds for all four frames. And here they are.',
+     'Unos diez segundos para los cuatro fotogramas. Y aquí están.'),
+    ('The info first. Four panels of 1009 by 561. Gutters found, here and here. None cut evenly.',
+     'Primero el info. Cuatro viñetas de 1009 por 561. Calles encontradas, aquí y aquí. Ninguna cortada a partes iguales.',
+     'The info first. Four panels of ten oh nine by five sixty-one. Gutters found, here and here. None cut evenly.'),
+    ('And the four frames, at 1280 by 720. The bus stop. The bus. The bakery. The coffee. One woman, one story.',
+     'Y los cuatro fotogramas, a 1280 por 720. La parada. El autobús. La panadería. El café. Una mujer, una historia.',
+     'And the four frames, at twelve eighty by seven twenty. The bus stop. The bus. The bakery. The coffee. One woman, one story.'),
+    ('The whole workflow, from an empty sheet to four frames, takes about fifteen seconds on an RTX 5090.',
+     'Todo el workflow, desde una hoja vacía hasta los cuatro fotogramas, tarda unos quince segundos en una RTX 5090.',
+     'The whole workflow, from an empty sheet to four frames, takes about fifteen seconds on an RTX fifty ninety.'),
+    ("Now, I don't want you to trust my eyes. Let's measure it. I used ArcFace, a face recognition model: it gives two faces a score, and the higher the score, the more alike they are.",
+     'Ahora, no quiero que te fíes de mis ojos. Vamos a medirlo. Usé ArcFace, un modelo de reconocimiento facial: da una puntuación a dos caras, y cuanto más alta, más se parecen.',
+     "Now, I don't want you to trust my eyes. Let's measure it. I used Arc Face, a face recognition model: it gives two faces a score, and the higher the score, the more alike they are."),
+    ('To give you a scale: the woman against a different person, a man with a grey beard, scored almost zero.',
+     'Para que tengas una escala: la mujer frente a otra persona, un hombre con barba gris, puntuó casi cero.'),
+    ('Four separate images of the woman: zero point two one. The four panels of one sheet: zero point three three. Higher on all six seeds.',
+     'Cuatro imágenes separadas de la mujer: cero coma dos uno. Las cuatro viñetas de una hoja: cero coma tres tres. Más alto en las seis semillas.'),
+    ('With a second character, an older man, the gap was even bigger: zero point two three apart, zero point four six on one sheet. Twelve sheets out of twelve, the sheet won.',
+     'Con un segundo personaje, un hombre mayor, la diferencia fue aún mayor: cero coma dos tres por separado, cero coma cuatro seis en una hoja. Doce hojas de doce, ganó la hoja.'),
+    ('And the refine pass? Each frame against its own panel scored between zero point four five and zero point five five on this seed. The face moves a little, but it stays her.',
+     '¿Y la pasada de afinado? Cada fotograma frente a su propia viñeta puntuó entre cero coma cuatro cinco y cero coma cinco cinco en esta semilla. La cara se mueve un poco, pero sigue siendo ella.'),
+    ('Want it closer? Lower the denoise. In my tests, zero point two five kept the face closest, and zero point four five changed it most.',
+     '¿La quieres más cerca? Baja el denoise. En mis pruebas, cero coma dos cinco fue lo que más mantuvo la cara, y cero coma cuatro cinco lo que más la cambió.'),
+    ("Run it again without changing anything: almost instant. ComfyUI keeps the results, and the Suite doesn't redo work it has already done.",
+     'Lo ejecuto otra vez sin cambiar nada: casi instantáneo. ComfyUI guarda los resultados, y la Suite no rehace el trabajo que ya ha hecho.'),
+    ('Now seed 71. A new sheet: the same story, a different woman, different places. And again, one woman across the four panels.',
+     'Ahora la semilla 71. Una hoja nueva: la misma historia, otra mujer, otros sitios. Y otra vez, una sola mujer en las cuatro viñetas.',
+     'Now seed seventy-one. A new sheet: the same story, a different woman, different places. And again, one woman across the four panels.'),
+    ("That's how I work: try a few seeds, look at the sheets, keep the story you like. I tried four for this video.",
+     'Así trabajo yo: pruebo unas cuantas semillas, miro las hojas, me quedo con la historia que me gusta. Para este vídeo probé cuatro.'),
+    ('Writing your own story is easy. Keep the first sentence, the grid and the gutters. Describe the character once. One sentence per panel. The style at the end.',
+     'Escribir tu propia historia es fácil. Mantén la primera frase, la rejilla y las calles. Describe al personaje una vez. Una frase por viñeta. El estilo al final.'),
+    ('Anime works too: half of my 24 test sheets were anime, and all of them came out as a clean grid.',
+     'El anime también funciona: la mitad de mis 24 hojas de prueba eran anime, y todas salieron como una rejilla limpia.',
+     'Anime works too: half of my twenty-four test sheets were anime, and all of them came out as a clean grid.'),
+    ('A different grid? The node cuts any grid up to eight by eight: set rows and columns to match your prompt. But I only measured two by two sheets, so test before you trust it.',
+     '¿Otra rejilla? El nodo corta cualquier rejilla de hasta ocho por ocho: pon rows y columns igual que en tu prompt. Pero solo he medido hojas de dos por dos, así que pruébalo antes de fiarte.'),
+    ("Now the limits, honestly. In wide shots, or with her back to us, the faces are small. The coat and the light still repeat, but there's less face to keep. And look at this sheet, seed 37: in the bakery, a second woman in the same red coat. It happened on one of my four seeds. Always check your sheets.",
+     'Ahora los límites, siendo honestos. En planos generales, o de espaldas, las caras son pequeñas. El abrigo y la luz se siguen repitiendo, pero hay menos cara que mantener. Y mira esta hoja, la semilla 37: en la panadería, una segunda mujer con el mismo impermeable rojo. Pasó en una de mis cuatro semillas. Revisa siempre tus hojas.',
+     "Now the limits, honestly. In wide shots, or with her back to us, the faces are small. The coat and the light still repeat, but there's less face to keep. And look at this sheet, seed thirty-seven: in the bakery, a second woman in the same red coat. It happened on one of my four seeds. Always check your sheets."),
+    ("Same character doesn't mean identical. It's one woman in one story, not a photocopy. For the exact same face in every image, you still need a LoRA of that person.",
+     'El mismo personaje no significa idéntico. Es una mujer en una historia, no una fotocopia. Para la misma cara exacta en todas las imágenes, sigues necesitando un LoRA de esa persona.'),
+    ("And the refine pass makes the frames bigger, not always sharper. With one prompt for all four, it smoothed as often as it sharpened. So I don't promise more detail. I promise 720p frames that keep her face.",
+     'Y la pasada de afinado hace los fotogramas más grandes, no siempre más nítidos. Con un prompt para los cuatro, suavizó tantas veces como afiló. Así que no prometo más detalle. Prometo fotogramas en 720p que mantienen su cara.',
+     "And the refine pass makes the frames bigger, not always sharper. With one prompt for all four, it smoothed as often as it sharpened. So I don't promise more detail. I promise seven twenty P frames that keep her face."),
+    ('What can you do with four frames? A storyboard for a short film. A comic strip. Or keyframes for a video model: give it a first and a last frame, and it fills in the motion between them.',
+     '¿Qué puedes hacer con cuatro fotogramas? Un storyboard para un corto. Una tira cómica. O fotogramas clave para un modelo de vídeo: le das un primer y un último fotograma, y rellena el movimiento entre ellos.'),
+    ("Let's recap. One: ask for one sheet with four panels, not four images. Describe the character once, then one sentence per panel.",
+     'Repasemos. Uno: pide una hoja con cuatro viñetas, no cuatro imágenes. Describe al personaje una vez, y luego una frase por viñeta.'),
+    ('Two: MOSS Storyboard Split finds the gutters and cuts the sheet into a batch of frames.',
+     'Dos: MOSS Storyboard Split encuentra las calles y corta la hoja en un lote de fotogramas.'),
+    ('Three: scale them to 720p and redraw them lightly, at zero point three, with only the character as the prompt.',
+     'Tres: escálalos a 720p y redibújalos con suavidad, a cero coma tres, con solo el personaje como prompt.',
+     'Three: scale them to seven twenty P and redraw them lightly, at zero point three, with only the character as the prompt.'),
+    ('You need the Suite 1.1.0 or later for MOSS Storyboard Split. Update it from the Manager. The workflow is free to download from the description.',
+     'Necesitas la Suite 1.1.0 o posterior para MOSS Storyboard Split. Actualízala desde el Manager. El workflow se descarga gratis desde la descripción.',
+     'You need the Suite one point one or later for MOSS Storyboard Split. Update it from the Manager. The workflow is free to download from the description.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!",
+     'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.',
+     'Gracias por verlo, y nos vemos en el próximo.'),
+]
+
+SB_SEED, SB_SEED2 = 23, 71
+SB_CHAR = "a woman in her thirties with short black hair and a red raincoat"
+SB_STYLE = "Cinematic photograph, natural light, 35 mm film look. Medium shot, her face clearly visible, looking towards the camera."
+# the prompt typed in the order the voice explains it (lines 21-26); joined, it is tools/make_examples.py SB_PROMPT
+SB_PARTS = ["A storyboard sheet: a 2 x 2 grid of four panels separated by thin white gutters, the same character in every panel: ",
+            SB_CHAR + ". ",
+            "Panel 1 (top left): she waits at a rainy bus stop at night, under a streetlight. ",
+            "Panel 2 (top right): she sits on a bus, city lights behind her. Panel 3 (bottom left): she buys bread at the counter of a "
+            "small bakery at dawn. Panel 4 (bottom right): she drinks a coffee outside the bakery, the street still wet. ",
+            SB_STYLE]
+SB_DIR = Path("I:/HaDeS_MOSS/videos/advanced/adv_storyboard")
+SB_PILOT = Path("I:/HaDeS_MOSS/storyboard_pilot")
+SB_OUT = Path("I:/HaDeS_MOSS/videos/comfy_output")
+SB_POS = {"loader": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0), "sheet": (1820, 0),
+          "split": (1820, 520), "split_info": (1820, 900), "up": (2260, 0), "enc": (2260, 200), "enh2": (2260, 400), "ks2": (2700, 0),
+          "frames": (3140, 0)}
+SB_BOX_BASE = [-260, -60, 2260, 900]
+SB_BOX = [-260, -60, 3560, 1260]
+SB_CLONE = (310, 680, 540, 1020)  # seed 37's sheet: the second woman in the same coat, bakery panel (2048 x 1152 pixels)
+
+
+def sb_measured():
+    m = json.loads((SB_DIR / "measure.json").read_text(encoding="utf-8"))
+    return m["run1_sheet"]["images"]["sheet"][0], m["run2_full"]["images"]["frames"], m["run4_seed37"]["images"]["sheet"][0]
+
+
+def sb_solos():
+    r = json.loads((SB_PILOT / "runs2.json").read_text(encoding="utf-8"))
+    return [r[f"woman_solo_{SB_SEED}_{i}"]["images"][0] for i in range(1, 5)]
+
+
+def sb_grid(urls, labels, title, w=760, cols=2):
+    cells = "".join(f'<div style="width:{w}px;text-align:center"><img src="{u}" style="width:{w}px;border-radius:6px">'
+                    f'<div style="color:#c9c9d1;font:500 20px Segoe UI,sans-serif;margin-top:6px">{html.escape(t)}</div></div>'
+                    for u, t in zip(urls, labels))
+    return (f'<div style="text-align:center"><div style="color:#ffcc33;font:600 30px Segoe UI,sans-serif;margin-bottom:18px">'
+            f'{html.escape(title)}</div><div style="display:grid;grid-template-columns:repeat({cols},{w}px);gap:14px 24px;'
+            f'justify-content:center">{cells}</div></div>')
+
+
+def sb_sheet(url, label, w=1640, mark=None):
+    box = ""
+    if mark:
+        x0, y0, x1, y1 = (v * w / 2048 for v in mark)
+        box = (f'<div style="position:absolute;left:{x0}px;top:{y0}px;width:{x1 - x0}px;height:{y1 - y0}px;'
+               f'border:5px solid #ff4d4d;border-radius:10px;box-shadow:0 0 0 3px #0008"></div>')
+    return (f'<div style="text-align:center"><div style="position:relative;display:inline-block;width:{w}px">'
+            f'<img src="{url}" style="width:{w}px;border-radius:6px;display:block">{box}</div>'
+            f'<div style="color:#ffcc33;font:600 28px Segoe UI,sans-serif;margin-top:12px">{html.escape(label)}</div></div>')
+
+
+def sb_card(title, rows, note=""):
+    body = "".join(f'<div style="display:flex;justify-content:space-between;gap:60px;font:500 34px Segoe UI,sans-serif;'
+                   f'padding:12px 0;border-bottom:1px solid #333"><span>{html.escape(a)}</span>'
+                   f'<span style="color:#ffcc33;font-weight:700">{html.escape(b)}</span></div>' for a, b in rows)
+    return (f'<div style="color:#fff;width:1250px;background:#16161add;padding:36px 48px;border-radius:14px">'
+            f'<div style="font:600 36px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:18px">{html.escape(title)}</div>{body}'
+            + (f'<div style="font:400 24px Segoe UI,sans-serif;color:#c9c9d1;margin-top:18px">{html.escape(note)}</div>' if note else "")
+            + "</div>")
+
+
+def sb_bars(title, rows, note="", vmax=0.6):
+    """ArcFace bars: rows = [(label, value, colour)]."""
+    body = "".join(f'<div style="display:flex;align-items:center;gap:22px;margin:16px 0"><div style="width:430px;text-align:right;'
+                   f'font:500 28px Segoe UI,sans-serif">{html.escape(a)}</div><div style="height:46px;width:{max(6, 760 * v / vmax):.0f}px;'
+                   f'background:{c};border-radius:6px"></div><div style="font:700 32px Segoe UI,sans-serif">{v:.2f}</div></div>'
+                   for a, v, c in rows)
+    return (f'<div style="color:#fff;width:1450px;background:#16161add;padding:36px 48px;border-radius:14px">'
+            f'<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:10px">{html.escape(title)}</div>{body}'
+            + (f'<div style="font:400 24px Segoe UI,sans-serif;color:#c9c9d1;margin-top:14px">{html.escape(note)}</div>' if note else "")
+            + "</div>")
+
+
+def sb_prompt_card(done, new):
+    """The prompt typed so far: earlier sentences grey, the new one yellow (the idea box shows three lines only)."""
+    old = html.escape("".join(SB_PARTS[:done]))
+    return (f'<div style="width:1500px;background:#16161aee;padding:34px 44px;border-radius:14px">'
+            f'<div style="font:600 30px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:16px">The Prompt Enhancer\'s idea box</div>'
+            f'<div style="font:400 30px Consolas,monospace;line-height:1.45;color:#9a9aa3;white-space:pre-wrap">{old}'
+            f'<span style="color:#ffcc33">{html.escape(SB_PARTS[done] if new else "")}</span></div></div>')
+
+
+async def sb_run(d, nodes):
+    """Run, fast-forward; returns (seconds, {node: [image urls]}) for the given output nodes (cached outputs may be missing)."""
+    run = d.page.locator("button:has-text('Run')").first
+    b = await run.bounding_box()
+    await d.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    async with d.fast(1.6):
+        await d.hold(1.0)
+        for _ in range(1200):
+            if await d.js("() => fetch('/queue').then(r => r.json()).then(q => q.queue_running.length + q.queue_pending.length)") == 0:
+                break
+            await asyncio.sleep(0.25)
+        else:
+            raise SystemExit("the render did not finish in 5 minutes")
+        await d.hold(0.5)
+    r = next(iter((await d.js("() => fetch('/history?max_items=1').then(r => r.json())")).values()))
+    st = r["status"]
+    if st.get("status_str") != "success":
+        raise SystemExit(f"the render failed: {st}")
+    stamps = {m[0]: m[1]["timestamp"] for m in st["messages"]}
+    secs = (stamps["execution_success"] - stamps["execution_start"]) / 1000
+    out = {n: [f"/view?filename={i['filename']}&subfolder={i['subfolder']}&type={i['type']}"
+               for i in r["outputs"].get(str(n), {}).get("images", [])] for n in nodes}
+    print(f"run: {secs:.2f} s " + " ".join(f"{n}:{len(v)}" for n, v in out.items()), flush=True)
+    return secs, out
+
+
+async def sb_prepare(page):
+    """Off camera: the whole example once with another prompt and seed (models, LoRA and hashes loaded, both savers), so the take's
+    first run takes what the measurement took (6.57 s with the prompt encoded)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_examples as mx
+    assert "".join(SB_PARTS) == mx.SB_PROMPT, "SB_PARTS no longer spells the example's prompt"
+    info = await page.evaluate("() => fetch('/object_info').then(r => r.json())")
+    g = dict(mx.EXAMPLES["HaDeS MOSS Suite - Storyboard"])
+    g["latent"] = (g["latent"][0], {**g["latent"][1], "seed": 1})
+    g["enh"] = mx.prompt("A storyboard sheet, warm up, two by two panels of a man walking a dog.")
+    api = mx.to_api(g, info, {"moss_image_base_bf16.safetensors": BASIC_LOADER["unet_name"], mx.TURBO_V20: FD_TURBO})
+    status = await page.evaluate(UP_WARM_JS, api)
+    print("warm-up run:", status, flush=True)
+    if status != "success":
+        raise SystemExit(f"warm-up failed: {status}")
+
+
+async def storyboard_video(d: Director):
+    """Advanced workflow #9: the storyboard (GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_storyboard)."""
+    P = SB_POS
+    sheet23, frames23, sheet37 = sb_measured()
+    await d.camera({"box": SB_BOX_BASE}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite · Advanced workflow #9", "One prompt, four frames, the same character: Storyboard", 7.0)
+    await d.say(0)
+    await d.js("(h) => window.__hv.show(h)", sb_grid([fd_data(p) for p in frames23], ["1 · the bus stop", "2 · the bus", "3 · the bakery",
+                                                                                     "4 · the coffee"], "Four frames, the same woman"))
+    await d.say(1)
+    await d.say(2)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(3)
+
+    # 2. the problem and the idea
+    await d.js("(h) => window.__hv.show(h)", sb_grid([fd_data(p) for p in sb_solos()], ["image 1", "image 2", "image 3", "image 4"],
+                                                     "Four separate images, the same description: four different women"))
+    await d.say(4)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_sheet(fd_data(sheet23), "One image with four panels: one woman"))
+    await d.say(5)
+    await d.say(6)
+    await d.say(7)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_card("The workflow: three steps", [("1. One prompt", "one 2 x 2 sheet"), ("2. MOSS Storyboard Split", "four frames"),
+                                                     ("3. A light redraw", "1280 x 720 each")]))
+    await d.say(8)
+    await d._after_voice(0.4)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. the base, node by node
+    await d.say(9)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.camera([loader], 900, pad=200, top=60)
+    await d.say(10)
+    for w in ("unet_name", "clip_name", "vae_name"):
+        await basic_point(d, loader, w)
+        await d.hold(0.9)
+    await d._after_voice(0.1)
+    await d.camera({"box": SB_BOX_BASE}, 900, pad=60, top=60)
+    enh = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+    await up_set(d, enh, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await d.say(11)
+    await basic_link(d, loader, "CLIP", enh, "clip", 800)
+    await basic_point(d, enh, "mode")
+    await d._after_voice(0.1)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"control_after_generate": "fixed"})
+    await d.camera([latent], 900, pad=200, top=60)
+    await d.say(12)
+    await basic_point(d, latent, "aspect_ratio")
+    await d._after_voice(0.1)
+    await d.say(13)
+    await basic_point(d, latent, "aspect_ratio", {"aspect_ratio": "custom"})
+    await d.hold(0.5)
+    await basic_point(d, latent, "custom_width", {"custom_width": 2048})
+    await d.hold(0.5)
+    await basic_point(d, latent, "custom_height", {"custom_height": 1152})
+    await d._after_voice(0.1)
+    await d.js("(h) => window.__hv.show(h)", sb_card("2048 x 1152", [("2 x 2 panels", "1024 x 576 each"), ("Each panel", "16 : 9")]))
+    await d.say(14)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(15)
+    await basic_point(d, latent, "seed", {"seed": SB_SEED})
+    await d._after_voice(0.1)
+    await d.camera({"box": SB_BOX_BASE}, 900, pad=60, top=60)
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    await d.say(16)
+    async with d.fast(3.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enh, "positive", "positive"), (enh, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae")):
+            await basic_link(d, a, out, ks, inp, 650)
+    await d._after_voice(0.1)
+    turbo = await basic_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0})
+    await d.say(17)
+    await basic_link(d, turbo, "turbo", ks, "turbo", 800)
+    await basic_point(d, turbo, "lora_name")
+    await d.hold(0.6)
+    await basic_point(d, turbo, "steps")
+    await d.hold(0.4)
+    await basic_point(d, turbo, "cfg")
+    await d._after_voice(0.1)
+    sheet = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["sheet"])
+    await up_set(d, sheet, {"filename_prefix": "MOSS/HaDeS_MOSS_storyboard_sheet_%seed%"})
+    await d.say(18)
+    await basic_link(d, ks, "image", sheet, "images", 800)
+    await basic_point(d, sheet, "filename_prefix")
+    await d._after_voice(0.1)
+
+    # 4. writing the story
+    await pl_size(d, enh, 460, 560)
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(19)
+    await d._after_voice(0.1)
+    await d.say(20)
+    await pe_type(d, enh, "idea", SB_PARTS[0], paste=True)
+    await d.js("(h) => window.__hv.show(h)", sb_prompt_card(0, True))
+    await d._after_voice(0.1)
+    await d.say(21)
+    await d._after_voice(0.1)
+    await d.say(22)
+    await pe_type(d, enh, "idea", SB_PARTS[1], paste=True, append=True)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); if (el) el.innerHTML = h; else window.__hv.show(h); }", sb_prompt_card(1, True))
+    await d._after_voice(0.1)
+    await d.say(23)
+    await pe_type(d, enh, "idea", SB_PARTS[2], paste=True, append=True)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); if (el) el.innerHTML = h; else window.__hv.show(h); }", sb_prompt_card(2, True))
+    await d._after_voice(0.1)
+    await d.say(24)
+    await pe_type(d, enh, "idea", SB_PARTS[3], paste=True, append=True)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); if (el) el.innerHTML = h; else window.__hv.show(h); }", sb_prompt_card(3, True))
+    await d._after_voice(0.1)
+    await d.say(25)
+    await pe_type(d, enh, "idea", SB_PARTS[4], paste=True, append=True)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); if (el) el.innerHTML = h; else window.__hv.show(h); }", sb_prompt_card(4, True))
+    await d._after_voice(0.1)
+    typed = await d.js("([id]) => window.__hv.widget(id, 'idea').value", [enh])
+    if typed != "".join(SB_PARTS):
+        print(f"WARNING: the idea box holds {typed!r}", flush=True)
+    await d.say(26)
+    await d._after_voice(0.1)
+    await d.js("() => window.__hv.hide()")
+
+    # 5. first run: the sheet
+    await d.camera({"box": SB_BOX_BASE}, 900, pad=60, top=60)
+    await d.say(27)
+    t1, o1 = await sb_run(d, [sheet])
+    await d.say(28)
+    await d._after_voice(0.2)
+    await d.js("(h) => window.__hv.show(h)", sb_sheet(o1[sheet][0], f"Seed {SB_SEED} · 2048 x 1152 · {t1:.1f} s"))
+    await d.say(29)
+    await d._after_voice(0.4)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_card("Measured: 24 test sheets", [("2 stories: photo and anime", "x 6 seeds"), ("Clean grid, straight gutters", "24 of 24")]))
+    await d.say(30)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 6. MOSS Storyboard Split
+    await d.camera({"box": [1300, -60, 2700, 1300]}, 900, pad=60, top=60)
+    await d.say(31)
+    split = await basic_add(d, "HaDeSMossStoryboardSplit", "MOSS Storyboard Split", P["split"])
+    await up_set(d, split, {"rows": 2, "columns": 2, "mode": "find gutters", "trim": 2})
+    await basic_link(d, ks, "image", split, "image", 800)
+    await d._after_voice(0.1)
+    await d.camera([split], 900, pad=200, top=60)
+    await d.say(32)
+    await basic_point(d, split, "rows")
+    await d.hold(0.5)
+    await basic_point(d, split, "columns")
+    await d._after_voice(0.1)
+    await d.say(33)
+    await basic_point(d, split, "mode")
+    await d.hold(1.0)
+    await d.js("(h) => window.__hv.show(h)", sb_card("Where the gutters fell (24 sheets)", [("Vertical: x", "1019-1031  (middle 1024)"),
+                                                                                            ("Horizontal: y", "569-579  (middle 576)")]))
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(34)
+    await d._after_voice(0.1)
+    await d.say(35)
+    await basic_point(d, split, "mode")
+    await d._after_voice(0.1)
+    await d.say(36)
+    await basic_point(d, split, "trim")
+    await d._after_voice(0.1)
+    await d.say(37)
+    x, y = await d.js("([id, n]) => window.__hv.slot(id, n, true)", [split, "panels"])
+    await d.move(x, y)
+    await d._after_voice(0.1)
+    split_info = await basic_add(d, "PreviewAny", "Preview as Text", P["split_info"])
+    await pl_size(d, split_info, 400, 300)
+    await d.say(38)
+    await basic_link(d, split, "info", split_info, "source", 800)
+    await d._after_voice(0.1)
+
+    # 7. refining the frames
+    await d.camera({"box": SB_BOX}, 900, pad=60, top=60)  # the loader is far left: wires need it on screen
+    up = await basic_add(d, "ImageScale", "Upscale Image", P["up"])
+    await up_set(d, up, {"upscale_method": "lanczos", "width": 1280, "height": 720, "crop": "disabled"})
+    await d.say(39)
+    await basic_link(d, split, "panels", up, "image", 900)
+    await basic_point(d, up, "upscale_method")
+    await d.hold(0.4)
+    await basic_point(d, up, "width")
+    await d._after_voice(0.1)
+    enc = await basic_add(d, "VAEEncode", "VAE Encode", P["enc"])
+    await d.say(40)
+    await basic_link(d, up, "IMAGE", enc, "pixels", 800)
+    await basic_link(d, loader, "VAE", enc, "vae", 900)
+    await d._after_voice(0.1)
+    enh2 = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh2"])
+    await up_set(d, enh2, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await d.say(41)
+    await basic_link(d, loader, "CLIP", enh2, "clip", 900)
+    await pe_type(d, enh2, "idea", f"{SB_CHAR}. {SB_STYLE}", paste=True)
+    await d._after_voice(0.1)
+    await d.say(42)
+    await d._after_voice(0.1)
+    ks2 = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks2"])
+    await d.say(43)
+    async with d.fast(3.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enh2, "positive", "positive"), (enh2, "negative", "negative"),
+                            (enc, "LATENT", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, ks2, inp, 650)
+    await d._after_voice(0.1)
+    await d.camera([ks2], 900, pad=200, top=60)
+    await d.say(44)
+    await basic_point(d, ks2, "denoise", {"denoise": 0.3})
+    await d.hold(0.5)
+    await basic_point(d, ks2, "denoise_mode", {"denoise_mode": "exact"})
+    await d._after_voice(0.1)
+    await d.camera({"box": SB_BOX}, 900, pad=60, top=60)  # the loader is far left: wires need it on screen
+    frames = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["frames"])
+    await up_set(d, frames, {"filename_prefix": "MOSS/HaDeS_MOSS_storyboard_frame_%seed%"})
+    await d.say(45)
+    await basic_link(d, ks2, "image", frames, "images", 800)
+    await d._after_voice(0.1)
+
+    # 8. second run
+    await d.camera({"box": SB_BOX}, 900, pad=60, top=60)
+    await d.say(46)
+    t2, o2 = await sb_run(d, [frames])
+    await d.say(47)
+    await d._after_voice(0.1)
+    await d.camera([split, split_info], 900, pad=60, top=60)
+    info = await pl_text(d, split_info)
+    print(f"second run {t2:.2f} s; split info: {info.splitlines()[:2]}", flush=True)
+    if "4 panels of 1009 x 561" not in info:
+        print("WARNING: line 49 says 4 panels of 1009 x 561", flush=True)
+    await d.say(48)
+    await d._after_voice(0.3)
+    urls = o2[frames]
+    await d.js("(h) => window.__hv.show(h)", sb_grid(urls, ["1 · the bus stop", "2 · the bus", "3 · the bakery", "4 · the coffee"],
+                                                     "The four frames · 1280 x 720"))
+    await d.say(49)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_card("The whole workflow, RTX 5090", [("Sheet + split + four frames", "about 15 s"), ("This take: first run", f"{t1:.1f} s"),
+                                                         ("This take: second run", f"{t2:.1f} s")], "Models loaded; measured in tools/RESULTS.md"))
+    await d.say(50)
+    await d._after_voice(0.3)
+
+    # 9. the figures, explained
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_bars("ArcFace: how alike two faces are (higher = more alike)", [("Woman vs a different man", 0.037, "#777")]))
+    await d.say(51)
+    await d._after_voice(0.1)
+    await d.say(52)
+    await d._after_voice(0.2)
+    woman = [("Woman vs a different man", 0.037, "#777"), ("Woman: 4 separate images", 0.214, "#5b8def"),
+             ("Woman: 4 panels of one sheet", 0.331, "#ffcc33")]
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_bars("ArcFace: how alike two faces are (higher = more alike)", woman, "Sheet higher on 6 of 6 seeds"))
+    await d.say(53)
+    await d._after_voice(0.2)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_bars("ArcFace: how alike two faces are (higher = more alike)",
+                       woman + [("Man: 4 separate images", 0.231, "#5b8def"), ("Man: 4 panels of one sheet", 0.459, "#ffcc33")],
+                       "Sheet higher on 12 of 12 sheets"))
+    await d.say(54)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_bars("ArcFace: each frame against its own panel (seed 23)",
+                       [("Frame 1", 0.45, "#ffcc33"), ("Frame 2", 0.53, "#ffcc33"), ("Frame 3", 0.51, "#ffcc33"), ("Frame 4", 0.55, "#ffcc33")]))
+    await d.say(55)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_bars("ArcFace: panel against refined frame, by denoise (12 panels)",
+                       [("denoise 0.25", 0.572, "#ffcc33"), ("denoise 0.35", 0.508, "#e0a92a"), ("denoise 0.45", 0.451, "#b8861f")]))
+    await d.say(56)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 10. another seed and the cache
+    await d.camera({"box": SB_BOX}, 900, pad=60, top=60)
+    await d.say(57)
+    t3, _ = await sb_run(d, [frames])
+    print(f"unchanged: {t3:.2f} s", flush=True)
+    await d._after_voice(0.1)
+    await d.camera([latent], 900, pad=200, top=60)
+    await d.say(58)
+    await basic_point(d, latent, "seed", {"seed": SB_SEED2})
+    await d.camera({"box": SB_BOX}, 900, pad=60, top=60)
+    t4, o4 = await sb_run(d, [sheet, frames])
+    print(f"seed {SB_SEED2}: {t4:.2f} s", flush=True)
+    await d.js("(h) => window.__hv.show(h)", sb_sheet(o4[sheet][0], f"Seed {SB_SEED2} · the same story, another woman", w=1500))
+    await d._after_voice(0.4)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               sb_grid(o4[frames], ["1", "2", "3", "4"], f"Seed {SB_SEED2} · the four frames"))
+    await d.say(59)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 11. your own story
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(60)
+    await d._after_voice(0.2)
+    await d.say(61)
+    await d._after_voice(0.1)
+    await d.camera([split], 900, pad=200, top=60)
+    await d.say(62)
+    await basic_point(d, split, "rows")
+    await d.hold(0.5)
+    await basic_point(d, split, "columns")
+    await d._after_voice(0.1)
+
+    # 12. limits
+    await d.say(63)
+    await d.hold(5.0)
+    await d.js("(h) => window.__hv.show(h)", sb_sheet(fd_data(sheet37), "Seed 37 · a second woman in the same coat, in the bakery",
+                                                      w=1500, mark=SB_CLONE))
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(64)
+    await d._after_voice(0.1)
+    await d.say(65)
+    await d._after_voice(0.1)
+
+    # 13. what it is for
+    await d.js("(h) => window.__hv.show(h)", sb_grid([urls[0], urls[3]], ["first frame", "last frame"],
+                                                     "Keyframes for a video model, a storyboard, a comic strip", w=820))
+    await d.say(66)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 14. recap
+    await d.camera([enh, latent], 900, pad=80, top=60)
+    await d.say(67)
+    await d._after_voice(0.1)
+    await d.camera([split, split_info], 900, pad=80, top=60)
+    await d.say(68)
+    await d._after_voice(0.1)
+    await d.camera([up, enc, enh2, ks2], 900, pad=80, top=60)
+    await d.say(69)
+    await d._after_voice(0.1)
+
+    # 15. download and goodbye
+    await d.camera({"box": SB_BOX}, 900, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1300px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (link in the description)</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Storyboard.json</div>'
+               '<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">MOSS Storyboard Split: HaDeS MOSS Suite 1.1.0 or later'
+               ' · update it from the Manager</div></div>')
+    await d.say(70)
+    await d._after_voice(0.3)
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); el.innerHTML = h; }",
+               f'<div style="display:flex;align-items:center;gap:70px;margin-top:40px"><img src="{urls[1]}" style="width:960px;border-radius:6px">'
+               '<div style="color:#fff;max-width:640px"><div style="font:900 72px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+               '<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">One prompt, four frames, the same character: Storyboard</div>'
+               '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:44px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(71)
+    await d.say(72)
+    await d.end(1.5)
+    print(f"times: sheet {t1:.2f} s, whole workflow {t2:.2f} s, unchanged {t3:.2f} s, seed {SB_SEED2} {t4:.2f} s", flush=True)
+
+
+storyboard_video.prepare = sb_prepare
+
+# ---- end adv_storyboard ----
+
+
 # ---- install_tour ----
 
 IT_LINES = [
@@ -11921,7 +12591,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "face_detailer": (None, face_detailer_video, FD_LINES),
           "eyes_hands_detailer": (None, eyes_hands_detailer, EH_LINES),
           "install_tour": (None, install_tour, IT_LINES),
-          "prompt_library": (None, prompt_library_video, PL_LINES)}
+          "prompt_library": (None, prompt_library_video, PL_LINES),
+          "adv_storyboard": (None, storyboard_video, SB_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}

@@ -1395,7 +1395,7 @@ SB_PROMPT = ("A storyboard sheet: a 2 x 2 grid of four panels separated by thin 
              f"{SB_CHAR}. " + " ".join(f"Panel {i + 1} ({SB_POS[i]}): {p}." for i, p in enumerate(SB_PANELS)) + " " + SB_STYLE)
 SB_SEED = 23
 EXAMPLES["HaDeS MOSS Suite - Storyboard"] = {
-    # MOSS Storyboard Split (the Suite after 1.0.9): one 2 x 2 sheet, cut into four frames, each refined at 1280 x 720. Measured in
+    # MOSS Storyboard Split (Suite 1.1.0): one 2 x 2 sheet, cut into four frames, each refined at 1280 x 720. Measured in
     # tools/RESULTS.md (storyboard pilot and example run)
     **loader(BASE),
     # 1. the whole story in one prompt: the four panels are drawn together, so she keeps her face and coat

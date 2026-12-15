@@ -4476,6 +4476,13 @@ steps, CFG 1). Sheets 2048 x 1152 (2 x 2 panels of 1024 x 576). Scripts and data
   per-panel prompts gave x 1.18-1.36), so the example does not promise more detail. Seed 23 chosen (every face visible, the
   steadiest figures). The JSON loaded and ran in the clean 8189 frontend with local file names (24.2 s on a fresh server,
   models loading included).
+- **Video (Advanced workflow #9, `tools/moss_video.py adv_storyboard`, 2026-12-15):** the workflow built in the clean 8189
+  frontend from an empty canvas, models loaded off camera. Measured first through the API (`measure.py`): the sheet alone
+  6.57 s with the prompt encoded (5.95 s with it cached), the whole workflow after it 9.13 s (only the new nodes ran), sent
+  again 0.0 s, seed 37 14.53 s. In the take: 8.93 s, 9.50 s, 0.01 s and seed 71 15.39 s (so the voice says "under ten
+  seconds" and "about ten seconds"); the info said 4 panels of 1009 x 561 as in the example. Seed 37 at full size: a second
+  woman in the same red coat behind her in the bakery panel (a clone figure), shown in the video as a limit; seed 71: one
+  woman, her face visible in all four panels. The four separate images on screen are pilot 2's seed 23.
 - **Tests:** `tests/test_moss_storyboard.py`, 11 tests (gutters off the centre, reading order, outer border, a dark picture edge
   kept, a wide plain stretch not taken for a gutter, the even-cut fallback, even grid, 1 x 3 with trim, a batch of sheets, errors,
   the info trailer).
