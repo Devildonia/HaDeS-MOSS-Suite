@@ -12003,6 +12003,609 @@ storyboard_video.prepare = sb_prepare
 # ---- end adv_storyboard ----
 
 
+# ---- adv_storyboard_video ----
+
+SBV_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number ten. Last time we made four frames of a story with the same woman. Today they move.",
+     'Hola, soy HaDeS, y bienvenido al workflow avanzado número diez. La última vez hicimos cuatro fotogramas de una historia con la misma mujer. Hoy se mueven.'),
+    ('A fifteen-second film with sound: the bus stop, the bus, the bakery, the coffee. Every shot starts and ends on one of our frames.',
+     'Una película de quince segundos con sonido: la parada, el autobús, la panadería, el café. Cada plano empieza y acaba en uno de nuestros fotogramas.'),
+    ("The video model is MiniMax H3, and everything after the storyboard uses ComfyUI's own nodes. No extra node packs.",
+     'El modelo de vídeo es MiniMax H3, y todo lo que va después del storyboard usa los nodos del propio ComfyUI. Sin packs de nodos extra.'),
+    ("We start from the storyboard workflow of video number nine. The link is in the description; if you haven't seen that one, watch it first.",
+     'Partimos del workflow del storyboard del vídeo nueve. El enlace está en la descripción; si no lo has visto, míralo primero.'),
+    ('A quick reminder: one prompt asks for a two by two sheet, MOSS Storyboard Split cuts it into four frames, and a light second pass brings each frame to twelve eighty by seven twenty.',
+     'Un repaso rápido: un prompt pide una hoja de dos por dos, MOSS Storyboard Split la corta en cuatro fotogramas, y una segunda pasada suave lleva cada fotograma a 1280 por 720.'),
+    ('These four frames are our keyframes. Today we add everything to the right of them.',
+     'Estos cuatro fotogramas son nuestros keyframes. Hoy añadimos todo lo que va a su derecha.'),
+    ("One thing before we start. MiniMax H3's open weights come with their own license, and it doesn't cover every country.",
+     'Una cosa antes de empezar. Los pesos abiertos de MiniMax H3 vienen con su propia licencia, y no cubre todos los países.'),
+    ("Right now it leaves out the European Union, the United Kingdom, South Korea and the United States, unless MiniMax gives you a license. There's a form for that.",
+     'Ahora mismo deja fuera la Unión Europea, el Reino Unido, Corea del Sur y Estados Unidos, salvo que MiniMax te dé una licencia. Para eso hay un formulario.'),
+    ('I asked for mine, and MiniMax granted it. Check that it covers you before you use it; the link is in the description.',
+     'Yo pedí la mía y MiniMax me la concedió. Comprueba que te cubre antes de usarlo; el enlace está en la descripción.'),
+    ('MiniMax H3 needs four files, all from Comfy-Org on Hugging Face: the model, its text encoder, and two VAEs, one for the picture and one for the sound.',
+     'MiniMax H3 necesita cuatro archivos, todos de Comfy-Org en Hugging Face: el modelo, su text encoder y dos VAE, uno para la imagen y otro para el sonido.'),
+    ('Load Diffusion Model with the fl2va file: first and last frame to video and audio. Load CLIP with the Qwen3-VL text encoder, type minimax.',
+     'Load Diffusion Model con el archivo fl2va: del primer y el último fotograma a vídeo y audio. Load CLIP con el text encoder Qwen3-VL, tipo minimax.',
+     'Load Diffusion Model with the F L two V A file: first and last frame to video and audio. Load CLIP with the Qwen three V L text encoder, type minimax.'),
+    ("And two Load VAE nodes: the video VAE and the audio VAE. They're big files; ComfyUI moves them in and out of the graphics card as it needs them.",
+     'Y dos Load VAE: el VAE de vídeo y el de audio. Son archivos grandes; ComfyUI los mete y los saca de la tarjeta gráfica según los necesita.'),
+    ('Our four frames come out of the second KSampler as one batch. A video clip needs them one by one.',
+     'Los cuatro fotogramas salen del segundo KSampler como un solo lote. Un clip de vídeo los necesita de uno en uno.'),
+    ("Get Image from Batch. Batch index zero, length one: that's frame one. Three more, with index one, two and three.",
+     'Get Image from Batch. Batch index cero, length uno: es el fotograma uno. Tres más, con index uno, dos y tres.'),
+    ('Careful: it counts from zero. Index zero is the first frame.',
+     'Cuidado: cuenta desde cero. El index cero es el primer fotograma.'),
+    ('Now the heart of it: MiniMax H3 Image to Video. It takes the text encoder, the video VAE, and two images: first frame and last frame.',
+     'Ahora lo principal: MiniMax H3 Image to Video. Recibe el text encoder, el VAE de vídeo y dos imágenes: first frame y last frame.'),
+    ('First frame: frame one. Last frame: frame two. The model makes the five seconds in between.',
+     'First frame: el fotograma uno. Last frame: el fotograma dos. El modelo hace los cinco segundos de en medio.'),
+    ("Width thirteen forty-four, height seven sixty-eight: that's the model's own sixteen by nine canvas. Our frames are scaled to it.",
+     'Width 1344, height 768: es el lienzo dieciséis por nueve del propio modelo. Nuestros fotogramas se escalan a él.'),
+    ("Length one hundred twenty-four frames. At twenty-four frames a second, that's about five seconds. The model works in steps of seventeen frames, so it rounds up to fit.",
+     'Length 124 fotogramas. A veinticuatro por segundo, son unos cinco segundos. El modelo trabaja en saltos de diecisiete fotogramas, así que redondea hacia arriba.'),
+    ('And the prompt. It has three parts. First, the look and the character, with the woman named as Picture one.',
+     'Y el prompt. Tiene tres partes. Primero, el aspecto y el personaje, con la mujer nombrada como Picture 1.'),
+    ('Second, what happens: the scene opens exactly on image one and ends exactly on image two. She waits at the bus stop, the bus arrives, she ends up seated inside.',
+     'Segundo, lo que pasa: la escena empieza exactamente en la imagen uno y acaba exactamente en la imagen dos. Espera en la parada, llega el autobús y acaba sentada dentro.'),
+    ('Third, the sound. MiniMax H3 makes the audio together with the picture, so I describe it: rain, the bus pulling in, the engine hum.',
+     'Tercero, el sonido. MiniMax H3 hace el audio junto con la imagen, así que lo describo: lluvia, el autobús que llega, el ruido del motor.'),
+    ("MiniMax H3 uses the advanced sampler, so it's a few small nodes instead of one KSampler. Let's go one by one.",
+     'MiniMax H3 usa el muestreador avanzado, así que son unos cuantos nodos pequeños en vez de un KSampler. Vamos de uno en uno.'),
+    ('Random Noise: the seed. KSampler Select: res multistep. Basic Scheduler: simple, twenty steps.',
+     'Random Noise: la semilla. KSampler Select: res_multistep. Basic Scheduler: simple, veinte pasos.'),
+    ("Basic Guider takes the model and our conditioning. No CFG here: these are the settings of ComfyUI's own MiniMax H3 template.",
+     'Basic Guider recibe el modelo y nuestro conditioning. Aquí no hay CFG: son los ajustes de la plantilla de MiniMax H3 del propio ComfyUI.'),
+    ('And Sampler Custom Advanced puts them together, with the latent from the Image to Video node.',
+     'Y Sampler Custom Advanced los junta, con el latent del nodo Image to Video.'),
+    ('The result holds picture and sound together. VAE Decode with the video VAE gives the frames. VAE Decode Audio with the audio VAE gives the sound.',
+     'El resultado lleva imagen y sonido juntos. VAE Decode con el VAE de vídeo da los fotogramas. VAE Decode Audio con el VAE de audio da el sonido.'),
+    ("Create Video joins them at twenty-four frames a second. That's one clip.",
+     'Create Video los junta a veinticuatro fotogramas por segundo. Eso es un clip.'),
+    ('Four frames, three clips: one to two, two to three, three to four.',
+     'Cuatro fotogramas, tres clips: del uno al dos, del dos al tres, del tres al cuatro.'),
+    ('I select the Image to Video node, the guider, the sampler, the two decoders and Create Video, and copy them. The noise, the sampler choice and the scheduler can be shared.',
+     'Selecciono el Image to Video, el guider, el sampler, los dos decodificadores y Create Video, y los copio. El ruido, la elección de sampler y el scheduler se pueden compartir.'),
+    ('Clip two: frames two and three. The bus at night, then a cut to dawn, at the bakery counter. Sound: the engine, a door bell, a quiet shop.',
+     'Clip dos: fotogramas dos y tres. El autobús de noche y un corte al amanecer, en el mostrador de la panadería. Sonido: el motor, una campanilla, una tienda tranquila.'),
+    ("Clip three: frames three and four. She puts the bag in her pocket, picks up a coffee, walks out and drinks. I'll tell you later why the bag gets its own sentence.",
+     'Clip tres: fotogramas tres y cuatro. Se guarda la bolsa en el bolsillo, coge un café, sale y bebe. Luego te cuento por qué la bolsa tiene su propia frase.'),
+    ('Concatenate Video. Clip one into the first input, and a new input appears; clip two, clip three.',
+     'Concatenate Video. El clip uno en la primera entrada, y aparece una entrada nueva; el clip dos, el clip tres.'),
+    ('And Save Video. The film is saved as an MP4, with its sound.',
+     'Y Save Video. La película se guarda como MP4, con su sonido.'),
+    ("Run. This one takes a while, so I'll speed it up.",
+     'Run. Este tarda un rato, así que lo acelero.'),
+    ('About nine minutes for the whole workflow, storyboard included, with the models loaded from disk. About two and a half to three minutes per clip.',
+     'Unos nueve minutos todo el workflow, storyboard incluido, cargando los modelos desde el disco. Unos dos minutos y medio o tres por clip.'),
+    ('And here it is.', 'Y aquí está.'),
+    ('I expected trouble here. Frame one is a bus stop and frame two is inside the bus. Two different places.',
+     'Aquí esperaba problemas. El fotograma uno es una parada y el dos es dentro del autobús. Dos sitios distintos.'),
+    ("I thought it would melt one into the other. It doesn't. The bus pulls in, the doors open, and then a clean cut to her seated inside. Like an editor would do it.",
+     'Pensaba que fundiría uno en otro. No lo hace. Llega el autobús, se abren las puertas y luego un corte limpio a ella sentada dentro. Como lo haría un montador.'),
+    ('And the last frame matches our bus frame almost exactly: ArcFace says point nine seven.',
+     'Y el último fotograma coincide casi exactamente con nuestro fotograma del autobús: ArcFace dice 0,97.'),
+    ('Is it still the same woman? ArcFace, like in the last video: higher means more alike.',
+     '¿Sigue siendo la misma mujer? ArcFace, como en el vídeo anterior: más alto quiere decir más parecido.'),
+    ('Every face in the film against the nearer of its two keyframes: between about point six and point seven on average, clip by clip. Sixty-two faces checked, sixty-two found.',
+     'Cada cara de la película contra el más cercano de sus dos keyframes: entre unos 0,6 y 0,7 de media, clip a clip. Sesenta y dos caras comprobadas, sesenta y dos encontradas.'),
+    ("It drops when she turns away or looks down, down to about point three. That's the angle, not a different person. By eye, it's her all the way.",
+     'Baja cuando se gira o mira hacia abajo, hasta unos 0,3. Es el ángulo, no otra persona. A ojo, es ella todo el rato.'),
+    ('I also tried one single fifteen-second clip, with the four frames as guides. It works, but the shots come out uneven: almost seven seconds on the bus, under three for the rest.',
+     'También probé un solo clip de quince segundos, con los cuatro fotogramas como guías. Funciona, pero los planos salen desiguales: casi siete segundos en el autobús y menos de tres en el resto.'),
+    ('And it took over sixteen minutes, against about eight for three clips. Three clips it is.',
+     'Y tardó más de dieciséis minutos, frente a unos ocho de tres clips. Así que tres clips.'),
+    ('Now, the bag. My first prompt for clip three said: she takes the paper bag, walks out, and drinks a coffee.',
+     'Ahora, la bolsa. Mi primer prompt del clip tres decía: coge la bolsa de papel, sale y se toma un café.'),
+    ('Watch her hands. As she steps outside, the bag turns into the cup.',
+     'Mira sus manos. Al salir, la bolsa se convierte en la taza.'),
+    ('The model has to get from a bag in frame three to a cup in frame four, and nobody told it where the bag goes.',
+     'El modelo tiene que pasar de una bolsa en el fotograma tres a una taza en el cuatro, y nadie le ha dicho adónde va la bolsa.'),
+    ('So I told it: she puts the bag in her coat pocket and picks up a coffee from the counter. Now both objects behave.',
+     'Así que se lo dije: se guarda la bolsa en el bolsillo del abrigo y coge un café del mostrador. Ahora los dos objetos se portan bien.'),
+    ("The lesson: if something in your last frame wasn't in your first one, say where it comes from. And where the old thing goes.",
+     'La lección: si algo de tu último fotograma no estaba en el primero, di de dónde sale. Y adónde va lo que había antes.'),
+    ('Run it again with nothing changed: zero point zero two seconds. Everything comes from the cache.',
+     'Lo vuelvo a ejecutar sin cambiar nada: 0,02 segundos. Todo sale de la caché.'),
+    ("And if I change only clip three's prompt, only clip three and the join run again: under three minutes, not nine.",
+     'Y si cambio solo el prompt del clip tres, solo se vuelven a ejecutar el clip tres y la unión: menos de tres minutos, no nueve.'),
+    ("Now the limits. It's slow: two and a half to three minutes for every five seconds, on an RTX fifty ninety.",
+     'Ahora los límites. Es lento: de dos minutos y medio a tres por cada cinco segundos, en una RTX 5090.'),
+    ("The files are big: the model is about twenty gigabytes and the text encoder about fifteen. You'll want plenty of memory.",
+     'Los archivos son grandes: el modelo pesa unos veinte gigas y el text encoder unos quince. Te hará falta bastante memoria.'),
+    ('Objects can change between two frames, as we saw. Read your clips, and name what happens to things.',
+     'Los objetos pueden cambiar entre dos fotogramas, como hemos visto. Revisa tus clips y di qué pasa con las cosas.'),
+    ("And the sound: every clip has its own track, but I haven't measured how good it is. Listen to it.",
+     'Y el sonido: cada clip tiene su pista, pero no he medido lo bueno que es. Escúchalo.'),
+    ("Let's recap. A storyboard sheet, four frames, three clips from one frame to the next, joined into one film with sound.",
+     'Repasemos. Una hoja de storyboard, cuatro fotogramas, tres clips de un fotograma al siguiente, unidos en una película con sonido.'),
+    ("In each clip's prompt: the look, what happens between the two frames, and the sound. And tell it where things go.",
+     'En el prompt de cada clip: el aspecto, lo que pasa entre los dos fotogramas y el sonido. Y dile adónde van las cosas.'),
+    ('The workflow is free to download from the description, with the links to every model and to the license.',
+     'El workflow se descarga gratis desde la descripción, con los enlaces a todos los modelos y a la licencia.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!",
+     'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.',
+     'Gracias por verlo, y nos vemos en el siguiente.'),
+]
+
+SBV_FILE = "advanced/HaDeS MOSS Suite - Storyboard.json"  # the workflow of video #9: this lesson builds the video part on it
+SBV_DIR = Path("I:/HaDeS_MOSS/videos/advanced/adv_storyboard_video")
+SBV_H3 = {"unet": "minimax_h3_fl2va_pruned_int8_convrot.safetensors", "te": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+          "vae": "minimax_h3_video_vae_int8_convrot.safetensors", "avae": "minimax_h3_audio_vae_fp32.safetensors"}
+SBV_INTRO = "/view?filename=sbv_intro.webm&subfolder=video&type=output"  # the measured film (tools/RESULTS.md), VP9, muted
+SBV_DY = 800  # one clip row below the other
+SBV_POS = {"f1": (3140, 520), "f2": (3140, 700), "f3": (3140, 880), "f4": (3140, 1060),
+           "h3": (3580, 0), "h3te": (3580, 180), "h3vae": (3580, 360), "h3avae": (3580, 500), "noise": (3580, 660),
+           "sampler": (3580, 800), "sigmas": (3580, 940), "i2v": (4020, 0), "guider": (4460, 0), "ks": (4460, 160),
+           "dec": (4900, 0), "adec": (4900, 180), "video": (5340, 0), "join": (5780, 0), "save": (6220, 0)}
+SBV_ALL = [-260, -60, 6700, 2300]
+SBV_VID = [3100, -60, 6700, 2300]
+SBV_IDS = {"loader": 1, "enh": 2, "latent": 3, "ks": 5, "split": 7, "split_info": 8, "up": 9, "enc": 10, "enh2": 11, "ks2": 12,
+           "frames": 13}
+SBV_CUT = (24, 64, 80, 84)  # clip 1: the bus arrives, the doors open, the last frame before the cut, the first after it
+SBV_BAG = (264, 288, 304, 336)  # clip 3 with the bag in the pocket
+SBV_LOW = 192  # the lowest ArcFace frame of the film: in profile, looking down at the counter
+
+
+def sbv_video_html(url, label, w=1640):
+    return (f'<div style="text-align:center"><video src="{url}" autoplay muted playsinline '
+            f'style="width:{w}px;border-radius:6px;display:block;background:#000"></video>'
+            f'<div style="color:#ffcc33;font:600 28px Segoe UI,sans-serif;margin-top:12px">{html.escape(label)}</div></div>')
+
+
+SBV_PLAY_JS = """async (h) => { window.__hv.show(h); const v = document.querySelector('#__hv_show video');
+  if (!v) return 'no video'; v.muted = true;
+  return await new Promise(r => { const t = setTimeout(() => r('timeout'), 8000);
+    v.addEventListener('playing', () => { clearTimeout(t); r('playing'); }, {once: true}); v.play().catch(e => r('error ' + e)); }); }"""
+
+
+async def sbv_play(d, url, label, wav=None, w=1640):
+    """The film in the page (muted VP9: the recording's Chromium plays no H.264); its own sound goes into every audio track."""
+    st = await d.js(SBV_PLAY_JS, sbv_video_html(url, label, w))
+    t = time.time()
+    if st != "playing":
+        print(f"WARNING: the film did not play ({st})", flush=True)
+    if wav:
+        d.sounds.append((t, wav))
+
+
+def sbv_film(mp4):
+    """The take's film: a VP9 copy the page can play, its sound (5 dB up, the film is quiet next to the voice) and the frames
+    the scene shows."""
+    mp4 = Path(mp4)
+    webm, wav, fdir = mp4.with_suffix(".webm"), SBV_DIR / "take_audio" / f"{mp4.stem}.wav", SBV_DIR / "take_frames"
+    wav.parent.mkdir(parents=True, exist_ok=True)
+    fdir.mkdir(parents=True, exist_ok=True)
+    ff = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-i", str(mp4)]
+    subprocess.run(ff + ["-an", "-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-b:v", "6M", str(webm)],
+                   check=True, stdin=subprocess.DEVNULL)
+    subprocess.run(ff + ["-vn", "-ac", "2", "-ar", "48000", "-af", "volume=5dB", str(wav)], check=True, stdin=subprocess.DEVNULL)
+    want = SBV_CUT + SBV_BAG + (SBV_LOW,)
+    pngs = {}
+    for n in want:
+        out = fdir / f"{mp4.stem}_{n:03d}.png"
+        subprocess.run(ff + ["-vf", f"select=eq(n\\,{n})", "-frames:v", "1", str(out)], check=True, stdin=subprocess.DEVNULL)
+        pngs[n] = out
+    return f"/view?filename={webm.name}&subfolder=video&type=output", wav, pngs
+
+
+async def sbv_run(d, target, nodes=(), limit=1800):
+    """Run, fast-forward (a long run: up to 30 minutes); returns (seconds, {node: [image urls]})."""
+    run = d.page.locator("button:has-text('Run')").first
+    b = await run.bounding_box()
+    await d.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    async with d.fast(target):
+        await d.hold(1.0)
+        end = time.time() + limit
+        while time.time() < end:
+            if await d.js("() => fetch('/queue').then(r => r.json()).then(q => q.queue_running.length + q.queue_pending.length)") == 0:
+                break
+            await asyncio.sleep(0.5)
+        else:
+            raise SystemExit(f"the run did not finish in {limit} s")
+        await d.hold(0.5)
+    r = next(iter((await d.js("() => fetch('/history?max_items=1').then(r => r.json())")).values()))
+    st = r["status"]
+    if st.get("status_str") != "success":
+        raise SystemExit(f"the run failed: {st}")
+    stamps = {m[0]: m[1]["timestamp"] for m in st["messages"]}
+    secs = (stamps["execution_success"] - stamps["execution_start"]) / 1000
+    out = {n: [f"/view?filename={i['filename']}&subfolder={i['subfolder']}&type={i['type']}"
+               for i in r["outputs"].get(str(n), {}).get("images", [])] for n in nodes}
+    print(f"run: {secs:.2f} s", flush=True)
+    return secs, out
+
+
+def sbv_prompt_card(parts):
+    cols = ("#9ad0ff", "#ffcc33", "#8ee08e")
+    names = ("1 · the look and the character", "2 · what happens between the two frames", "3 · the sound")
+    body = "".join(f'<div style="margin:0 0 18px"><div style="font:600 24px Segoe UI,sans-serif;color:{c}">{n}</div>'
+                   f'<div style="font:400 27px Consolas,monospace;line-height:1.4;color:{c};white-space:pre-wrap">{html.escape(t)}</div></div>'
+                   for c, n, t in zip(cols, names, parts))
+    return (f'<div style="width:1560px;background:#16161aee;padding:34px 44px;border-radius:14px">'
+            f'<div style="font:600 30px Segoe UI,sans-serif;color:#fff;margin-bottom:20px">Clip 1 · the prompt</div>{body}</div>')
+
+
+async def sbv_swap(d, h):
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); if (el) el.innerHTML = h; else window.__hv.show(h); }", h)
+
+
+async def sbv_hide(d):
+    await d.js("() => window.__hv.hide()")
+
+
+async def storyboard_to_video(d: Director):
+    """Advanced workflow #10: the storyboard's four frames become a film (GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_storyboard_video).
+    The workflow of video #9 is loaded; the video part is built node by node."""
+    import make_examples as mx
+    P, I = SBV_POS, SBV_IDS
+    d.sounds = []
+    types = await d.js("(ids) => ids.map(i => window.__hv.node(i)?.type)", list(I.values()))
+    if types != ["HaDeSMossLoader", "HaDeSMossPromptEnhancer", "HaDeSMossLatent", "HaDeSMossKSampler", "HaDeSMossStoryboardSplit",
+                 "PreviewAny", "ImageScale", "VAEEncode", "HaDeSMossPromptEnhancer", "HaDeSMossKSampler", "HaDeSMossImageSaver"]:
+        raise SystemExit(f"the storyboard workflow's node ids changed: {types}")
+    ks2 = I["ks2"]
+    style, shots = mx.SBV_STYLE, mx.SBV_SHOTS
+    act, sound = shots[0].split(" Audio:")
+    parts = [style, act, "Audio:" + sound]
+    await d.camera({"box": SB_BOX}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite · Advanced workflow #10", "From storyboard to video: a 15 second film with sound", 7.0)
+    await d.say(0)
+    await d._after_voice(0.2)
+    await sbv_play(d, SBV_INTRO, "Four frames, three clips, one film")
+    await d.say(1)
+    await d.say(2)
+    await d._after_voice(0.3)
+    await sbv_hide(d)
+
+    # 2. where we start
+    await d.say(3)
+    await d._after_voice(0.1)
+    await d.say(4)
+    await d.camera([I["enh"], I["latent"], I["ks"]], 1000, pad=80, top=60)
+    await d.hold(3.2)
+    await d.camera([I["split"], I["split_info"]], 1000, pad=120, top=60)
+    await d.hold(3.0)
+    await d.camera([I["up"], I["enc"], I["enh2"], ks2], 1000, pad=80, top=60)
+    await d._after_voice(0.1)
+    await d.camera([ks2, I["frames"]], 1000, pad=160, top=60)
+    await d.say(5)
+    await d._after_voice(0.1)
+
+    # 3. the license
+    await d.say(6)
+    await d._after_voice(0.1)
+    await d.js("(h) => window.__hv.show(h)",
+               sb_card("MiniMax H3 Community License (open weights)", [("Not covered", "EU · UK · South Korea · USA"),
+                                                                       ("Unless", "MiniMax grants you a license")],
+                       "Request form: platform.minimax.io/h3-license · check that it covers you"))
+    await d.say(7)
+    await d.say(8)
+    await d._after_voice(0.3)
+    await sbv_hide(d)
+
+    # 4. the models
+    await d.camera({"box": [3100, -60, 4400, 1300]}, 1000, pad=60, top=60)
+    await d.say(9)
+    await d._after_voice(0.1)
+    h3 = await basic_add(d, "UNETLoader", "Load Diffusion Model", P["h3"])
+    await up_set(d, h3, {"unet_name": SBV_H3["unet"], "weight_dtype": "default"})
+    await d.say(10)
+    await basic_point(d, h3, "unet_name")
+    await d.hold(0.8)
+    h3te = await basic_add(d, "CLIPLoader", "Load CLIP", P["h3te"])
+    await up_set(d, h3te, {"clip_name": SBV_H3["te"], "type": "minimax"})
+    await basic_point(d, h3te, "clip_name")
+    await d.hold(0.5)
+    await basic_point(d, h3te, "type")
+    await d._after_voice(0.1)
+    h3vae = await basic_add(d, "VAELoader", "Load VAE", P["h3vae"])
+    await up_set(d, h3vae, {"vae_name": SBV_H3["vae"]})
+    await d.say(11)
+    await basic_point(d, h3vae, "vae_name")
+    h3avae = await basic_add(d, "VAELoader", "Load VAE", P["h3avae"])
+    await up_set(d, h3avae, {"vae_name": SBV_H3["avae"]})
+    await basic_point(d, h3avae, "vae_name")
+    await d._after_voice(0.1)
+
+    # 5. picking the frames
+    await d.camera({"box": [2650, -60, 3600, 1300]}, 1000, pad=60, top=60)
+    await d.say(12)
+    x, y = await d.js("([id, n]) => window.__hv.slot(id, n, true)", [ks2, "image"])
+    await d.move(x, y)
+    await d._after_voice(0.1)
+    fs = [await basic_add(d, "ImageFromBatch", "Get Image from Batch", P["f1"])]
+    await up_set(d, fs[0], {"batch_index": 0, "length": 1})
+    await d.say(13)
+    await basic_link(d, ks2, "image", fs[0], "image", 800)
+    await basic_point(d, fs[0], "batch_index")
+    await d.hold(0.5)
+    await basic_point(d, fs[0], "length")
+    async with d.fast(3.0):
+        for i in range(1, 4):
+            f = await basic_add(d, "ImageFromBatch", "Get Image from Batch", P[f"f{i + 1}"])
+            await up_set(d, f, {"batch_index": i, "length": 1})
+            await basic_link(d, ks2, "image", f, "image", 600)
+            fs.append(f)
+    await d._after_voice(0.1)
+    await d.say(14)
+    await basic_point(d, fs[0], "batch_index")
+    await d._after_voice(0.1)
+
+    # 6. the first clip
+    await d.camera({"box": [3100, -60, 4900, 1300]}, 1000, pad=60, top=60)
+    i2v = await basic_add(d, "MiniMaxH3ImageToVideo", "MiniMax H3 Image to Video", P["i2v"])
+    await pl_size(d, i2v, 420, 600)
+    await up_set(d, i2v, {"prompt": ""})
+    await d.say(15)
+    async with d.fast(2.5):
+        await basic_link(d, h3te, "CLIP", i2v, "clip", 600)
+        await basic_link(d, h3vae, "VAE", i2v, "vae", 600)
+    await d._after_voice(0.1)
+    await d.say(16)
+    await basic_link(d, fs[0], "IMAGE", i2v, "first_frame", 800)
+    await basic_link(d, fs[1], "IMAGE", i2v, "last_frame", 800)
+    await d._after_voice(0.1)
+    await d.camera([i2v], 1000, pad=160, top=60)
+    await d.say(17)
+    await basic_point(d, i2v, "width", {"width": 1344})
+    await d.hold(0.4)
+    await basic_point(d, i2v, "height", {"height": 768})
+    await d._after_voice(0.1)
+    await d.say(18)
+    await basic_point(d, i2v, "length", {"length": 124})
+    await d._after_voice(0.1)
+    await d.say(19)
+    await pe_type(d, i2v, "prompt", parts[0], paste=True)
+    await d._after_voice(0.1)
+    await d.say(20)
+    await pe_type(d, i2v, "prompt", "\n" + parts[1], paste=True, append=True)
+    await d._after_voice(0.1)
+    await d.say(21)
+    await pe_type(d, i2v, "prompt", " " + parts[2], paste=True, append=True)
+    await d.js("(h) => window.__hv.show(h)", sbv_prompt_card(parts))
+    await d._after_voice(0.4)
+    await sbv_hide(d)
+    typed = await d.js("([id]) => window.__hv.widget(id, 'prompt').value", [i2v])
+    if typed != style + "\n" + shots[0]:
+        print(f"WARNING: clip 1's prompt is {typed!r}", flush=True)
+
+    # 7. sampling, decoding, a clip with sound
+    await d.camera({"box": [3100, -60, 5800, 1300]}, 1000, pad=60, top=60)
+    await d.say(22)
+    await d._after_voice(0.1)
+    noise = await basic_add(d, "RandomNoise", "RandomNoise", P["noise"])
+    await up_set(d, noise, {"noise_seed": 1, "control_after_generate": "fixed"})
+    await d.say(23)
+    await basic_point(d, noise, "noise_seed")
+    sampler = await basic_add(d, "KSamplerSelect", "KSamplerSelect", P["sampler"])
+    await up_set(d, sampler, {"sampler_name": "res_multistep"})
+    await basic_point(d, sampler, "sampler_name")
+    sigmas = await basic_add(d, "BasicScheduler", "BasicScheduler", P["sigmas"])
+    await up_set(d, sigmas, {"scheduler": "simple", "steps": 20, "denoise": 1.0})
+    await basic_link(d, h3, "MODEL", sigmas, "model", 700)
+    await basic_point(d, sigmas, "steps")
+    await d._after_voice(0.1)
+    guider = await basic_add(d, "BasicGuider", "Basic Guider", P["guider"])
+    await d.say(24)
+    await basic_link(d, h3, "MODEL", guider, "model", 800)
+    await basic_link(d, i2v, "positive", guider, "conditioning", 800)
+    await d._after_voice(0.1)
+    ks = await basic_add(d, "SamplerCustomAdvanced", "SamplerCustomAdvanced", P["ks"])
+    await d.say(25)
+    async with d.fast(3.0):
+        for a, out, inp in ((noise, "NOISE", "noise"), (guider, "GUIDER", "guider"), (sampler, "SAMPLER", "sampler"),
+                            (sigmas, "SIGMAS", "sigmas"), (i2v, "LATENT", "latent_image")):
+            await basic_link(d, a, out, ks, inp, 600)
+    await d._after_voice(0.1)
+    dec = await basic_add(d, "VAEDecode", "VAE Decode", P["dec"])
+    await d.say(26)
+    await basic_link(d, ks, "output", dec, "samples", 700)
+    await basic_link(d, h3vae, "VAE", dec, "vae", 800)
+    adec = await basic_add(d, "VAEDecodeAudio", "VAE Decode Audio", P["adec"])
+    await basic_link(d, ks, "output", adec, "samples", 700)
+    await basic_link(d, h3avae, "VAE", adec, "vae", 800)
+    await d._after_voice(0.1)
+    video = await basic_add(d, "CreateVideo", "Create Video", P["video"])
+    await up_set(d, video, {"fps": 24})
+    await d.say(27)
+    await basic_link(d, dec, "IMAGE", video, "images", 700)
+    await basic_link(d, adec, "AUDIO", video, "audio", 700)
+    await basic_point(d, video, "fps")
+    await d._after_voice(0.1)
+
+    # 8. three clips
+    await d.camera({"box": SBV_VID}, 1200, pad=60, top=60)
+    await d.say(28)
+    await d._after_voice(0.1)
+    clip = [i2v, guider, ks, dec, adec, video]
+    await d.js("""(ids) => { const a = window.__hv.app(), c = a.canvas; const ns = ids.map(i => a.graph.getNodeById(i));
+        if (c.selectItems) c.selectItems(ns); else ns.forEach(n => c.selectNode(n, true)); a.graph.setDirtyCanvas(true, true); }""", clip)
+    await d.say(29)
+    await d.hold(1.5)
+    rows = []
+    for k in (1, 2):
+        mp = await d.js(A8_PASTE_JS, [clip, [P["i2v"][0], P["i2v"][1] + SBV_DY * k]])
+        if not mp or any(v is None for v in mp.values()):
+            raise SystemExit(f"the paste did not give every node: {mp}")
+        rows.append({n: mp[str(v)] for n, v in zip(("i2v", "guider", "ks", "dec", "adec", "video"), clip)})
+        await d.hold(0.8)
+    async with d.fast(3.0):
+        for m in rows:
+            for a, out, b, inp in ((h3te, "CLIP", m["i2v"], "clip"), (h3vae, "VAE", m["i2v"], "vae"), (h3, "MODEL", m["guider"], "model"),
+                                   (m["i2v"], "positive", m["guider"], "conditioning"), (noise, "NOISE", m["ks"], "noise"),
+                                   (m["guider"], "GUIDER", m["ks"], "guider"), (sampler, "SAMPLER", m["ks"], "sampler"),
+                                   (sigmas, "SIGMAS", m["ks"], "sigmas"), (m["i2v"], "LATENT", m["ks"], "latent_image"),
+                                   (m["ks"], "output", m["dec"], "samples"), (h3vae, "VAE", m["dec"], "vae"),
+                                   (m["ks"], "output", m["adec"], "samples"), (h3avae, "VAE", m["adec"], "vae"),
+                                   (m["dec"], "IMAGE", m["video"], "images"), (m["adec"], "AUDIO", m["video"], "audio")):
+                await a8_ensure(d, a, out, b, inp)
+    await d._after_voice(0.1)
+    for k, m in enumerate(rows, 1):
+        await d.camera({"box": [3100, 400, 4500, SBV_DY * k + 700]}, 1000, pad=60, top=60)  # the frames above stay on screen
+        await d.say(29 + k)
+        await basic_link(d, fs[k], "IMAGE", m["i2v"], "first_frame", 800)
+        await basic_link(d, fs[k + 1], "IMAGE", m["i2v"], "last_frame", 800)
+        await pe_type(d, m["i2v"], "prompt", style + "\n" + shots[k], paste=True)
+        await d._after_voice(0.1)
+
+    # 9. joining them
+    await d.camera({"box": [5200, -60, 6700, 2300]}, 1000, pad=60, top=60)
+    join = await basic_add(d, "ConcatenateVideo", "Concatenate Video", P["join"])
+    await up_set(d, join, {"codec": "auto"})
+    await d.say(32)
+    await basic_link(d, video, "VIDEO", join, "videos.video0", 800)
+    await d.hold(0.6)
+    await basic_link(d, rows[0]["video"], "VIDEO", join, "videos.video1", 800)
+    await basic_link(d, rows[1]["video"], "VIDEO", join, "videos.video2", 800)
+    await d._after_voice(0.1)
+    save = await basic_add(d, "SaveVideo", "Save Video", P["save"])
+    await up_set(d, save, {"filename_prefix": "video/HaDeS_MOSS_storyboard_film", "format": "auto", "codec": "auto"})
+    await d.say(33)
+    await basic_link(d, join, "VIDEO", save, "video", 800)
+    await basic_point(d, save, "filename_prefix")
+    await d._after_voice(0.1)
+
+    # 10. the run
+    await d.camera({"box": SBV_ALL}, 1200, pad=60, top=60)
+    await d.say(34)
+    await d._after_voice(0.1)
+    t_start = time.time()
+    t1, o1 = await sbv_run(d, 12.0, [I["frames"]])
+    films = sorted((SB_OUT / "video").glob("HaDeS_MOSS_storyboard_film_*.mp4"), key=lambda p: p.stat().st_mtime)
+    if not films or films[-1].stat().st_mtime < t_start:
+        raise SystemExit("the run wrote no film")
+    async with d.fast(0.6):
+        url, wav, pngs = await asyncio.to_thread(sbv_film, films[-1])
+    print(f"film {films[-1].name}", flush=True)
+    await d.js("(h) => window.__hv.show(h)",
+               sb_card("The whole workflow, RTX 5090", [("This take", f"{t1 / 60:.1f} min ({t1:.0f} s)"),
+                                                        ("Measured", "533 s and 527 s"), ("One clip alone", "152-179 s")],
+                       "Storyboard included, the models loaded from disk; tools/RESULTS.md"))
+    await d.say(35)
+    await d._after_voice(0.3)
+    await d.say(36)
+    await d._after_voice(0.2)
+    await sbv_play(d, url, "Storyboard to Video · seed 23 · 15.5 s with sound", wav)
+    await d.hold(15.9)
+
+    # 11. between two places
+    await sbv_swap(d, sb_grid(o1[I["frames"]][:2], ["frame 1 · the bus stop", "frame 2 · inside the bus"], "Two different places", w=800))
+    await d.say(37)
+    await d._after_voice(0.3)
+    await sbv_swap(d, sb_grid([fd_data(pngs[n]) for n in SBV_CUT], ["the bus arrives", "the doors open", "the last frame before the cut",
+                                                                    "the first frame after it"], "Clip 1: a cut, not a morph", w=760))
+    await d.say(38)
+    await d._after_voice(0.3)
+    await sbv_swap(d, sb_bars("ArcFace: clip 1's last frame against frame 2", [("Last frame of clip 1", 0.969, "#ffcc33")], vmax=1.0))
+    await d.say(39)
+    await d._after_voice(0.3)
+
+    # 12. the figures
+    await sbv_swap(d, sb_bars("ArcFace: how alike two faces are (higher = more alike)", [], vmax=0.8))
+    await d.say(40)
+    await d._after_voice(0.1)
+    clips = [("Clip 1 · bus stop to bus", 0.686, "#ffcc33"), ("Clip 2 · bus to bakery", 0.702, "#ffcc33"),
+             ("Clip 3 · bakery to coffee", 0.581, "#ffcc33")]
+    await sbv_swap(d, sb_bars("Every 6th frame against the nearer of its two keyframes", clips, "62 faces checked, 62 found", vmax=0.8))
+    await d.say(41)
+    await d._after_voice(0.2)
+    await sbv_swap(d, sb_grid([fd_data(pngs[SBV_LOW])], ["the lowest frame: 0.30, in profile, looking down"], "The angle, not another person",
+                              w=1200, cols=1))
+    await d.say(42)
+    await d._after_voice(0.3)
+    await sbv_swap(d, sb_card("One 15 s clip, the four frames as guides", [("The four shots", "2.7 / 6.8 / 2.7 / 2.6 s"), ("Time", "986 s"),
+                                                                          ("Three first / last clips", "about 3 x 160 s")]))
+    await d.say(43)
+    await d.say(44)
+    await d._after_voice(0.3)
+
+    # 13. when an object changes
+    await sbv_swap(d, sb_card("Clip 3, the first prompt", [("\u201cShe takes the paper bag, walks out of the bakery", ""),
+                                                           ("onto the wet street and drinks from a cup of coffee.\u201d", "")]))
+    await d.say(45)
+    await d._after_voice(0.2)
+    await sbv_swap(d, sb_grid([fd_data(SBV_DIR / "assets" / f"bag_old_{k:02d}.png") for k in range(1, 5)],
+                              ["the bag", "stepping out", "bag or cup?", "a cup"], "The first prompt: the bag turns into the cup", w=760))
+    await d.say(46)
+    await d._after_voice(0.2)
+    await d.say(47)
+    await d._after_voice(0.2)
+    await sbv_swap(d, sb_grid([fd_data(pngs[n]) for n in SBV_BAG], ["the bag", "into her pocket", "the cup from the counter", "outside"],
+                              "Saying where the bag goes: both objects stay", w=760))
+    await d.say(48)
+    await d._after_voice(0.3)
+    await sbv_swap(d, sb_card("The lesson", [("Something new in the last frame?", "say where it comes from"),
+                                             ("Something that goes away?", "say where it goes")]))
+    await d.say(49)
+    await d._after_voice(0.3)
+    await sbv_hide(d)
+
+    # 14. the cache
+    await d.camera({"box": SBV_ALL}, 1000, pad=60, top=60)
+    await d.say(50)
+    t2, _ = await sbv_run(d, 1.5)
+    await d._after_voice(0.1)
+    await d.camera([rows[1]["i2v"]], 1000, pad=160, top=60)
+    await d.say(51)
+    await pe_type(d, rows[1]["i2v"], "prompt", " She smiles.", paste=True, append=True)
+    await d.camera({"box": SBV_ALL}, 1000, pad=60, top=60)
+    t3, _ = await sbv_run(d, 8.0)
+    await d.js("(h) => window.__hv.show(h)", sb_card("The cache, this take", [("Nothing changed", f"{t2:.2f} s"),
+                                                                              ("Only clip 3's prompt changed", f"{t3:.0f} s")]))
+    await d._after_voice(0.4)
+
+    # 15. limits
+    await sbv_swap(d, sb_card("Limits", [("Speed, RTX 5090", "2.5-3 min for 5 s"), ("Model / text encoder", "21 GB / 15.7 GB files"),
+                                         ("Objects between frames", "say what happens to them"), ("Sound", "not measured: listen")]))
+    await d.say(52)
+    await d.say(53)
+    await d.say(54)
+    await d.say(55)
+    await d._after_voice(0.3)
+    await sbv_hide(d)
+
+    # 16. recap and download
+    await d.camera({"box": SB_BOX}, 1000, pad=60, top=60)
+    await d.say(56)
+    await d.hold(3.0)
+    await d.camera({"box": SBV_VID}, 1000, pad=60, top=60)
+    await d._after_voice(0.1)
+    await d.camera([i2v], 1000, pad=160, top=60)
+    await d.say(57)
+    await d._after_voice(0.1)
+    await d.camera({"box": SBV_ALL}, 1000, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1300px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (link in the description)</div>'
+               '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Storyboard to Video.json</div>'
+               '<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">HaDeS MOSS Suite 1.1.0 or later · MiniMax H3: '
+               'check that its license covers you</div></div>')
+    await d.say(58)
+    await d._after_voice(0.3)
+    await sbv_swap(d, f'<div style="display:flex;align-items:center;gap:70px;margin-top:40px"><img src="{fd_data(pngs[SBV_BAG[3]])}" '
+                      'style="width:960px;border-radius:6px"><div style="color:#fff;max-width:640px"><div style="font:900 72px Segoe UI Black,'
+                      'sans-serif;line-height:1.05">HaDeS MOSS Suite</div><div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;'
+                      'margin-top:22px">From storyboard to video: a 15 second film with sound</div><div style="font:400 26px Segoe UI,'
+                      'sans-serif;color:#c9c9d1;margin-top:44px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(59)
+    await d.say(60)
+    await d.end(1.5)
+    print(f"times: whole workflow {t1:.2f} s, unchanged {t2:.2f} s, clip 3 only {t3:.2f} s", flush=True)
+
+
+storyboard_to_video.prepare = sb_prepare
+storyboard_to_video.local_names = {"moss_image_base_bf16.safetensors": BASIC_LOADER["unet_name"],
+                                   "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors": FD_TURBO}
+
+# ---- end adv_storyboard_video ----
+
+
 # ---- install_tour ----
 
 IT_LINES = [
@@ -12592,7 +13195,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "eyes_hands_detailer": (None, eyes_hands_detailer, EH_LINES),
           "install_tour": (None, install_tour, IT_LINES),
           "prompt_library": (None, prompt_library_video, PL_LINES),
-          "adv_storyboard": (None, storyboard_video, SB_LINES)}
+          "adv_storyboard": (None, storyboard_video, SB_LINES),
+          "adv_storyboard_video": (SBV_FILE, storyboard_to_video, SBV_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
@@ -12740,7 +13344,8 @@ def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: s
               "-map", "[aud]", "-c:a", "pcm_s16le", out]
         subprocess.run(c, cwd=folder, check=True, stdin=subprocess.DEVNULL)
 
-    spoken = [(f(t), voices[i][0]) for t, i in d.spoken if i in voices]
+    sounds = [(f(t), w) for t, w in getattr(d, "sounds", [])]  # e.g. a film's own sound, in every track
+    spoken = [(f(t), voices[i][0]) for t, i in d.spoken if i in voices] + sounds
     cmd = ["ffmpeg", "-nostdin", "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", "frames.txt"]
     if spoken:
         voice_mix(spoken, "voice_main.wav")
@@ -12752,7 +13357,7 @@ def edit(rec_frames, d: Director, folder: Path, name: str, fps: int, cap_lang: s
     # one more audio track per language (YouTube Studio, Languages, Add audio): its voice of each line starts where the main
     # voice's does; the scene waited for the longest language, so no line runs into the next
     for lang, lv in (tracks or {}).items():
-        voice_mix([(f(t), lv[i][0]) for t, i in d.spoken if i in lv], f"{name}.{lang}.wav")
+        voice_mix([(f(t), lv[i][0]) for t, i in d.spoken if i in lv] + sounds, f"{name}.{lang}.wav")
     return folder / f"{name}.mp4", total, caps
 
 
@@ -12816,11 +13421,15 @@ def public_loras():
 
 
 async def hide_private_loras(ctx, url):
-    """Every LoRA list the page receives (object_info, the Multi-LoRA picker's /models/loras) keeps only public_loras(). A new LoRA
+    """Every LoRA and model list the page receives (object_info, the Multi-LoRA picker's /models/loras) keeps only public_loras(). A new LoRA
     node shows the first name of the list until the scene picks its own, and the first file in models/loras can be a private LoRA
     (2026-12-02: the Low VRAM test take showed one for a second)."""
     import urllib.request
-    private = set(json.loads(urllib.request.urlopen(url + "/models/loras", timeout=30).read())) - public_loras()
+    private = set(json.loads(urllib.request.urlopen(url + "/models/loras", timeout=30).read()))
+    for folder in ("diffusion_models", "text_encoders", "vae"):  # a new Load Diffusion Model / CLIP / VAE node shows its list's first name
+        with contextlib.suppress(Exception):
+            private |= set(json.loads(urllib.request.urlopen(f"{url}/models/{folder}", timeout=30).read()))
+    private -= public_loras()
 
     def clean(obj):
         if isinstance(obj, list):

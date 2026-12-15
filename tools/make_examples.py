@@ -1436,9 +1436,93 @@ EXAMPLES["HaDeS MOSS Suite - Storyboard"] = {
                 "enh2": (2260, 400), "ks2": (2700, 0), "frames": (3140, 0)},
 }
 
+# Storyboard to Video: the Storyboard example's four frames, then three MiniMax H3 first / last frame clips (core nodes), joined.
+# Pilot in tools/RESULTS.md (storyboard to video). MiniMax H3 Community License: its open weights exclude the EU, the UK, South Korea
+# and the USA unless MiniMax grants a license; the note says so.
+H3_HF = "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main"
+H3_UNET = "minimax_h3_fl2va_pruned_int8_convrot.safetensors"
+H3_TE = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+H3_VAE = "minimax_h3_video_vae_int8_convrot.safetensors"
+H3_AVAE = "minimax_h3_audio_vae_fp32.safetensors"
+MODEL_FILES.update({H3_UNET: ("diffusion_models", f"{H3_HF}/diffusion_models/{H3_UNET}"), H3_TE: ("text_encoders", f"{H3_HF}/text_encoders/{H3_TE}"),
+                    H3_VAE: ("vae", f"{H3_HF}/vae/{H3_VAE}"), H3_AVAE: ("vae", f"{H3_HF}/vae/{H3_AVAE}")})
+SBV_STYLE = ("Cinematic live-action film, natural light, 35 mm film look, realistic motion. The woman from <Picture 1>: "
+             f"{SB_CHAR}; she keeps the same face, hair and coat throughout.")
+SBV_SHOTS = [
+    "The scene opens exactly on image 1 and ends exactly on image 2. She waits at a rainy bus stop at night, the bus arrives, "
+    "and she ends seated on the bus, city lights behind her. Audio: rain, the bus pulling in, engine hum.",
+    "The scene opens exactly on image 1 and ends exactly on image 2. She rides the bus through the night, looking out of the "
+    "window; cut to dawn: she stands at the counter of a small bakery, buying bread. Audio: bus engine hum, then a door bell and "
+    "a quiet shop.",
+    # "she takes the paper bag, walks out ... drinks from a cup of coffee" turned the bag into the cup; naming what she does with
+    # the bag keeps both objects (tools/RESULTS.md)
+    "The scene opens exactly on image 1 and ends exactly on image 2. She puts the paper bag of bread into her coat pocket, picks "
+    "up a cup of coffee from the counter, walks out of the bakery onto the wet street and drinks from the cup. Audio: paper rustle, "
+    "a door bell, then a calm morning street.",
+]
+SBV = {k: v for k, v in EXAMPLES["HaDeS MOSS Suite - Storyboard"].items() if k not in ("note", "_layout")}
+SBV.update({
+    # 4. the video model, core nodes: MiniMax H3 first / last frame to video with sound
+    "h3": ("UNETLoader", {"unet_name": H3_UNET, "weight_dtype": "default"}),
+    "h3te": ("CLIPLoader", {"clip_name": H3_TE, "type": "minimax", "device": "default"}),
+    "h3vae": ("VAELoader", {"vae_name": H3_VAE}),
+    "h3avae": ("VAELoader", {"vae_name": H3_AVAE}),
+    "noise": ("RandomNoise", {"noise_seed": 1}),
+    "sampler": ("KSamplerSelect", {"sampler_name": "res_multistep"}),
+    "sigmas": ("BasicScheduler", {"model": ("h3", 0), "scheduler": "simple", "steps": 20, "denoise": 1.0}),
+})
+for _i in range(4):
+    SBV[f"f{_i + 1}"] = ("ImageFromBatch", {"image": ("ks2", 1), "batch_index": _i, "length": 1})
+for _k in range(3):
+    _c = f"c{_k + 1}"
+    SBV.update({
+        f"{_c}_i2v": ("MiniMaxH3ImageToVideo", {"clip": ("h3te", 0), "vae": ("h3vae", 0), "prompt": SBV_STYLE + "\n" + SBV_SHOTS[_k],
+                                                "width": 1344, "height": 768, "length": 124, "first_frame": (f"f{_k + 1}", 0),
+                                                "last_frame": (f"f{_k + 2}", 0)}),
+        f"{_c}_guider": ("BasicGuider", {"model": ("h3", 0), "conditioning": (f"{_c}_i2v", 0)}),
+        f"{_c}_ks": ("SamplerCustomAdvanced", {"noise": ("noise", 0), "guider": (f"{_c}_guider", 0), "sampler": ("sampler", 0),
+                                              "sigmas": ("sigmas", 0), "latent_image": (f"{_c}_i2v", 1)}),
+        f"{_c}_dec": ("VAEDecode", {"samples": (f"{_c}_ks", 0), "vae": ("h3vae", 0)}),
+        f"{_c}_adec": ("VAEDecodeAudio", {"samples": (f"{_c}_ks", 0), "vae": ("h3avae", 0)}),
+        f"{_c}_video": ("CreateVideo", {"images": (f"{_c}_dec", 0), "audio": (f"{_c}_adec", 0), "fps": 24}),
+    })
+SBV.update({
+    # 5. the three clips one after another, about 15 s with their sound
+    "join": ("ConcatenateVideo", {"videos.video0": ("c1_video", 0), "videos.video1": ("c2_video", 0), "videos.video2": ("c3_video", 0),
+                                  "codec": "auto"}),
+    "save_video": ("SaveVideo", {"video": ("join", 0), "filename_prefix": "video/HaDeS_MOSS_storyboard_film", "format": "auto",
+                                 "codec": "auto"}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Storyboard to Video (advanced)\n\n"
+                              "The Storyboard workflow's four frames become a 15 second film with sound:\n"
+                              "1-3. Storyboard: one prompt, a 2 x 2 sheet, MOSS Storyboard Split, each frame refined at 1280 x 720.\n"
+                              "4. Get Image from Batch picks frames 1-4. MiniMax H3 (core nodes) makes three clips of about 5 s, each\n"
+                              "   from one frame to the next: 1 to 2, 2 to 3, 3 to 4. Each clip has its own prompt: what happens\n"
+                              "   between the two frames, and its sound.\n"
+                              "5. Concatenate Video joins the three clips; Save Video writes the film (MP4 with sound).\n\n"
+                              "Measured (tools/RESULTS.md), RTX 5090: about 2.5-3 minutes a clip (1344 x 768, 124 frames, 20 steps).\n"
+                              "Between two different places MiniMax H3 makes a cut (the bus arrives, then she is seated inside),\n"
+                              "not a morph. The same woman in every clip (ArcFace about the storyboard's own figure).\n\n"
+                              "License: MiniMax H3's open weights are under the MiniMax H3 Community License, which excludes the\n"
+                              "EU, the UK, South Korea and the USA unless MiniMax grants a license (platform.minimax.io/h3-license).\n"
+                              "Check that it covers you before using it.\n\n"
+                              "Models: MiniMax H3 (huggingface.co/Comfy-Org/MiniMax-H3): fl2va int8 ConvRot, the Qwen3-VL-32B\n"
+                              "nvfp4 AWQ text encoder, the video and audio VAEs."}),
+    "_layout": {"note": (0, 520), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0),
+                "sheet": (1820, 0), "split": (1820, 520), "split_info": (1820, 900), "up": (2260, 0), "enc": (2260, 200),
+                "enh2": (2260, 400), "ks2": (2700, 0), "frames": (3140, 0),
+                "f1": (3140, 520), "f2": (3140, 700), "f3": (3140, 880), "f4": (3140, 1060),
+                "h3": (3580, 0), "h3te": (3580, 180), "h3vae": (3580, 360), "h3avae": (3580, 500), "noise": (3580, 660),
+                "sampler": (3580, 800), "sigmas": (3580, 940),
+                **{f"c{k + 1}_{n}": (x, 800 * k + dy) for k in range(3) for n, x, dy in
+                   (("i2v", 4020, 0), ("guider", 4460, 0), ("ks", 4460, 160), ("dec", 4900, 0), ("adec", 4900, 180), ("video", 5340, 0))},
+                "join": (5780, 0), "save_video": (6220, 0)},
+})
+EXAMPLES["HaDeS MOSS Suite - Storyboard to Video"] = SBV
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
-                           "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime", "HaDeS MOSS Suite - Storyboard"}
+                           "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime", "HaDeS MOSS Suite - Storyboard",
+                           "HaDeS MOSS Suite - Storyboard to Video"}
 
 
 def fetch(server, path, data=None):
@@ -1447,8 +1531,9 @@ def fetch(server, path, data=None):
         return json.loads(r.read())
 
 
-def input_specs(info):
-    """[(name, type, options, optional)] in the node's declared order; a combo's choices go into options["choices"]."""
+def input_specs(info, given=()):
+    """[(name, type, options, optional)] in the node's declared order; a combo's choices go into options["choices"]. An autogrow
+    input (e.g. ConcatenateVideo's videos) becomes one slot per key of the example that starts with its prefix (videos.video0, ...)."""
     order = info.get("input_order", {})
     out = []
     for section in ("required", "optional"):
@@ -1456,6 +1541,12 @@ def input_specs(info):
         for name in order.get(section, list(specs)):
             spec = specs[name]
             options = dict(spec[1]) if len(spec) > 1 else {}
+            if spec[0] == "COMFY_AUTOGROW_V3":
+                prefix = f"{name}.{options['template']['prefix']}"
+                kind = next(iter(options["template"]["input"]["required"].values()))[0]
+                for key in sorted((k for k in given if k.startswith(prefix)), key=lambda k: int(k[len(prefix):])):
+                    out.append((key, kind, {}, section == "optional"))
+                continue
             if isinstance(spec[0], list):  # old-style combo: [choices, options]
                 kind, options["choices"] = "COMBO", spec[0]
             else:
@@ -1502,7 +1593,7 @@ def to_editor(example, object_info):
             continue
         info = object_info[cls]
         node_inputs, widgets = [], []
-        for inp, kind, options, optional in input_specs(info):
+        for inp, kind, options, optional in input_specs(info, inputs):
             value = inputs.get(inp)
             linked = isinstance(value, tuple)
             if is_widget(kind, options):
@@ -1557,7 +1648,7 @@ def to_api(example, object_info, mapping):
     """The runnable API prompt: muted nodes left out, with them the nodes that need one of their outputs (a link from a muted node
     into an optional input is dropped instead, as ComfyUI does), local file names substituted."""
     graph = {k: v for k, v in example.items() if not k.startswith("_") and v[0] != "Note"}
-    optional = {n: {name for name, _, _, opt in input_specs(object_info[cls]) if opt} for n, (cls, *_) in graph.items()}
+    optional = {n: {name for name, _, _, opt in input_specs(object_info[cls], graph[n][1]) if opt} for n, (cls, *_) in graph.items()}
     live = {n for n, (_, _, *mode) in graph.items() if not mode}
     changed = True
     while changed:

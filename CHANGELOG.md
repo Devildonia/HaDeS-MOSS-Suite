@@ -7,6 +7,13 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Storyboard to Video** advanced example: the Storyboard workflow's four frames as keyframes for three MiniMax H3 first /
+  last frame clips (ComfyUI core nodes), joined by Concatenate Video into a 15 s film with sound; about 533 s on an RTX 5090
+  (`tools/RESULTS.md`). The note names MiniMax H3's license (its open weights exclude the EU, the UK, South Korea and the USA
+  unless MiniMax grants a license). `tools/make_examples.py` writes autogrow inputs (Concatenate Video's videos).
+
 ## [1.1.0] - 2026-12-15
 
 ### Added
