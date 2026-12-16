@@ -7,8 +7,19 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
 ### Added
 
+- **MOSS Background Key** (1 Generate): makes the plain background of an image transparent, for game assets and stickers: the
+  background colour comes from the image's border and only the background connected to the border is removed, so white parts
+  inside an object stay; soft edge, optional crop to the object (one size for a batch), outputs `rgba` (for Save Image's PNG
+  with transparency), `image`, `mask` and `info`. Torch only. On the game assets pilot's 24 item sheets (216 items) it keyed
+  every item in about 0.4 s a sheet (`tools/RESULTS.md`). Tests (`tests/test_moss_background.py`, in CI); checked in the three
+  views.
+- **Game Assets** advanced example: one prompt draws a 3 x 3 sheet of nine game items on a plain white background, MOSS
+  Storyboard Split cuts the even grid and MOSS Background Key makes each item a transparent PNG (Save Image); Base + Turbo
+  8-steps v2.0, about 6 s a sheet (`tools/RESULTS.md`).
 - **Comic Page** and **Manga Page** advanced examples: a six-panel page with a speech balloon per panel from one prompt, four
   pages in a batch, MOSS Text Check passing on the page whose balloons are right, a x2 pass at denoise 0.3 and Storyboard
   Split for the panels; Comic Page on Base + Turbo 8-steps v2.0 (about 1 minute), Manga Page on HaDeS MOSS Sakuga8 (about

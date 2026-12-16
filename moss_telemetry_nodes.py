@@ -11,7 +11,7 @@ NODE_NAMES = {
     "turbo": "Turbo LoRA", "sampler_metadata": "Sampler Metadata", "image_saver": "Image Saver", "compare_sheet": "Compare Sheet", "telemetry": "Suite Telemetry",
     "layout_regions": "Layout Regions", "image_audit": "Image Audit", "text_check": "Text Check", "compare_sampler": "Compare Sampler",
     "draft_preview": "Draft Preview", "face_detailer": "Face Detailer", "image_compare": "Image Compare",
-    "prompt_save": "Prompt Save", "prompt_library": "Prompt Library", "storyboard_split": "Storyboard Split",
+    "prompt_save": "Prompt Save", "prompt_library": "Prompt Library", "storyboard_split": "Storyboard Split", "background_key": "Background Key",
 }
 
 

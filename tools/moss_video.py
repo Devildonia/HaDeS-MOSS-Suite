@@ -13167,6 +13167,487 @@ comic_page_video.prepare = cp_prepare
 
 # ---- end adv_comic_page ----
 
+# ---- adv_game_assets ----
+GA_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number twelve: game assets.", 'Hola, soy HaDeS, y bienvenido al workflow avanzado número doce: assets para juegos.'),
+    ('Nine items for your game, all in the same style, each one as its own PNG with a transparent background. From one prompt.', 'Nueve objetos para tu juego, todos con el mismo estilo, cada uno en su propio PNG con fondo transparente. Con un solo prompt.', 'Nine items for your game, all in the same style, each one as its own P N G with a transparent background. From one prompt.'),
+    ('And for this, the Suite has a new node: MOSS Background Key.', 'Y para esto, la Suite tiene un nodo nuevo: MOSS Background Key.'),
+    ('As always, we build it together from an empty canvas, everything is free, and all the links are in the description.', 'Como siempre, lo montamos juntos desde el lienzo vacío, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ('If you make game items one by one, every image comes out a little different: another light, another brush, another palette.', 'Si haces los objetos de un juego uno a uno, cada imagen sale un poco distinta: otra luz, otro pincel, otra paleta.'),
+    ('In the storyboard and comic videos, we saw the trick: ask for one image with a grid, and MOSS-Image draws everything together, in one style.', 'En los vídeos del storyboard y del cómic vimos el truco: pide una imagen con una rejilla, y MOSS-Image lo dibuja todo junto, con un solo estilo.', 'In the storyboard and comic videos, we saw the trick: ask for one image with a grid, and Moss Image draws everything together, in one style.'),
+    ('So today: one sheet with nine items. We cut it into nine pieces, and then we need one more thing.', 'Así que hoy: una hoja con nueve objetos. La cortamos en nueve piezas, y luego nos falta una cosa.'),
+    ('Transparency. MOSS-Image has no transparent background. So we ask for a plain white background, and the new node removes it.', 'La transparencia. MOSS-Image no hace fondos transparentes. Así que pedimos un fondo blanco liso, y el nodo nuevo lo quita.', 'Transparency. Moss Image has no transparent background. So we ask for a plain white background, and the new node removes it.'),
+    ('Empty canvas. Double-click, and search for MOSS Loader.', 'Lienzo vacío. Doble clic, y buscamos MOSS Loader.'),
+    ('MOSS-Image Base, the Qwen 3.5 text encoder in int8, and the Flux 2 VAE. Three files, one node.', 'MOSS-Image Base, el text encoder Qwen 3.5 en int8, y el VAE de Flux 2. Tres archivos, un nodo.', 'Moss Image Base, the Kwen 3.5 text encoder in int8, and the Flux 2 VAE. Three files, one node.'),
+    ('The Prompt Enhancer, with its clip from the loader, on "as written": the sheet is our own text.', 'El Prompt Enhancer, con su clip desde el loader, en "as written": la hoja es texto nuestro.'),
+    ('MOSS Latent. Aspect ratio: custom. 1536 by 1536. A square sheet: three cells of 512 pixels across, three down.', 'MOSS Latent. Aspect ratio: custom. 1536 por 1536. Una hoja cuadrada: tres celdas de 512 píxeles a lo ancho, tres a lo alto.', 'MOSS Latent. Aspect ratio: custom. fifteen thirty-six by fifteen thirty-six. A square sheet: three cells of 512 pixels across, three down.'),
+    ('The seed: eleven, so you get the same sheet as me.', 'La semilla: once, para que te salga la misma hoja que a mí.'),
+    ('The MOSS KSampler: model from the loader, positive and negative from the Enhancer, the latent and the seed from MOSS Latent, and the VAE, so it gives us an image.', 'El MOSS KSampler: el modelo, desde el loader; positive y negative, desde el Enhancer; el latent y la semilla, desde MOSS Latent; y el VAE, para que nos dé una imagen.'),
+    ('On its turbo input, MOSS Turbo LoRA with my Turbo 8-steps version two. Steps and CFG at zero: it reads them from the file.', 'En su entrada turbo, MOSS Turbo LoRA con mi Turbo 8-steps versión dos. Pasos y CFG a cero: los lee del archivo.'),
+    ('And a MOSS Image Saver, to keep the whole sheet.', 'Y un MOSS Image Saver, para guardar la hoja entera.'),
+    ('Now the prompt. Sentence by sentence.', 'Ahora el prompt. Frase a frase.'),
+    ('First: what the image is. A game asset sheet: a three by three grid of nine separate items, one item centred in each cell, each item whole and not touching the others.', 'Primero: qué es la imagen. Una hoja de assets de juego: una rejilla de tres por tres con nueve objetos separados, uno centrado en cada celda, cada objeto entero y sin tocar a los demás.'),
+    ('All on a plain pure white background. This part matters most: the white is what we remove later.', 'Todo sobre un fondo blanco puro y liso. Esta parte es la que más importa: el blanco es lo que quitaremos después.'),
+    ('Then one short sentence per cell. Top left: a steel sword. Top centre: a round wooden shield. Top right: a red health potion in a glass bottle.', 'Después, una frase corta por celda. Arriba a la izquierda: una espada de acero. Arriba en el centro: un escudo redondo de madera. Arriba a la derecha: una poción de vida roja en una botella de cristal.'),
+    ('The middle row: a wooden treasure chest, a pile of gold coins, a magic staff with a blue crystal. And the bottom row: leather boots, an old iron key, a rolled parchment scroll.', 'La fila del medio: un cofre del tesoro de madera, un montón de monedas de oro, un bastón mágico con un cristal azul. Y la fila de abajo: botas de cuero, una vieja llave de hierro, un pergamino enrollado.'),
+    ('And the style at the end: hand-painted fantasy game item illustrations, soft brush strokes, warm light.', 'Y el estilo al final: ilustraciones pintadas a mano de objetos de juego de fantasía, pinceladas suaves, luz cálida.'),
+    ('Run.', 'Ejecutamos.'),
+    ('Under ten seconds for the whole sheet, encoding the prompt included.', 'Menos de diez segundos para la hoja entera, con la codificación del prompt incluida.'),
+    ('Nine items, each in its own cell, in the order we asked. And they all look like they come from the same game: the same brush, the same warm light.', 'Nueve objetos, cada uno en su celda, en el orden que pedimos. Y todos parecen del mismo juego: el mismo pincel, la misma luz cálida.'),
+    ('Now we cut it. You know this node from the storyboard video: MOSS Storyboard Split. Image from the KSampler.', 'Ahora la cortamos. Conoces este nodo del vídeo del storyboard: MOSS Storyboard Split. La imagen, desde el KSampler.'),
+    ('Rows: three. Columns: three.', 'Rows: tres. Columns: tres.'),
+    ('Mode: even grid. In a storyboard there are white lines between the panels, and the node finds them. Here there are no lines, just white space, so we cut the sheet into nine equal parts.', 'Mode: even grid. En un storyboard hay líneas blancas entre las viñetas, y el nodo las encuentra. Aquí no hay líneas, solo espacio blanco, así que cortamos la hoja en nueve partes iguales.'),
+    ("And trim: zero. We don't need to cut off any edge.", 'Y trim: cero. No hace falta quitar ningún borde.'),
+    ('And now the new node. MOSS Background Key, in HaDeS, MOSS, 1 Generate. Its image comes from Storyboard Split: all nine cells.', 'Y ahora el nodo nuevo. MOSS Background Key, en HaDeS, MOSS, 1 Generate. Su imagen viene de Storyboard Split: las nueve celdas.'),
+    ('How does it work? It looks at the edge of each image to find the background colour. Here, white.', '¿Cómo funciona? Mira el borde de cada imagen para saber el color del fondo. Aquí, blanco.'),
+    ('The simple way would be: make every white pixel transparent. But look what happens. The sword loses its shine, and the potion gets holes in its glass. They are white too.', 'Lo sencillo sería: hacer transparente cada píxel blanco. Pero mira lo que pasa. La espada pierde su brillo, y la poción se queda con agujeros en el cristal. También son blancos.'),
+    ('So the node only removes the white that touches the edge of the image. It flows in from the border, around the item, and stops at its outline. The white inside the item stays.', 'Así que el nodo solo quita el blanco que toca el borde de la imagen. Entra desde el borde, rodea el objeto y se para en su contorno. El blanco de dentro del objeto se queda.'),
+    ("Tolerance: sixteen. How close to white a pixel must be to count as background. The edge is soft, so the items don't look cut out with scissors.", 'Tolerance: dieciséis. Lo cerca del blanco que tiene que estar un píxel para contar como fondo. El borde es suave, así que los objetos no parecen recortados con tijeras.'),
+    ('Higher removes more of a light halo, but in my tests, at 32 the glass of a potion leaked away through a gap in its outline. Sixteen was clean on all three styles I tried.', 'Más alto quita más de un halo claro, pero en mis pruebas, a 32 el cristal de una poción se escapó por un hueco de su contorno. Dieciséis salió limpio en los tres estilos que probé.'),
+    ('Crop: on. Each item is cropped to its own size, plus a margin of eight transparent pixels. All nine keep one size, each item centred in it, so they line up in your game.', 'Crop: activado. Cada objeto se recorta a su tamaño, más un margen de ocho píxeles transparentes. Los nueve mantienen un mismo tamaño, cada objeto centrado, así que encajan en tu juego.'),
+    ('Four outputs. rgba is the image with transparency. I connect it to a Save Image, the normal ComfyUI one: it writes PNG files with the transparent background.', 'Cuatro salidas. rgba es la imagen con transparencia. La conecto a un Save Image, el normal de ComfyUI: escribe archivos PNG con el fondo transparente.', 'Four outputs. R G B A is the image with transparency. I connect it to a Save Image, the normal ComfyUI one: it writes P N G files with the transparent background.'),
+    ('image is the same without transparency, for nodes that need a normal image. mask is the background as a mask.', 'image es lo mismo sin transparencia, para nodos que necesitan una imagen normal. mask es el fondo como máscara.'),
+    ('And info goes to a Preview Any, so we can read what it did.', 'E info va a un Preview Any, para que podamos leer lo que ha hecho.'),
+    ('Run. The sheet comes from the cache: only the new nodes run.', 'Ejecutamos. La hoja sale de la caché: solo se ejecutan los nodos nuevos.'),
+    ('Under a second.', 'Menos de un segundo.'),
+    ('The info: nine images, background white, between 59 and 95 percent of each cell made transparent, all cropped to 469 by 419.', 'La info: nueve imágenes, fondo blanco, entre el 59 y el 95 por ciento de cada celda hecho transparente, todas recortadas a 469 por 419.', 'The info: nine images, background white, between 59 and 95 percent of each cell made transparent, all cropped to four sixty-nine by four nineteen.'),
+    ('And here they are, on a checkerboard, so you can see the transparency. The sword keeps its shine. The coins, the staff, the boots: clean edges.', 'Y aquí están, sobre un fondo de cuadros, para que veas la transparencia. La espada mantiene su brillo. Las monedas, el bastón, las botas: bordes limpios.'),
+    ('Nine PNG files, ready to drop into your game engine.', 'Nueve archivos PNG, listos para tu motor de juego.', 'Nine P N G files, ready to drop into your game engine.'),
+    ('Is this one good sheet luck? I tested 24 sheets: three styles, four seeds, and two background colours. More about that in a moment.', '¿Es suerte esta hoja buena? Probé 24 hojas: tres estilos, cuatro semillas y dos colores de fondo. Ahora te cuento eso.'),
+    ('On all 24, every item was there, in its own cell, in the right place. 216 items out of 216.', 'En las 24, todos los objetos estaban, cada uno en su celda, en su sitio. 216 objetos de 216.'),
+    ('On three sheets, one item reached the edge of its cell. Look at this staff: it lies across into the next cell, so cutting the grid cuts the staff.', 'En tres hojas, algún objeto llegó al borde de su celda. Mira este bastón: está tumbado y se mete en la celda de al lado, así que al cortar la rejilla se corta el bastón.'),
+    ('And Background Key tells you. When the edge of a cell is not plain background, the info warns you. In my tests, that warning came on exactly those three sheets, and on no other.', 'Y Background Key te lo dice. Cuando el borde de una celda no es fondo liso, la info te avisa. En mis pruebas, ese aviso salió justo en esas tres hojas, y en ninguna más.'),
+    ('So if you see the warning, try another seed.', 'Así que si ves el aviso, prueba otra semilla.'),
+    ('The style is just the last sentence. Here is the same sheet as 16-bit pixel art. And here as flat game icons, with bold outlines.', 'El estilo es solo la última frase. Aquí está la misma hoja como pixel art de 16 bits. Y aquí como iconos planos de juego, con contornos marcados.', 'The style is just the last sentence. Here is the same sheet as sixteen-bit pixel art. And here as flat game icons, with bold outlines.'),
+    ('Both go through the same two nodes, Storyboard Split and Background Key, with the same settings.', 'Las dos pasan por los mismos dos nodos, Storyboard Split y Background Key, con los mismos ajustes.'),
+    ("One honest note on the pixel art: it looks like pixel art, but it isn't real pixel art. The block edges are soft, with thousands of colours. For real sprites you would still need to reduce it.", 'Una nota honesta sobre el pixel art: parece pixel art, pero no es pixel art de verdad. Los bordes de los bloques son suaves, con miles de colores. Para sprites de verdad todavía tendrías que reducirlo.'),
+    ('And the two background colours? I asked for a green background too, like a green screen. MOSS-Image ignored it: every sheet came out white, almost the same image. So ask for white.', '¿Y los dos colores de fondo? También pedí un fondo verde, como un croma. MOSS-Image lo ignoró: todas las hojas salieron blancas, casi la misma imagen. Así que pide blanco.', 'And the two background colours? I asked for a green background too, like a green screen. Moss Image ignored it: every sheet came out white, almost the same image. So ask for white.'),
+    ('Now the limits, honestly.', 'Ahora los límites, siendo honestos.'),
+    ("One: look at the key. The hole in its handle stays white. It is background, but it is closed in by the key, it doesn't touch the edge, so the node keeps it. That's the price of keeping the white inside the items.", 'Uno: mira la llave. El agujero de su mango se queda blanco. Es fondo, pero está encerrado por la llave, no toca el borde, así que el nodo lo conserva. Es el precio de conservar el blanco de dentro de los objetos.'),
+    ('If you need it transparent, paint it out in an image editor, or ask for a key without a hole.', 'Si lo necesitas transparente, bórralo en un editor de imágenes, o pide una llave sin agujero.'),
+    ("Two: a pale item with no outline. On one icon sheet, the potion's glass had no line around it, so its pale glass went away with the background. Only the red potion was left.", 'Dos: un objeto pálido sin contorno. En una hoja de iconos, el cristal de la poción no tenía línea alrededor, así que su cristal pálido se fue con el fondo. Solo quedó la poción roja.'),
+    ('That was one item out of the 63 I checked by eye. Items with an outline, or with colour, are safe.', 'Fue un objeto de los 63 que revisé a ojo. Los objetos con contorno, o con color, están a salvo.'),
+    ("And three: in the painted style, MOSS-Image sometimes draws a thin white rim around an item, like a sticker. Look at the potion. The node keeps it, because it's part of the drawing.", 'Y tres: en el estilo pintado, MOSS-Image a veces dibuja un fino borde blanco alrededor de un objeto, como una pegatina. Mira la poción. El nodo lo conserva, porque es parte del dibujo.', "And three: in the painted style, Moss Image sometimes draws a thin white rim around an item, like a sticker. Look at the potion. The node keeps it, because it's part of the drawing."),
+    ('One more idea for game makers: a character turnaround. Front, three-quarter, side and back, in one image.', 'Una idea más para quien hace juegos: una hoja de giro de personaje. De frente, tres cuartos, de lado y de espaldas, en una imagen.'),
+    ("Same trick: the four views are drawn together, so it's the same character in all of them.", 'El mismo truco: las cuatro vistas se dibujan juntas, así que es el mismo personaje en todas.'),
+    ('On my knight, all four sheets came out with four consistent views: the same face, the same armour, the same blue cape.', 'Con mi caballera, las cuatro hojas salieron con cuatro vistas coherentes: la misma cara, la misma armadura, la misma capa azul.'),
+    ("But on my wizard, with his wide hat and robe, the last view touched the edge on three sheets out of four. And the figures don't sit on an even grid, so cutting them apart needs more work. I haven't measured that yet, so it's not in the download: take it as an idea to try.", 'Pero con mi mago, con su sombrero ancho y su túnica, la última vista tocó el borde en tres hojas de cuatro. Y las figuras no caen en una rejilla regular, así que separarlas necesita más trabajo. Eso aún no lo he medido, así que no va en la descarga: tómalo como una idea para probar.'),
+    ('To make your own sheet: keep the first sentence, the grid and the plain white background. One short sentence per cell. The style at the end.', 'Para hacer tu propia hoja: mantén la primera frase, la rejilla y el fondo blanco liso. Una frase corta por celda. El estilo al final.'),
+    ('Swords and potions, fruit for a farming game, furniture for a house, icons for a menu: the same workflow.', 'Espadas y pociones, fruta para un juego de granja, muebles para una casa, iconos para un menú: el mismo workflow.'),
+    ('Long items, like a staff or a spear, are the ones that reach the edge. Ask for them standing up, or give them a cell of their own.', 'Los objetos largos, como un bastón o una lanza, son los que llegan al borde. Pídelos de pie, o dales una celda para ellos solos.'),
+    ('I measured a three by three grid. Other grids should work the same way, with rows and columns set to match, but test them first.', 'Yo he medido una rejilla de tres por tres. Otras rejillas deberían funcionar igual, con rows y columns a juego, pero pruébalas antes.'),
+    ("Let's recap. One: one prompt for the whole sheet, a grid on a plain white background, one sentence per cell. One style for all.", 'Repasemos. Uno: un prompt para toda la hoja, una rejilla sobre fondo blanco liso, una frase por celda. Un estilo para todos.'),
+    ('Two: Storyboard Split, even grid, cuts the cells.', 'Dos: Storyboard Split, even grid, corta las celdas.'),
+    ('Three: MOSS Background Key removes the white from the edges in, keeps the white inside, crops each item, and Save Image writes transparent PNGs.', 'Tres: MOSS Background Key quita el blanco desde los bordes hacia dentro, conserva el blanco de dentro, recorta cada objeto, y Save Image escribe PNG transparentes.', 'Three: MOSS Background Key removes the white from the edges in, keeps the white inside, crops each item, and Save Image writes transparent P N Gs.'),
+    ('And if the info warns you about an edge, try another seed.', 'Y si la info te avisa de un borde, prueba otra semilla.'),
+    ('You need the Suite 1.2.0 or later for MOSS Background Key. The workflow is free to download from the description, with the link to the Turbo LoRA.', 'Necesitas la Suite 1.2.0 o posterior para MOSS Background Key. El workflow se descarga gratis desde la descripción, con el enlace a la Turbo LoRA.', 'You need the Suite one point two or later for MOSS Background Key. The workflow is free to download from the description, with the link to the Turbo LoRA.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!", 'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.', 'Gracias por verlo, y nos vemos en el próximo.'),
+]
+# GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_game_assets; figures in tools/RESULTS.md ("MOSS Background Key: game assets pilot").
+
+GA_DIR = Path("I:/HaDeS_MOSS/videos/advanced/adv_game_assets")
+GA_IMG = GA_DIR / "img"
+GA_SEED = 11
+GA_VERSION = "1.2.0"
+GA_POS = {"loader": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0), "sheet": (1820, 0),
+          "split": (1820, 520), "key": (2260, 0), "info": (2260, 380), "items": (2700, 0)}
+GA_BOX_BASE = [-260, -60, 2260, 900]
+GA_BOX = [-260, -60, 3200, 1100]
+GA_CHECKER = "background:conic-gradient(#4a4a55 25%,#2c2c33 0 50%,#4a4a55 0 75%,#2c2c33 0) 0 0/32px 32px"
+GA_OUT = Path("I:/HaDeS_MOSS/videos/comfy_output/MOSS")
+
+
+def ga_parts():
+    """The asset prompt cut where the voice explains it (lines 18-22); joined, it is tools/make_examples.py GA_PROMPT."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_examples as mx
+    s = mx.GA_PROMPT
+    cuts = [s.index("all on a plain"), s.index("Top left"), s.index("Middle left"), s.index("Hand-painted")]
+    parts = [s[a:b] for a, b in zip([0] + cuts, cuts + [len(s)])]
+    assert "".join(parts) == s
+    return parts
+
+
+def ga_data(path):
+    p = Path(path)
+    mime = "image/jpeg" if p.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+    return f"data:{mime};base64," + base64.b64encode(p.read_bytes()).decode()
+
+
+def ga_items(urls, title, w=300, cols=9, labels=None):
+    """Transparent items on a checkerboard, so the transparency shows."""
+    cells = "".join(f'<div style="text-align:center"><div style="{GA_CHECKER};border-radius:8px;padding:6px">'
+                    f'<img src="{u}" style="width:{w}px;display:block"></div>'
+                    + (f'<div style="color:#c9c9d1;font:500 20px Segoe UI,sans-serif;margin-top:6px">{html.escape(labels[i])}</div>'
+                       if labels else "") + '</div>' for i, u in enumerate(urls))
+    return (f'<div style="text-align:center"><div style="color:#ffcc33;font:600 30px Segoe UI,sans-serif;margin-bottom:18px">'
+            f'{html.escape(title)}</div><div style="display:grid;grid-template-columns:repeat({cols},auto);gap:16px;'
+            f'justify-content:center">{cells}</div></div>')
+
+
+def ga_pair(left, right, title, h=560):
+    """Two images side by side, each with its own label: (url, label, checker)."""
+    def cell(u, label, chk):
+        bg = GA_CHECKER if chk else "background:#fff"
+        return (f'<div style="text-align:center"><div style="{bg};border-radius:8px;padding:8px">'
+                f'<img src="{u}" style="height:{h}px;display:block"></div>'
+                f'<div style="color:#c9c9d1;font:500 24px Segoe UI,sans-serif;margin-top:10px">{html.escape(label)}</div></div>')
+    return (f'<div style="text-align:center"><div style="color:#ffcc33;font:600 32px Segoe UI,sans-serif;margin-bottom:18px">'
+            f'{html.escape(title)}</div><div style="display:flex;gap:60px;justify-content:center">{cell(*left)}{cell(*right)}'
+            f'</div></div>')
+
+
+def ga_example_files():
+    sheet = GA_OUT / f"HaDeS_MOSS_asset_sheet_{GA_SEED}_00001_.png"
+    items = [GA_OUT / f"HaDeS_MOSS_asset_{i:05d}_.png" for i in range(1, 10)]
+    return sheet, items
+
+
+async def ga_prepare(page):
+    """Off camera: the example once with another prompt and seed (models, LoRA, hashes, every saver), as in measure.py."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_examples as mx
+    ga_parts()
+    info = await page.evaluate("() => fetch('/object_info').then(r => r.json())")
+    names = {"moss_image_base_bf16.safetensors": BASIC_LOADER["unet_name"], mx.TURBO_V20: FD_TURBO}
+    g = {k: v for k, v in mx.EXAMPLES["HaDeS MOSS Suite - Game Assets"].items() if k not in ("note", "_layout")}
+    g["latent"] = (g["latent"][0], {**g["latent"][1], "seed": 1})
+    g["enh"] = (g["enh"][0], {**g["enh"][1],
+                              "idea": "A game asset sheet, warm up: a 3 x 3 grid of nine fruits on a plain pure white background."})
+    status = await page.evaluate(UP_WARM_JS, mx.to_api(g, info, names))
+    print("warm-up game assets:", status, flush=True)
+    if status != "success":
+        raise SystemExit(f"warm-up failed: {status}")
+
+
+async def game_assets_video(d: Director):
+    """Advanced workflow #12: game assets (GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_game_assets)."""
+    P = GA_POS
+    parts = ga_parts()
+    ex_sheet, ex_items = ga_example_files()
+    await d.camera({"box": GA_BOX_BASE}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite · Advanced workflow #12", "Game assets from one prompt: nine transparent PNGs", 7.0)
+    await d.say(0)
+    await d.js("(h) => window.__hv.show(h)",
+               f'<div style="display:flex;align-items:center;gap:50px">'
+               f'<img src="{ga_data(ex_sheet)}" style="height:1000px;border-radius:6px">'
+               + ga_items([ga_data(p) for p in ex_items], "Nine PNG files, transparent background", w=250, cols=3) + '</div>')
+    await d.say(1)
+    await d.say(2)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(3)
+
+    # 2. the idea
+    await d.js("(h) => window.__hv.show(h)", sb_card("One by one, or one sheet", [("Nine separate images", "nine lights, brushes, palettes"),
+                                                                                   ("One sheet with a grid", "drawn together, one style")]))
+    await d.say(4)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_sheet(fd_data(sb_measured()[0]), "Advanced workflow #9 · one sheet, one style, one character"))
+    await d.say(5)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("The workflow", [("1. One prompt", "a 3 x 3 sheet on white"), ("2. MOSS Storyboard Split", "nine cells"),
+                                              ("3. MOSS Background Key (new)", "transparent PNGs")]))
+    await d.say(6)
+    await d.say(7)
+    await d._after_voice(0.4)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. the base, node by node
+    await d.say(8)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.camera([loader], 900, pad=200, top=60)
+    await d.say(9)
+    for w in ("unet_name", "clip_name", "vae_name"):
+        await basic_point(d, loader, w)
+        await d.hold(0.8)
+    await d._after_voice(0.1)
+    await d.camera({"box": GA_BOX_BASE}, 900, pad=60, top=60)
+    enh = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+    await up_set(d, enh, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await d.say(10)
+    await basic_link(d, loader, "CLIP", enh, "clip", 800)
+    await basic_point(d, enh, "mode")
+    await d._after_voice(0.1)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"control_after_generate": "fixed"})
+    await d.camera([latent], 900, pad=200, top=60)
+    await d.say(11)
+    await basic_point(d, latent, "aspect_ratio", {"aspect_ratio": "custom"})
+    await d.hold(0.4)
+    await basic_point(d, latent, "custom_width", {"custom_width": 1536})
+    await d.hold(0.4)
+    await basic_point(d, latent, "custom_height", {"custom_height": 1536})
+    await d._after_voice(0.1)
+    await d.say(12)
+    await basic_point(d, latent, "seed", {"seed": GA_SEED})
+    await d._after_voice(0.1)
+    await d.camera({"box": GA_BOX_BASE}, 900, pad=60, top=60)
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    await d.say(13)
+    async with d.fast(3.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enh, "positive", "positive"), (enh, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae")):
+            await basic_link(d, a, out, ks, inp, 650)
+    await d._after_voice(0.1)
+    turbo = await basic_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0})
+    await d.say(14)
+    await basic_link(d, turbo, "turbo", ks, "turbo", 800)
+    await basic_point(d, turbo, "lora_name")
+    await d.hold(0.6)
+    await basic_point(d, turbo, "steps")
+    await d.hold(0.4)
+    await basic_point(d, turbo, "cfg")
+    await d._after_voice(0.1)
+    sheet = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["sheet"])
+    await up_set(d, sheet, {"filename_prefix": "MOSS/HaDeS_MOSS_asset_sheet_%seed%"})
+    await d.say(15)
+    await basic_link(d, ks, "image", sheet, "images", 800)
+    await basic_point(d, sheet, "filename_prefix")
+    await d._after_voice(0.1)
+
+    # 4. writing the sheet
+    await pl_size(d, enh, 460, 560)
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(16)
+    await d._after_voice(0.1)
+    await pe_type(d, enh, "idea", parts[0], paste=True)
+    await d.js("(h) => window.__hv.show(h)", cp_prompt_card(parts, 0, True))
+    await d.say(17)
+    await d._after_voice(0.1)
+    for i, line in ((1, 18), (2, 19), (3, 20), (4, 21)):
+        await pe_type(d, enh, "idea", parts[i], paste=True, append=True)
+        await cp_show(d, cp_prompt_card(parts, i, True))
+        await d.say(line)
+        await d._after_voice(0.1)
+    typed = await d.js("([id]) => window.__hv.widget(id, 'idea').value", [enh])
+    if typed != "".join(parts):
+        print(f"WARNING: the idea box holds {typed!r}", flush=True)
+    await d._after_voice(0.2)
+    await d.js("() => window.__hv.hide()")
+
+    # 5. first run: the sheet
+    await d.camera({"box": GA_BOX_BASE}, 900, pad=60, top=60)
+    await d.say(22)
+    t1, o1 = await sb_run(d, [sheet])
+    if t1 >= 10.0:
+        print(f"WARNING: line 24 says under ten seconds, the run took {t1:.2f} s", flush=True)
+    await d.js("(h) => window.__hv.show(h)", cp_image(o1[sheet][0], f"Seed {GA_SEED} · 1536 x 1536 · {t1:.1f} s", h=880))
+    await d.say(23)
+    await d.say(24)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 6. cutting the cells
+    await d.camera({"box": GA_BOX}, 900, pad=60, top=60)
+    split = await basic_add(d, "HaDeSMossStoryboardSplit", "MOSS Storyboard Split", P["split"])
+    await up_set(d, split, {"rows": 3, "columns": 3, "mode": "even grid", "trim": 0})
+    await d.say(25)
+    await basic_link(d, ks, "image", split, "image", 800)
+    await d._after_voice(0.1)
+    await d.camera([split], 900, pad=200, top=60)
+    await d.say(26)
+    await basic_point(d, split, "rows")
+    await d.hold(0.4)
+    await basic_point(d, split, "columns")
+    await d._after_voice(0.1)
+    await d.say(27)
+    await basic_point(d, split, "mode")
+    await d._after_voice(0.1)
+    await d.say(28)
+    await basic_point(d, split, "trim")
+    await d._after_voice(0.1)
+
+    # 7. MOSS Background Key
+    await d.camera({"box": GA_BOX}, 900, pad=60, top=60)
+    key = await basic_add(d, "HaDeSMossBackgroundKey", "MOSS Background Key", P["key"])
+    await d.say(29)
+    await basic_link(d, split, "panels", key, "image", 800)
+    await d._after_voice(0.1)
+    await d.camera([key], 900, pad=200, top=60)
+    await d.say(30)
+    await d._after_voice(0.1)
+    await d.js("(h) => window.__hv.show(h)",
+               ga_pair((ga_data(GA_IMG / "plain_sword.png"), "every white pixel: the shine is gone", True),
+                       (ga_data(GA_IMG / "plain_potion.png"), "every white pixel: holes in the glass", True),
+                       "The simple way: make every white pixel transparent"))
+    await d.say(31)
+    await d._after_voice(0.3)
+    await cp_show(d, ga_pair((ga_data(GA_IMG / "edge_sword.png"), "from the edge in: the shine stays", True),
+                             (ga_data(GA_IMG / "edge_potion.png"), "from the edge in: the glass stays", True),
+                             "MOSS Background Key: only the white that touches the edge"))
+    await d.say(32)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(33)
+    await basic_point(d, key, "tolerance")
+    await d._after_voice(0.1)
+    await d.say(34)
+    await d._after_voice(0.1)
+    await d.say(35)
+    await basic_point(d, key, "crop")
+    await d.hold(0.5)
+    await basic_point(d, key, "margin")
+    await d._after_voice(0.1)
+    await d.camera({"box": GA_BOX}, 900, pad=60, top=60)
+    items = await basic_add(d, "SaveImage", "Save Image", P["items"])
+    await up_set(d, items, {"filename_prefix": "MOSS/HaDeS_MOSS_asset"})
+    await d.say(36)
+    await basic_link(d, key, "rgba", items, "images", 800)
+    await d._after_voice(0.1)
+    await d.camera([key], 900, pad=200, top=60)
+    await d.say(37)
+    for n in ("image", "mask"):
+        x, y = await d.js("([id, n]) => window.__hv.slot(id, n, true)", [key, n])
+        await d.move(x, y)
+        await d.hold(0.8)
+    await d._after_voice(0.1)
+    await d.camera({"box": GA_BOX}, 900, pad=60, top=60)
+    info = await basic_add(d, "PreviewAny", "Preview as Text", P["info"])
+    await pl_size(d, info, 420, 360)
+    await d.say(38)
+    await basic_link(d, key, "info", info, "source", 800)
+    await d._after_voice(0.1)
+
+    # 8. second run: the PNGs
+    await d.say(39)
+    t2, o2 = await sb_run(d, [items])
+    if t2 >= 1.0:
+        print(f"WARNING: line 41 says under a second, the run took {t2:.2f} s", flush=True)
+    await d.say(40)
+    await d._after_voice(0.1)
+    await d.camera([key, info], 900, pad=60, top=60)
+    rep = await pl_text(d, info)
+    print(f"second run {t2:.2f} s; info: {rep.splitlines()[:2]}", flush=True)
+    if "cropped to 469 x 419" not in rep or "254, 254, 254" not in rep:
+        print("WARNING: line 42 says white background, 469 x 419", flush=True)
+    await d.say(41)
+    await d._after_voice(0.3)
+    await d.js("(h) => window.__hv.show(h)", ga_items(o2[items], "The nine PNG files, on a checkerboard", w=330, cols=3))
+    await d.say(42)
+    await d._after_voice(0.3)
+    await d.say(43)
+    await d._after_voice(0.3)
+
+    # 9. the figures
+    await cp_show(d, sb_card("Measured: 24 test sheets", [("3 styles · 4 seeds · 2 background colours", "24 sheets"),
+                                                          ("Every item in its own cell", "216 of 216")]))
+    await d.say(44)
+    await d.say(45)
+    await d._after_voice(0.2)
+    await cp_show(d, cp_image(ga_data(GA_IMG / "painted_white_23.jpg"), "Seed 23 · the staff lies across into the next cell", h=880))
+    await d.say(46)
+    await d._after_voice(0.3)
+    await cp_show(d, sb_card("Background Key's edge warning", [("Sheets with an item at its cell edge", "3 of 24"),
+                                                               ("Sheets where the info warned", "the same 3, no other")]))
+    await d.say(47)
+    await d.say(48)
+    await d._after_voice(0.3)
+
+    # 10. other styles
+    await cp_show(d, ga_pair((ga_data(GA_IMG / "pixel_white_11.jpg"), "16-bit pixel art", False),
+                             (ga_data(GA_IMG / "icon_white_71.jpg"), "flat game icons", False), "The style is the last sentence", h=760))
+    await d.say(49)
+    await d._after_voice(0.3)
+    pix = [ga_data(GA_IMG / f"pixel_white_11_item{i}.png") for i in range(1, 10)]
+    ico = [ga_data(GA_IMG / f"icon_white_71_item{i}.png") for i in range(1, 10)]
+    await cp_show(d, ga_items(pix + ico, "The same two nodes, the same settings", w=200, cols=9))
+    await d.say(50)
+    await d._after_voice(0.3)
+    await cp_show(d, sb_card("Pixel art?", [("Looks like pixel art", "yes"), ("Colours on one sheet", "53,285"),
+                                            ("Real sprites", "reduce it first")]))
+    await d.say(51)
+    await d._after_voice(0.3)
+    await cp_show(d, sb_card("\"A plain flat bright green background\"", [("Background MOSS-Image drew", "white"),
+                                                                           ("Sheets", "12 of 12")], "So ask for white."))
+    await d.say(52)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 11. limits
+    await d.say(53)
+    await d._after_voice(0.2)
+    await d.js("(h) => window.__hv.show(h)", ga_items([o2[items][7]], "The key: the hole in its handle stays white", w=520, cols=1))
+    await d.say(54)
+    await d.say(55)
+    await d._after_voice(0.3)
+    await cp_show(d, ga_pair((ga_data(GA_IMG / "icon_potion_cell.png"), "the cell: pale glass, no outline", False),
+                             (ga_data(GA_IMG / "icon_potion_keyed.png"), "keyed: only the red potion is left", True),
+                             "A pale item with no outline"))
+    await d.say(56)
+    await d.say(57)
+    await d._after_voice(0.3)
+    await cp_show(d, ga_items([o2[items][2]], "The painted potion: a thin white rim, part of the drawing", w=520, cols=1))
+    await d.say(58)
+    await d._after_voice(0.3)
+
+    # 12. extra: a character turnaround
+    await cp_show(d, cp_image(ga_data(GA_IMG / "turn_knight_11.jpg"), "A turnaround sheet: front, three-quarter, side, back", h=760))
+    await d.say(59)
+    await d.say(60)
+    await d.say(61)
+    await d._after_voice(0.3)
+    await cp_show(d, cp_image(ga_data(GA_IMG / "turn_wizard_23.jpg"), "The wizard: the back view reaches the edge", h=760))
+    await d.say(62)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 13. your own sheet
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(63)
+    await d._after_voice(0.1)
+    await d.say(64)
+    await d._after_voice(0.1)
+    await d.say(65)
+    await d._after_voice(0.1)
+    await d.say(66)
+    await d._after_voice(0.1)
+
+    # 14. recap
+    await d.camera([enh, latent], 900, pad=80, top=60)
+    await d.say(67)
+    await d._after_voice(0.1)
+    await d.camera([split], 900, pad=160, top=60)
+    await d.say(68)
+    await d._after_voice(0.1)
+    await d.camera([key, items], 900, pad=80, top=60)
+    await d.say(69)
+    await d._after_voice(0.1)
+    await d.camera([key, info], 900, pad=80, top=60)
+    await d.say(70)
+    await d._after_voice(0.1)
+
+    # 15. download and goodbye
+    await d.camera({"box": GA_BOX}, 900, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1400px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (links in the description)</div>'
+               '<div style="font:700 42px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Game Assets.json</div>'
+               f'<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">HaDeS MOSS Suite {GA_VERSION} or later'
+               ' · Turbo 8-steps v2.0</div></div>')
+    await d.say(71)
+    await d._after_voice(0.3)
+    await cp_show(d, f'<div style="display:flex;align-items:center;gap:60px;margin-top:30px">'
+                     f'<img src="{ga_data(ex_sheet)}" style="height:820px;border-radius:6px">'
+                     '<div style="color:#fff;max-width:640px"><div style="font:900 68px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+                     '<div style="font:600 32px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Game assets from one prompt: nine transparent PNGs</div>'
+                     '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:40px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(72)
+    await d.say(73)
+    await d.end(1.5)
+    print(f"times: sheet {t1:.2f} s, keyed {t2:.2f} s", flush=True)
+
+
+game_assets_video.prepare = ga_prepare
+
+# ---- end adv_game_assets ----
+
 
 # ---- install_tour ----
 
@@ -13759,7 +14240,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "prompt_library": (None, prompt_library_video, PL_LINES),
           "adv_storyboard": (None, storyboard_video, SB_LINES),
           "adv_storyboard_video": (SBV_FILE, storyboard_to_video, SBV_LINES),
-          "adv_comic_page": (None, comic_page_video, CP_LINES)}
+          "adv_comic_page": (None, comic_page_video, CP_LINES),
+          "adv_game_assets": (None, game_assets_video, GA_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}

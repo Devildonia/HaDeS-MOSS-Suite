@@ -48,7 +48,7 @@ const SHORT_TAGS = {
     overwrite_existing: "OVERWRITE", dynamic_energy: "ENERGY", target_rank: "RANK", custom_author: "AUTHOR", custom_model_title: "TITLE",
     report_title: "TITLE", time_modulation: "TIME MOD", text_embedder: "TEXT EMB", other_layers: "OTHER",
     clip_name: "TEXT ENC", vae_name: "VAE", weight_dtype: "DTYPE", clip_device: "TE DEVICE", embed_workflow: "WORKFLOW", hashes: "HASHES",
-    resolution: "RES", ckpt_name: "MODEL", crop_size: "CROP PX", max_faces: "FACES",
+    resolution: "RES", ckpt_name: "MODEL", crop_size: "CROP PX", max_faces: "FACES", tolerance: "TOL",
 };
 
 // Text in a slider row next to its tag; the share each merge group carries alone of the SFT -> Base change (tools/RESULTS.md)
@@ -439,6 +439,7 @@ const GENERIC = {
     HaDeSMossPromptSave: { title: "PROMPT SAVE · LIBRARY" },
     HaDeSMossPromptLibrary: { title: "PROMPT LIBRARY · LOAD" },
     HaDeSMossStoryboardSplit: { title: "STORYBOARD SPLIT · PANELS" },
+    HaDeSMossBackgroundKey: { title: "BACKGROUND KEY · TRANSPARENT PNG" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
     HaDeSMossDepthMap: { title: "DEPTH MAP · DEPTH ANYTHING V2" },
     HaDeSMossControl: { title: "CONTROL · COLOR / DEPTH", sliders: { strength: [0, 2], start_percent: [0, 1], end_percent: [0, 1], blur: [0, 32] } },
@@ -462,6 +463,7 @@ const UNUSED_ROWS = {
     },
     HaDeSMossCompareSheet: (node, name) => name === "blind_seed" && widget(node, "blind")?.value !== true,
     HaDeSMossPromptLibrary: (node, name) => name === "name" && widget(node, "select")?.value !== "name",
+    HaDeSMossBackgroundKey: (node, name) => name === "margin" && widget(node, "crop")?.value === false,
 };
 
 for (const [cls, { title, sliders = {}, zeroLabels = {} }] of Object.entries(GENERIC)) {

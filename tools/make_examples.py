@@ -1623,11 +1623,57 @@ EXAMPLES["HaDeS MOSS Suite - Manga Page"] = {
 }
 EXAMPLES["HaDeS MOSS Suite - Manga Page"]["_layout"] = EXAMPLES["HaDeS MOSS Suite - Manga Page"].pop("_layout")
 
+# Game Assets: one prompt draws a 3 x 3 sheet of nine game items on a plain white background, Storyboard Split cuts the even grid,
+# MOSS Background Key (Suite 1.2.0) makes each item a transparent PNG. Pilot in tools/RESULTS.md (MOSS Background Key: game assets pilot).
+GA_ITEMS = ["a steel sword", "a round wooden shield", "a red health potion in a glass bottle", "a wooden treasure chest",
+            "a pile of gold coins", "a magic staff with a blue crystal", "a pair of leather boots", "an old iron key",
+            "a rolled parchment scroll"]
+GA_POS = ["top left", "top centre", "top right", "middle left", "centre", "middle right", "bottom left", "bottom centre",
+          "bottom right"]
+GA_PROMPT = ("A game asset sheet: a 3 x 3 grid of nine separate items, one item centred in each cell, each item whole and not "
+             "touching the others, all on a plain pure white background, no text. "
+             + " ".join(f"{GA_POS[i].capitalize()}: {it}." for i, it in enumerate(GA_ITEMS))
+             + " Hand-painted fantasy game item illustrations, soft brush strokes, warm light.")
+GA_SEED = 11
+EXAMPLES["HaDeS MOSS Suite - Game Assets"] = {
+    **loader(BASE),
+    # 1. nine items in one prompt: drawn together, they share one style
+    "enh": prompt(GA_PROMPT),
+    "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1536, "custom_height": 1536,
+                                   "batch_size": 1, "seed": GA_SEED}),
+    "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V20, "strength": 1.0, "steps": 0, "cfg": 0.0}),
+    "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], "turbo": ("turbo", 0)}),
+    "sheet": ("HaDeSMossImageSaver", {"images": ("ks", 1), "filename_prefix": "MOSS/HaDeS_MOSS_asset_sheet_%seed%",
+                                      "hashes": True, "embed_workflow": True}),
+    # 2. the sheet cut into its nine cells (no gutter lines, so an even grid)
+    "split": ("HaDeSMossStoryboardSplit", {"image": ("ks", 1), "rows": 3, "columns": 3, "mode": "even grid", "trim": 0}),
+    # 3. the white background made transparent, each item cropped; Save Image writes PNG files with transparency
+    "key": ("HaDeSMossBackgroundKey", {"image": ("split", 0), "tolerance": 16, "crop": True, "margin": 8}),
+    "key_info": ("PreviewAny", {"source": ("key", 3)}),
+    "items": ("SaveImage", {"images": ("key", 0), "filename_prefix": "MOSS/HaDeS_MOSS_asset"}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Game Assets (advanced)\n\n"
+                              "Nine game items as transparent PNG files, from one prompt. Three steps:\n"
+                              "1. One prompt asks for a 3 x 3 asset sheet (1536 x 1536) on a plain pure white background and names the\n"
+                              "   item of each cell. MOSS-Image draws the nine together, so they share one style.\n"
+                              "2. MOSS Storyboard Split cuts the sheet into its nine cells (even grid: there are no gutter lines).\n"
+                              "3. MOSS Background Key removes the white background connected to each cell's edge (white parts inside an\n"
+                              "   item stay), crops every item, and Save Image writes the nine PNG files with transparency.\n\n"
+                              "Write your own: keep the first sentence (the grid, the white background), one short sentence per cell,\n"
+                              "end with the style (16-bit pixel art and flat UI icons worked too). Ask for white: MOSS ignored\n"
+                              "'green background' and drew white anyway.\n\n"
+                              "Measured (tools/RESULTS.md), RTX 5090, MOSS-Image Base + Turbo 8-steps v2.0: all nine items in their cell on\n"
+                              "24 of 24 sheets; about 6 s a sheet. An item reached its cell edge on 3 of 24 sheets: Background Key's info\n"
+                              "warns then (try another seed). Limits: a hole inside an item (a key's bow) stays white; a pale item with\n"
+                              "no outline can lose its pale parts. The pixel art look is not true pixel art (soft block edges)."}),
+    "_layout": {"note": (0, 520), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0),
+                "sheet": (1820, 0), "split": (1820, 520), "key": (2260, 0), "key_info": (2260, 380), "items": (2700, 0)},
+}
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
                            "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime", "HaDeS MOSS Suite - Storyboard",
                            "HaDeS MOSS Suite - Storyboard to Video",
-                           "HaDeS MOSS Suite - Comic Page", "HaDeS MOSS Suite - Manga Page"}
+                           "HaDeS MOSS Suite - Comic Page", "HaDeS MOSS Suite - Manga Page", "HaDeS MOSS Suite - Game Assets"}
 
 
 def fetch(server, path, data=None):
