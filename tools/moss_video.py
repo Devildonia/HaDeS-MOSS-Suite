@@ -13215,7 +13215,7 @@ GA_LINES = [
     ('Nine PNG files, ready to drop into your game engine.', 'Nueve archivos PNG, listos para tu motor de juego.', 'Nine P N G files, ready to drop into your game engine.'),
     ('Is this one good sheet luck? I tested 24 sheets: three styles, four seeds, and two background colours. More about that in a moment.', '¿Es suerte esta hoja buena? Probé 24 hojas: tres estilos, cuatro semillas y dos colores de fondo. Ahora te cuento eso.'),
     ('On all 24, every item was there, in its own cell, in the right place. 216 items out of 216.', 'En las 24, todos los objetos estaban, cada uno en su celda, en su sitio. 216 objetos de 216.'),
-    ('On three sheets, one item reached the edge of its cell. Look at this staff: it lies across into the next cell, so cutting the grid cuts the staff.', 'En tres hojas, algún objeto llegó al borde de su celda. Mira este bastón: está tumbado y se mete en la celda de al lado, así que al cortar la rejilla se corta el bastón.'),
+    ('On three sheets, one item reached the edge of its cell. Look at this staff: it lies across its cell and runs off the edge of the sheet, so part of it is missing.', 'En tres hojas, algún objeto llegó al borde de su celda. Mira este bastón: está tumbado y se sale por el borde de la hoja, así que le falta un trozo.'),
     ('And Background Key tells you. When the edge of a cell is not plain background, the info warns you. In my tests, that warning came on exactly those three sheets, and on no other.', 'Y Background Key te lo dice. Cuando el borde de una celda no es fondo liso, la info te avisa. En mis pruebas, ese aviso salió justo en esas tres hojas, y en ninguna más.'),
     ('So if you see the warning, try another seed.', 'Así que si ves el aviso, prueba otra semilla.'),
     ('The style is just the last sentence. Here is the same sheet as 16-bit pixel art. And here as flat game icons, with bold outlines.', 'El estilo es solo la última frase. Aquí está la misma hoja como pixel art de 16 bits. Y aquí como iconos planos de juego, con contornos marcados.', 'The style is just the last sentence. Here is the same sheet as sixteen-bit pixel art. And here as flat game icons, with bold outlines.'),
@@ -13541,7 +13541,7 @@ async def game_assets_video(d: Director):
     await d.say(44)
     await d.say(45)
     await d._after_voice(0.2)
-    await cp_show(d, cp_image(ga_data(GA_IMG / "painted_white_23.jpg"), "Seed 23 · the staff lies across into the next cell", h=880))
+    await cp_show(d, cp_image(ga_data(GA_IMG / "painted_white_23.jpg"), "Seed 23 · the staff runs off the edge of the sheet", h=880))
     await d.say(46)
     await d._after_voice(0.3)
     await cp_show(d, sb_card("Background Key's edge warning", [("Sheets with an item at its cell edge", "3 of 24"),

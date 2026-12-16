@@ -4496,7 +4496,7 @@ Can one prompt draw a sheet of game items that cut into separate transparent PNG
 - **Item sheets:** 1536 x 1536, a 3 x 3 grid of nine named items (sword, shield, potion, chest, coins, staff, boots, key, scroll)
   on "a plain pure white background", in three styles (16-bit pixel art, hand-painted, flat UI icons), 24 sheets. 5.8 s a sheet
   with the model loaded (first run 13.3 s). All nine items in their cell on 24 of 24 sheets (216 of 216, by eye); an item reaches
-  its cell edge on 3 sheets (painted seeds 23 / 37, icon seed 23; the worst: a staff lying across into the next cell). Within a
+  its cell edge on 3 sheets (painted seeds 23 / 37, icon seed 23; the worst: a staff lying across that runs off the sheet's right edge). Within a
   sheet the items share one style; between seeds the style moves (bold outlines on icon seed 71 only).
 - **Green background ignored:** the same 12 prompts with "a plain flat bright green background" gave white backgrounds (border
   median 253 / 254 / 254) and nearly the same images as with "white": so the key works on white, no chroma green.
@@ -4525,9 +4525,9 @@ Can one prompt draw a sheet of game items that cut into separate transparent PNG
   to 469 x 419, no edge warning. By eye at full size: nine clean cut-outs; the potion keeps a thin white rim drawn around it, the
   key's bow hole stays white (enclosed background).
 - **Video take timings** (8189, models loaded, after a warm-up run of the whole workflow with another prompt and seed): built
-  node by node, the first run (sheet only, prompt encoded) 6.47 s in the measurement and 8.26 s in the test take (recording
+  node by node, the first run (sheet only, prompt encoded) 6.47 s in the measurement, 8.26 s in the test take and 8.94 s in the final take (recording
   and voice running on the same machine), so the video says "under ten seconds"; the second run (Storyboard Split, Background
-  Key, Save Image; the sheet from the cache) 0.81 s and 0.92 s, "under a second"; nothing changed 0.01 s.
+  Key, Save Image; the sheet from the cache) 0.81 s, 0.92 s and 0.87 s, "under a second"; nothing changed 0.01 s.
 - **Tests:** `tests/test_moss_background.py`, 9 tests (white inside an outline kept, a gap lets the background in, the soft
   edge, any plain colour, crop to one size, all background, a rough border reported, errors, registration).
 
