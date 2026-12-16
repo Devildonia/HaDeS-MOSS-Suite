@@ -1519,10 +1519,115 @@ SBV.update({
 })
 EXAMPLES["HaDeS MOSS Suite - Storyboard to Video"] = SBV
 
+# Comic Page / Manga Page: one prompt draws a whole 2 x 3 page with a speech balloon per panel; MOSS Text Check reads the batch and
+# passes on the page whose balloons are right; a x2 pass at denoise 0.3 for print size; Storyboard Split gives the six panels.
+# Pilot in tools/RESULTS.md (comic page pilot).
+COMIC_POS = ["top left", "top right", "middle left", "middle right", "bottom left", "bottom right"]
+
+
+def comic_prompt(head, char, panels, style, balloon="speech balloon"):
+    parts = [f'Panel {i + 1} ({COMIC_POS[i]}): {scene}, with a single {balloon} containing the words: "{words}".'
+             for i, (scene, words) in enumerate(panels)]
+    return (f"{head}: a 2 x 3 grid of six panels (two columns, three rows) separated by thin white gutters, the same character in every "
+            f"panel: {char}. " + " ".join(parts) + " " + style)
+
+
+COMIC_PROMPT = comic_prompt(
+    "A comic book page", "a man in his twenties with curly red hair, round glasses and blue overalls",
+    [("he kneels next to a small broken robot in a cluttered workshop", "Okay, little guy. Let's try again."),
+     ("he plugs a thick cable into the robot's back", "Power on in three... two..."),
+     ("sparks fly from the robot, he jumps back", "Whoa!"),
+     ("the robot's round eyes light up blue", "It works!"),
+     ("he shakes the robot's small metal hand", "Hello, friend."),
+     ("the robot sweeps the floor while he drinks a coffee", "Best day ever.")],
+    "European comic book illustration, clean ink line art, flat colours.")
+MANGA_PROMPT = comic_prompt(
+    "A manga page", "a woman in her twenties with a short black bob, a red scarf and a yellow rain jacket, a food delivery rider",
+    [("she checks her phone on her scooter in a neon city street at night", "Twelve minutes to midnight!"),
+     ("she races through the rain between cars, big sound-effect letters 'VROOM' behind the scooter", "Hold on, cake!"),
+     ("she runs up a long staircase holding a cake box", "Stairs?! Seriously?"),
+     ("she knocks on an apartment door, out of breath", "Delivery for apartment twelve!"),
+     ("an old man in a cardigan opens the door, surprised and happy, she holds out the cake", "Happy birthday!"),
+     ("she sits on the steps outside, exhausted and smiling", "Made it. Barely.")],
+    "Colour anime manga illustration, clean line art, cel shading, dynamic angles.", balloon="manga speech balloon")
+
+
+def comic_page(model, text, seed, name, sampler, negative=""):
+    """The page workflow; sampler: the KSampler's settings for the model (Base + Turbo, or Sakuga8's own recipe)."""
+    turbo = sampler.pop("_turbo", False)
+    g = {
+        **loader(model),
+        # 1. the whole page in one prompt, four pages in one batch
+        "enh": prompt(text, negative=negative),
+        "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": 1152, "custom_height": 2048,
+                                       "batch_size": 4, "seed": seed}),
+        "ks": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("latent", 0), seed=("latent", 4))[1], **sampler}),
+        "pages": ("HaDeSMossImageSaver", {"images": ("ks", 1), "filename_prefix": f"MOSS/HaDeS_MOSS_{name}_draft_%seed%",
+                                          "hashes": True, "embed_workflow": True}),
+        # 2. Text Check reads every balloon of the four pages (the quoted words of the prompt) and passes on the best page
+        "check": ("HaDeSMossTextCheck", {"image": ("ks", 1), "clip": ("load", 1), "layout": ("enh", 3), "expected_text": "",
+                                         "max_tokens": 96}),
+        "report": ("PreviewAny", {"source": ("check", 0)}),
+        # 3. the best page at x2 (2304 x 4096) and a light pass (denoise 0.3, exact) with the same prompt
+        "up": ("ImageScale", {"image": ("check", 4), "upscale_method": "lanczos", "width": 2304, "height": 4096, "crop": "disabled"}),
+        "enc": ("VAEEncode", {"pixels": ("up", 0), "vae": ("load", 2)}),
+        "ks2": ("HaDeSMossKSampler", {**ksampler(("load", 0), ("enc", 0), seed=("latent", 4))[1], **sampler, "denoise": 0.3,
+                                      "denoise_mode": "exact"}),
+        "page": ("HaDeSMossImageSaver", {"images": ("ks2", 1), "filename_prefix": f"MOSS/HaDeS_MOSS_{name}_%seed%", "hashes": True,
+                                         "embed_workflow": True}),
+        # 4. the six panels apart (for a webtoon, a slideshow or a storyboard)
+        "split": ("HaDeSMossStoryboardSplit", {"image": ("ks2", 1), "rows": 3, "columns": 2, "mode": "find gutters", "trim": 2}),
+        "panels": ("SaveImage", {"images": ("split", 0), "filename_prefix": f"MOSS/HaDeS_MOSS_{name}_panel"}),
+    }
+    if turbo:
+        g["turbo"] = ("HaDeSMossTurbo", {"lora_name": TURBO_V20, "strength": 1.0, "steps": 0, "cfg": 0.0})
+        g["ks"][1]["turbo"] = ("turbo", 0)
+        g["ks2"][1]["turbo"] = ("turbo", 0)
+    g["_layout"] = {"note": (0, 560), "load": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0),
+                    "pages": (1820, 0), "check": (1820, 520), "report": (1820, 820), "up": (2260, 0), "enc": (2260, 200),
+                    "ks2": (2700, 0), "page": (3140, 0), "split": (3140, 520), "panels": (3580, 0)}
+    return g
+
+
+COMIC_STEPS = ("1. One prompt draws the whole page: the grid, the character once, then one sentence per panel ending in\n"
+               "   'with a single speech balloon containing the words: \"...\"', then the style. Four pages in one batch.\n"
+               "2. MOSS Text Check reads every balloon of the four pages (the words in quotes in the prompt) and passes on\n"
+               "   the page with the most balloons right; its report says which page and what it read.\n"
+               "3. That page at x2 (2304 x 4096) and redrawn lightly (denoise 0.3, exact): cleaner lines and letters, same text.\n"
+               "4. MOSS Storyboard Split cuts the page into its six panels.\n\n"
+               "Write your own: keep the first sentence (the grid and the gutters), describe the character once, one short\n"
+               "line per balloon ('single' keeps one balloon per panel), end with the style.\n\n")
+EXAMPLES["HaDeS MOSS Suite - Comic Page"] = {
+    **comic_page(BASE, COMIC_PROMPT, 37, "comic_page", {"_turbo": True}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Comic Page (advanced)\n\n"
+                              "A six-panel comic page with speech balloons, from one prompt. Four steps:\n" + COMIC_STEPS +
+                              "Measured (tools/RESULTS.md), RTX 5090, MOSS-Image Base + Turbo 8-steps v2.0: a clean 2 x 3 grid on 24 of 24\n"
+                              "pages and the right words in 143 of 144 balloons (by eye); about 6 s a page, this whole workflow about 1 minute.\n"
+                              "Text Check flagged the page with the wrong words; it does not see an extra balloon, which showed up\n"
+                              "mostly in a panel with two characters (here panel 5): look at the page too, or try another seed.\n"
+                              "The x2 pass kept every balloon's text (48 of 48)."}),
+}
+EXAMPLES["HaDeS MOSS Suite - Comic Page"]["_layout"] = EXAMPLES["HaDeS MOSS Suite - Comic Page"].pop("_layout")
+EXAMPLES["HaDeS MOSS Suite - Manga Page"] = {
+    **comic_page(SAKUGA8, MANGA_PROMPT, 23, "manga_page",
+                 {"steps": 8, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple", "flow_shift": 9.0},
+                 negative="worst quality, bad anatomy, jpeg artifacts, 3D render, realistic"),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Manga Page (advanced)\n\n"
+                              "The Comic Page workflow on HaDeS MOSS Sakuga8, the anime model: a colour manga page with manga\n"
+                              "speech balloons and a sound effect. Four steps:\n" + COMIC_STEPS +
+                              "Sakuga8 runs in 8 steps by itself (no turbo LoRA): CFG 3.5, euler / simple, flow shift 9, and its negative.\n"
+                              "Model: HaDeS MOSS Sakuga8 v1.0 (huggingface.co/DeVilDoNia/HaDeS-MOSS-Sakuga8), in models/diffusion_models.\n\n"
+                              "Measured (tools/RESULTS.md), RTX 5090: about 13 s a page (CFG 3.5 costs twice a turbo's CFG 1), this whole\n"
+                              "workflow about 2 minutes. 'Black and white manga' still coloured the clothes named in the prompt.\n"
+                              "Text Check can miss a one-letter slip ('mednight'): read the page too."}),
+}
+EXAMPLES["HaDeS MOSS Suite - Manga Page"]["_layout"] = EXAMPLES["HaDeS MOSS Suite - Manga Page"].pop("_layout")
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
                            "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime", "HaDeS MOSS Suite - Storyboard",
-                           "HaDeS MOSS Suite - Storyboard to Video"}
+                           "HaDeS MOSS Suite - Storyboard to Video",
+                           "HaDeS MOSS Suite - Comic Page", "HaDeS MOSS Suite - Manga Page"}
 
 
 def fetch(server, path, data=None):

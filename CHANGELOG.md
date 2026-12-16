@@ -9,6 +9,10 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Comic Page** and **Manga Page** advanced examples: a six-panel page with a speech balloon per panel from one prompt, four
+  pages in a batch, MOSS Text Check passing on the page whose balloons are right, a x2 pass at denoise 0.3 and Storyboard
+  Split for the panels; Comic Page on Base + Turbo 8-steps v2.0 (about 1 minute), Manga Page on HaDeS MOSS Sakuga8 (about
+  2 minutes); measured in `tools/RESULTS.md`.
 - **Storyboard to Video** advanced example: the Storyboard workflow's four frames as keyframes for three MiniMax H3 first /
   last frame clips (ComfyUI core nodes), joined by Concatenate Video into a 15 s film with sound; about 533 s on an RTX 5090
   (`tools/RESULTS.md`). The note names MiniMax H3's license (its open weights exclude the EU, the UK, South Korea and the USA

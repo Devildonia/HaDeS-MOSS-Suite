@@ -12606,6 +12606,568 @@ storyboard_to_video.local_names = {"moss_image_base_bf16.safetensors": BASIC_LOA
 # ---- end adv_storyboard_video ----
 
 
+# ---- adv_comic_page ----
+CP_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number eleven: a comic page with speech balloons.", 'Hola, soy HaDeS, y bienvenido al workflow avanzado número once: una página de cómic con bocadillos.'),
+    ('Six panels, one character, and every balloon says exactly what I wrote. All from one prompt.', 'Seis viñetas, un personaje, y cada bocadillo dice exactamente lo que escribí. Todo con un solo prompt.'),
+    ('And then the same workflow on my anime model, Sakuga8, for a manga page.', 'Y después el mismo workflow con mi modelo de anime, Sakuga8, para una página manga.', 'And then the same workflow on my anime model, Sakuga eight, for a manga page.'),
+    ('As always, we build it together from an empty canvas, everything is free, and all the links are in the description.', 'Como siempre, lo montamos juntos desde el lienzo vacío, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ('In the storyboard video, we learned one thing: if you ask for one image with several panels, MOSS-Image keeps the same character in all of them.', 'En el vídeo del storyboard aprendimos una cosa: si pides una imagen con varias viñetas, MOSS-Image mantiene el mismo personaje en todas.', 'In the storyboard video, we learned one thing: if you ask for one image with several panels, Moss Image keeps the same character in all of them.'),
+    ('Today we go further: six panels, and a speech balloon in each one, with the exact words.', 'Hoy vamos más allá: seis viñetas, y un bocadillo en cada una, con las palabras exactas.'),
+    ('MOSS-Image is very good at writing text. But six balloons on one page is a lot of text, so sometimes a word goes wrong.', 'MOSS-Image escribe texto muy bien. Pero seis bocadillos en una página es mucho texto, así que a veces una palabra sale mal.', 'Moss Image is very good at writing text. But six balloons on one page is a lot of text, so sometimes a word goes wrong.'),
+    ("So we don't make one page. We make four, and let the Suite read every balloon and keep the best page. Then we make it bigger, and cut out the panels.", 'Así que no hacemos una página. Hacemos cuatro, y dejamos que la Suite lea cada bocadillo y se quede con la mejor. Luego la hacemos más grande, y sacamos las viñetas.'),
+    ('Empty canvas. Double-click, and search for MOSS Loader.', 'Lienzo vacío. Doble clic, y buscamos MOSS Loader.'),
+    ('MOSS-Image Base, the Qwen 3.5 text encoder in int8, and the Flux 2 VAE. Three files, one node.', 'MOSS-Image Base, el text encoder Qwen 3.5 en int8, y el VAE de Flux 2. Tres archivos, un nodo.', 'Moss Image Base, the Kwen 3.5 text encoder in int8, and the Flux 2 VAE. Three files, one node.'),
+    ('The Prompt Enhancer, with its clip from the loader, on "as written": the page is our own text.', 'El Prompt Enhancer, con su clip desde el loader, en "as written": la página es texto nuestro.'),
+    ('MOSS Latent. Aspect ratio: custom. Width 1152, height 2048. A tall page, like a real comic book page.', 'MOSS Latent. Aspect ratio: custom. Ancho 1152, alto 2048. Una página alta, como la de un cómic de verdad.', 'MOSS Latent. Aspect ratio: custom. Width eleven fifty-two, height twenty forty-eight. A tall page, like a real comic book page.'),
+    ('Batch size: four. Four different pages from the same prompt, in one go.', 'Batch size: cuatro. Cuatro páginas distintas con el mismo prompt, de una vez.'),
+    ('And the seed: 37, so you get the same pages as me.', 'Y la semilla: 37, para que te salgan las mismas páginas que a mí.'),
+    ('The MOSS KSampler: model from the loader, positive and negative from the Enhancer, the latent and the seed from MOSS Latent, and the VAE, so it gives us images.', 'El MOSS KSampler: el modelo, desde el loader; positive y negative, desde el Enhancer; el latent y la semilla, desde MOSS Latent; y el VAE, para que nos dé imágenes.'),
+    ('On its turbo input, MOSS Turbo LoRA with my Turbo 8-steps version two. Steps and CFG at zero: it reads them from the file.', 'En su entrada turbo, MOSS Turbo LoRA con mi Turbo 8-steps versión dos. Pasos y CFG a cero: los lee del archivo.'),
+    ('And a MOSS Image Saver, to keep the four drafts.', 'Y un MOSS Image Saver, para guardar los cuatro borradores.'),
+    ('Now the prompt. Sentence by sentence.', 'Ahora el prompt. Frase a frase.'),
+    ('First: what the image is. A comic book page: a two by three grid of six panels, two columns, three rows, separated by thin white gutters. The same character in every panel.', 'Primero: qué es la imagen. Una página de cómic: una rejilla de dos por tres con seis viñetas, dos columnas y tres filas, separadas por calles blancas finas. El mismo personaje en todas las viñetas.'),
+    ('Second: the character, once. A man in his twenties with curly red hair, round glasses and blue overalls.', 'Segunda: el personaje, una vez. Un hombre de veintitantos con el pelo rojo y rizado, gafas redondas y un peto azul.'),
+    ('Then one sentence per panel: where it is, what happens, and the balloon. Panel one, top left: he kneels next to a small broken robot in a cluttered workshop.', 'Después, una frase por viñeta: dónde está, qué pasa, y el bocadillo. Viñeta uno, arriba a la izquierda: se arrodilla junto a un pequeño robot roto en un taller desordenado.'),
+    ('With a single speech balloon containing the words, in quotes: "Okay, little guy. Let\'s try again."', 'Con un único bocadillo que contiene las palabras, entre comillas: "Okay, little guy. Let\'s try again."'),
+    ("Two details matter here. The words go in double quotes: that's how MOSS-Image knows what to write, and later, the Suite knows what to check.", 'Aquí importan dos detalles. Las palabras van entre comillas dobles: así MOSS-Image sabe qué escribir, y después la Suite sabe qué comprobar.', "Two details matter here. The words go in double quotes: that's how Moss Image knows what to write, and later, the Suite knows what to check."),
+    ('And the word "single": one balloon per panel. Even so, in my tests one line out of 144 was split into two balloons. I\'ll show you.', 'Y la palabra "single", único: un bocadillo por viñeta. Aun así, en mis pruebas una frase de 144 se partió en dos bocadillos. Luego te lo enseño.'),
+    ('The other five panels follow the same pattern. He plugs in a cable: "Power on in three... two..." Sparks fly: "Whoa!" The robot\'s eyes light up: "It works!" A handshake: "Hello, friend." And the robot sweeps the floor while he drinks a coffee: "Best day ever."', 'Las otras cinco viñetas siguen el mismo patrón. Enchufa un cable: "Power on in three... two..." Saltan chispas: "Whoa!" Se encienden los ojos del robot: "It works!" Un apretón de manos: "Hello, friend." Y el robot barre el suelo mientras él se toma un café: "Best day ever."'),
+    ('Short lines work best. A balloon is small.', 'Las frases cortas funcionan mejor. Un bocadillo es pequeño.'),
+    ('And the style at the end: European comic book illustration, clean ink line art, flat colours.', 'Y el estilo al final: ilustración de cómic europeo, línea de tinta limpia, colores planos.'),
+    ('Run.', 'Ejecutamos.'),
+    ('About thirty seconds for four pages. Each page takes about six seconds; the rest is encoding the prompt and saving.', 'Unos treinta segundos para cuatro páginas. Cada página tarda unos seis segundos; el resto es codificar el prompt y guardar.'),
+    ('Let\'s look at one. Six panels, two clean columns, three rows. The same man, the same robot. And the balloons: "Okay, little guy. Let\'s try again." "Power on in three... two..." All six, word for word.', 'Veamos una. Seis viñetas, dos columnas limpias, tres filas. El mismo hombre, el mismo robot. Y los bocadillos: "Okay, little guy. Let\'s try again." "Power on in three... two..." Los seis, palabra por palabra.'),
+    ('But four pages means four pages to read. Let the Suite do that.', 'Pero cuatro páginas son cuatro páginas que leer. Que lo haga la Suite.'),
+    ('MOSS Text Check, in HaDeS, MOSS, 5 Compare and Check. Its image comes from the KSampler: the whole batch.', 'MOSS Text Check, en HaDeS, MOSS, 5 Compare and Check. Su imagen viene del KSampler: el lote entero.'),
+    ("Its clip from the loader. It reads the image with MOSS-Image's own text encoder, so no other model is loaded.", 'Su clip, desde el loader. Lee la imagen con el propio text encoder de MOSS-Image, así que no se carga ningún otro modelo.', "Its clip from the loader. It reads the image with Moss Image's own text encoder, so no other model is loaded."),
+    ("And what should it look for? I connect the Prompt Enhancer's draft output to its layout input. It finds the words in quotes in our prompt: the six balloons.", '¿Y qué tiene que buscar? Conecto la salida draft del Prompt Enhancer a su entrada layout. Encuentra las palabras entre comillas de nuestro prompt: los seis bocadillos.'),
+    ('It reads all four pages, and its best image output gives us the page with the most balloons exactly right.', 'Lee las cuatro páginas, y su salida best image nos da la página con más bocadillos exactamente bien.'),
+    ('And its report goes to a Preview Any, so we can read what it found.', 'Y su report va a un Preview Any, para que podamos leer lo que ha encontrado.'),
+    ('Now the best page, bigger. An Image Scale: lanczos, 2304 by 4096. Twice the size, good for print.', 'Ahora la mejor página, más grande. Un Image Scale: lanczos, 2304 por 4096. El doble de tamaño, bien para imprimir.', 'Now the best page, bigger. An Image Scale: lanch-os, twenty-three oh four by forty ninety-six. Twice the size, good for print.'),
+    ('A VAE Encode, with the VAE from the loader.', 'Un VAE Encode, con el VAE del loader.'),
+    ("A second MOSS KSampler. Same model, same turbo, same seed, and this time the same prompt too: it's still the whole page, grid and balloons included.", 'Un segundo MOSS KSampler. El mismo modelo, el mismo turbo, la misma semilla, y esta vez también el mismo prompt: sigue siendo la página entera, con rejilla y bocadillos.'),
+    ('Denoise: zero point three, mode exact. It redraws lightly on top: cleaner ink lines, cleaner letters.', 'Denoise: cero coma tres, modo exact. Redibuja con suavidad por encima: líneas de tinta más limpias, letras más limpias.'),
+    ('And a second Image Saver, for the final page.', 'Y un segundo Image Saver, para la página final.'),
+    ('One more node, and you know it from the storyboard video: MOSS Storyboard Split. Image from the second KSampler.', 'Un nodo más, y lo conoces del vídeo del storyboard: MOSS Storyboard Split. La imagen, desde el segundo KSampler.'),
+    ('Rows: three. Columns: two. Mode: find gutters. It cuts the page into its six panels, without the white lines.', 'Rows: tres. Columns: dos. Mode: find gutters. Corta la página en sus seis viñetas, sin las líneas blancas.'),
+    ('A Save Image for them. Six panels for a webtoon, a slideshow, or your social media.', 'Un Save Image para ellas. Seis viñetas para un webtoon, un pase de diapositivas, o tus redes sociales.'),
+    ('Run. The four pages come from the cache: only the new nodes run.', 'Ejecutamos. Las cuatro páginas salen de la caché: solo se ejecutan los nodos nuevos.'),
+    ("The report first. Six out of six exact, passed. Best of four: image one. And here's every balloon: what we asked for, and what it read.", 'Primero el report. Seis de seis exactos, aprobado. La mejor de cuatro: la imagen uno. Y aquí está cada bocadillo: lo que pedimos, y lo que ha leído.'),
+    ("The final page, at 2304 by 4096. Let's zoom in on a balloon. Clean letters, clean lines.", 'La página final, a 2304 por 4096. Hacemos zoom en un bocadillo. Letras limpias, líneas limpias.', "The final page, at twenty-three oh four by forty ninety-six. Let's zoom in on a balloon. Clean letters, clean lines."),
+    ('And the six panels, one by one.', 'Y las seis viñetas, una a una.'),
+    ('The whole workflow, from an empty page to the final page and its panels: about one minute on an RTX 5090.', 'Todo el workflow, desde una página vacía hasta la página final y sus viñetas: alrededor de un minuto en una RTX 5090.', 'The whole workflow, from an empty page to the final page and its panels: about one minute on an RTX fifty ninety.'),
+    ('Is this one good page luck? I tested 24 pages: two stories, tall and wide pages, six seeds.', '¿Es suerte esta página buena? Probé 24 páginas: dos historias, páginas altas y anchas, seis semillas.'),
+    ('All 24 came out as a clean grid, six panels in the right order.', 'Las 24 salieron como una rejilla limpia, seis viñetas en el orden correcto.'),
+    ('144 balloons in all. 143 had exactly the right words. I checked every page at full size.', '144 bocadillos en total. 143 tenían exactamente las palabras correctas. Revisé cada página a tamaño completo.'),
+    ('And the one that failed? The line was split in two balloons, and the second one had an invented word: "Roon".', '¿Y el que falló? La frase se partió en dos bocadillos, y el segundo tenía una palabra inventada: "Roon".'),
+    ('Text Check caught it: that page did not pass, and the other 23 did. And the x2 pass kept every word: 48 balloons out of 48.', 'Text Check lo cazó: esa página no aprobó, y las otras 23 sí. Y la pasada a ×2 mantuvo todas las palabras: 48 bocadillos de 48.', 'Text Check caught it: that page did not pass, and the other 23 did. And the times two pass kept every word: 48 balloons out of 48.'),
+    ("Now the limits, honestly. Text Check checks that the words you asked for are there. It doesn't see a balloon that shouldn't be there.", 'Ahora los límites, siendo honestos. Text Check comprueba que estén las palabras que pediste. No ve un bocadillo que no debería estar.'),
+    ('Look at seed 11. Panel five: "Hello, friend." is right. But next to it, an extra balloon: "Idarn." Text Check passed this page.', 'Mira la semilla 11. Viñeta cinco: "Hello, friend." está bien. Pero al lado, un bocadillo de más: "Idarn." Text Check aprobó esta página.', 'Look at seed 11. Panel five: "Hello, friend." is right. But next to it, an extra balloon: "eye-darn." Text Check passed this page.'),
+    ('Every extra balloon I found came in that same panel, where the man and the robot face each other. Two characters, so MOSS-Image gives both of them something to say.', 'Todos los bocadillos de más que encontré salieron en esa misma viñeta, donde el hombre y el robot están cara a cara. Dos personajes, así que MOSS-Image les da algo que decir a los dos.', 'Every extra balloon I found came in that same panel, where the man and the robot face each other. Two characters, so Moss Image gives both of them something to say.'),
+    ("So always look at the page yourself. If you see an extra balloon, try another seed. That's why this workflow uses seed 37.", 'Así que mira siempre la página tú mismo. Si ves un bocadillo de más, prueba otra semilla. Por eso este workflow usa la semilla 37.'),
+    ('And the same character is not always perfect. On the other story, a lighthouse keeper, she changed in about four panels out of 72.', 'Y el mismo personaje no siempre es perfecto. En la otra historia, una farera, cambió en unas cuatro viñetas de 72.'),
+    ('Now, manga. Same workflow, four changes.', 'Ahora, manga. El mismo workflow, cuatro cambios.'),
+    ("One: the model. In the MOSS Loader, HaDeS MOSS Sakuga8, my anime model. It's free on Hugging Face and Civitai, link in the description.", 'Uno: el modelo. En el MOSS Loader, HaDeS MOSS Sakuga8, mi modelo de anime. Es gratis en Hugging Face y Civitai, enlace en la descripción.', "One: the model. In the MOSS Loader, HaDeS MOSS Sakuga eight, my anime model. It's free on Hugging Face and Civitai, link in the description."),
+    ('Two: no turbo LoRA. Sakuga8 already runs in eight steps by itself, so I remove the Turbo node.', 'Dos: sin turbo LoRA. Sakuga8 ya funciona en ocho pasos por sí mismo, así que quito el nodo Turbo.', 'Two: no turbo LoRA. Sakuga eight already runs in eight steps by itself, so I remove the Turbo node.'),
+    ('Three: its settings, on both KSamplers. Eight steps, CFG 3.5, euler, simple, and flow shift nine.', 'Tres: sus ajustes, en los dos KSamplers. Ocho pasos, CFG 3.5, euler, simple, y flow shift nueve.', 'Three: its settings, on both KSamplers. Eight steps, CFG three point five, euler, simple, and flow shift nine.'),
+    ('And on Sakuga8 the negative prompt matters: worst quality, bad anatomy, jpeg artifacts, 3D render, realistic.', 'Y en Sakuga8 el negative prompt importa: worst quality, bad anatomy, jpeg artifacts, 3D render, realistic.', 'And on Sakuga eight the negative prompt matters: worst quality, bad anatomy, jpeg artifacts, 3D render, realistic.'),
+    ('Four: the prompt. "A manga page" instead of "a comic book page". A food delivery rider in her twenties, with a short black bob, a red scarf and a yellow rain jacket.', 'Cuatro: el prompt. "A manga page" en vez de "a comic book page". Una repartidora de veintitantos, con media melena negra, una bufanda roja y un chubasquero amarillo.'),
+    ('"Manga speech balloon" instead of "speech balloon". And the style: colour anime manga illustration, clean line art, cel shading, dynamic angles.', '"Manga speech balloon" en vez de "speech balloon". Y el estilo: ilustración manga en color, línea limpia, cel shading, ángulos dinámicos.'),
+    ('And one manga touch: a sound effect. Big letters, "VROOM", behind her scooter. I write it in single quotes, on purpose.', 'Y un toque manga: una onomatopeya. Letras grandes, "VROOM", detrás de su moto. La escribo entre comillas simples, a propósito.'),
+    ("Why? Text Check checks the words in double quotes. And the sound effect rarely came out with exactly the same number of O's: three times out of twelve. It's a drawing, not a line of dialogue, so I keep it out of the check.", '¿Por qué? Text Check comprueba las palabras entre comillas dobles. Y la onomatopeya rara vez salía con el mismo número de oes: tres veces de doce. Es un dibujo, no una frase de diálogo, así que la dejo fuera de la comprobación.'),
+    ('Run. Seed 23.', 'Ejecutamos. Semilla 23.'),
+    ("This one takes longer: about two minutes for the whole workflow. With CFG 3.5, every step costs twice as much as with the turbo's CFG one.", 'Este tarda más: unos dos minutos el workflow entero. Con CFG 3.5, cada paso cuesta el doble que con el CFG uno del turbo.', "This one takes longer: about two minutes for the whole workflow. With CFG three point five, every step costs twice as much as with the turbo's CFG one."),
+    ('Six out of six, passed. And the page: neon city, rain, the scooter, "VROOM". The stairs, the door, an old man with a birthday cake. "Made it. Barely."', 'Seis de seis, aprobado. Y la página: ciudad de neón, lluvia, la moto, "VROOM". Las escaleras, la puerta, un anciano con una tarta de cumpleaños. "Made it. Barely."'),
+    ('The same woman in every panel. In my tests on twelve manga pages, she held on all of them.', 'La misma mujer en todas las viñetas. En mis pruebas con doce páginas manga, se mantuvo en todas.'),
+    ('On the balloons, 34 out of 36 were exact on six colour pages. But here Text Check missed one: "midnight" written as "mednight". One letter. So again: read the page.', 'En los bocadillos, 34 de 36 fueron exactos en seis páginas a color. Pero aquí Text Check se saltó uno: "midnight" escrito "mednight". Una letra. Así que otra vez: lee la página.', 'On the balloons, 34 out of 36 were exact on six colour pages. But here Text Check missed one: "midnight" written as "med-night". One letter. So again: read the page.'),
+    ('And a curiosity: I asked for black and white manga, and it drew it in ink, but kept the yellow jacket and the red scarf, because the prompt names those colours. A nice look, but not pure black and white.', 'Y una curiosidad: pedí manga en blanco y negro, y lo dibujó en tinta, pero mantuvo el chubasquero amarillo y la bufanda roja, porque el prompt nombra esos colores. Queda bonito, pero no es blanco y negro puro.'),
+    ('To write your own page: keep the first sentence, the grid and the gutters. Describe the character once. One short line per balloon, with "single" and double quotes. The style at the end.', 'Para escribir tu propia página: mantén la primera frase, la rejilla y las calles. Describe al personaje una vez. Una frase corta por bocadillo, con "single" y comillas dobles. El estilo al final.'),
+    ('I only measured six panels. More panels means smaller balloons, so test before you trust it.', 'Solo he medido seis viñetas. Más viñetas son bocadillos más pequeños, así que pruébalo antes de fiarte.'),
+    ("Let's recap. One: one prompt for the whole page, one sentence per panel, the words in double quotes. Four pages in a batch.", 'Repasemos. Uno: un prompt para toda la página, una frase por viñeta, las palabras entre comillas dobles. Cuatro páginas en un lote.'),
+    ('Two: MOSS Text Check reads every balloon and keeps the best page. Then look at it yourself.', 'Dos: MOSS Text Check lee cada bocadillo y se queda con la mejor página. Luego mírala tú.'),
+    ('Three: twice the size at zero point three, and Storyboard Split for the panels. And for manga, Sakuga8 with its own settings.', 'Tres: el doble de tamaño a cero coma tres, y Storyboard Split para las viñetas. Y para manga, Sakuga8 con sus propios ajustes.', 'Three: twice the size at zero point three, and Storyboard Split for the panels. And for manga, Sakuga eight with its own settings.'),
+    ('You need the Suite 1.1.0 or later for Storyboard Split. Both workflows, the comic page and the manga page, are free to download from the description, with the links to the Turbo LoRA and to Sakuga8.', 'Necesitas la Suite 1.1.0 o posterior para Storyboard Split. Los dos workflows, la página de cómic y la página manga, se descargan gratis desde la descripción, con los enlaces a la Turbo LoRA y a Sakuga8.', 'You need the Suite one point one or later for Storyboard Split. Both workflows, the comic page and the manga page, are free to download from the description, with the links to the Turbo LoRA and to Sakuga eight.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!", 'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.', 'Gracias por verlo, y nos vemos en el próximo.'),
+]
+# Advanced workflow #11: a comic page with speech balloons from one prompt, then the same workflow on Sakuga8 for a manga page.
+# GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_comic_page; figures in tools/RESULTS.md ("Comic page and manga page").
+
+CP_DIR = Path("I:/HaDeS_MOSS/videos/advanced/adv_comic_page")
+CP_SEED, CP_MANGA_SEED = 37, 23
+CP_POS = {"loader": (0, 0), "enh": (440, 0), "latent": (940, 0), "turbo": (940, 420), "ks": (1380, 0), "pages": (1820, 0),
+          "check": (1820, 520), "report": (1820, 820), "up": (2260, 0), "enc": (2260, 200), "ks2": (2700, 0), "page": (3140, 0),
+          "split": (3140, 520), "panels": (3580, 0)}
+CP_BOX_BASE = [-260, -60, 2260, 900]
+CP_BOX = [-260, -60, 4000, 1300]
+CP_MANGA_KS = {"steps": 8, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple", "flow_shift": 9.0}
+CP_NEG = "worst quality, bad anatomy, jpeg artifacts, 3D render, realistic"
+
+
+def cp_parts():
+    """The comic prompt cut where the voice explains it (lines 19-27); joined, it is tools/make_examples.py COMIC_PROMPT."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_examples as mx
+    s = mx.COMIC_PROMPT
+    cuts = [s.index("a man in his twenties"), s.index("Panel 1"), s.index("with a single"), s.index("Panel 2"), s.index("European comic")]
+    parts = [s[a:b] for a, b in zip([0] + cuts, cuts + [len(s)])]
+    assert "".join(parts) == s
+    return parts, mx.MANGA_PROMPT
+
+
+def cp_preview(path, w=1152):
+    """A JPEG copy of a big page for the overlays (a 2304 x 4096 PNG is too heavy as a data URL)."""
+    from PIL import Image
+    out = CP_DIR / ("preview_" + Path(path).stem + ".jpg")
+    if not out.exists():
+        im = Image.open(path).convert("RGB")
+        im.resize((w, round(im.height * w / im.width)), Image.LANCZOS).save(out, quality=90)
+    return fd_data(out).replace("image/png", "image/jpeg")
+
+
+def cp_measured():
+    m = json.loads((CP_DIR / "measure.json").read_text(encoding="utf-8"))
+    return m["run2_full"]["images"]["page"][0], m["run4_manga"]["images"]["page"][0]
+
+
+def cp_pages(urls, labels, title, h=1120):
+    """Tall pages side by side, sized by height so a whole page fits the 1440 px screen."""
+    cells = "".join(f'<div style="text-align:center"><img src="{u}" style="height:{h}px;border-radius:6px;display:block">'
+                    f'<div style="color:#c9c9d1;font:500 22px Segoe UI,sans-serif;margin-top:8px">{html.escape(t)}</div></div>'
+                    for u, t in zip(urls, labels))
+    return (f'<div style="text-align:center"><div style="color:#ffcc33;font:600 30px Segoe UI,sans-serif;margin-bottom:14px">'
+            f'{html.escape(title)}</div><div style="display:flex;gap:28px;justify-content:center">{cells}</div></div>')
+
+
+def cp_prompt_card(parts, done, new):
+    old = html.escape("".join(parts[:done]))
+    return (f'<div style="width:1560px;background:#16161aee;padding:30px 42px;border-radius:14px">'
+            f'<div style="font:600 30px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:14px">The Prompt Enhancer\'s idea box</div>'
+            f'<div style="font:400 26px Consolas,monospace;line-height:1.42;color:#9a9aa3;white-space:pre-wrap">{old}'
+            f'<span style="color:#ffcc33">{html.escape(parts[done] if new else "")}</span></div></div>')
+
+
+def cp_image(url, label, h=1150):
+    return (f'<div style="text-align:center"><img src="{url}" style="height:{h}px;border-radius:6px;display:block;margin:auto">'
+            f'<div style="color:#ffcc33;font:600 28px Segoe UI,sans-serif;margin-top:12px">{html.escape(label)}</div></div>')
+
+
+async def cp_show(d, h):
+    await d.js("(h) => { const el = document.getElementById('__hv_show'); if (el) el.innerHTML = h; else window.__hv.show(h); }", h)
+
+
+async def cp_prepare(page):
+    """Off camera: the comic example and the manga example once each, with another prompt and seed (models, LoRA, hashes, every saver),
+    as in measure.py, so the take's runs take what the measurement took."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_examples as mx
+    cp_parts()
+    info = await page.evaluate("() => fetch('/object_info').then(r => r.json())")
+    names = {"moss_image_base_bf16.safetensors": BASIC_LOADER["unet_name"], mx.TURBO_V20: FD_TURBO, mx.SAKUGA8: ST_MODEL}
+    for title, seed, idea in (("HaDeS MOSS Suite - Comic Page", 1, "A comic book page, warm up: six panels of a man walking a dog."),
+                              ("HaDeS MOSS Suite - Manga Page", 1, "A manga page, warm up: six panels of a woman walking a dog.")):
+        g = {k: v for k, v in mx.EXAMPLES[title].items() if k not in ("note", "_layout")}
+        g["latent"] = (g["latent"][0], {**g["latent"][1], "seed": seed})
+        g["enh"] = (g["enh"][0], {**g["enh"][1], "idea": idea})
+        status = await page.evaluate(UP_WARM_JS, mx.to_api(g, info, names))
+        print(f"warm-up {title}:", status, flush=True)
+        if status != "success":
+            raise SystemExit(f"warm-up failed: {status}")
+
+
+async def comic_page_video(d: Director):
+    """Advanced workflow #11: comic page and manga page (GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_comic_page)."""
+    P = CP_POS
+    parts, manga_prompt = cp_parts()
+    page37, manga23 = cp_measured()
+    await d.camera({"box": CP_BOX_BASE}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite · Advanced workflow #11", "A comic page with speech balloons, from one prompt", 7.0)
+    await d.say(0)
+    await d.js("(h) => window.__hv.show(h)", cp_pages([cp_preview(page37), cp_preview(manga23)], ["Comic page · MOSS-Image Base + Turbo",
+                                                                                                 "Manga page · HaDeS MOSS Sakuga8"],
+                                                       "One prompt, one page, every balloon as written"))
+    await d.say(1)
+    await d.say(2)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(3)
+
+    # 2. the idea
+    await d.js("(h) => window.__hv.show(h)", sb_sheet(fd_data(sb_measured()[0]), "Advanced workflow #9 · one sheet, four panels, one woman"))
+    await d.say(4)
+    await d._after_voice(0.2)
+    await cp_show(d, cp_image(cp_preview(page37), "Today: six panels, a balloon in each"))
+    await d.say(5)
+    await d.say(6)
+    await d._after_voice(0.2)
+    await cp_show(d,
+               sb_card("The workflow", [("1. One prompt", "four pages in a batch"), ("2. MOSS Text Check", "keeps the best page"),
+                                        ("3. x2 and a light redraw", "2304 x 4096"), ("4. MOSS Storyboard Split", "the six panels")]))
+    await d.say(7)
+    await d._after_voice(0.4)
+    await d.js("() => window.__hv.hide()")
+
+    # 3. the base, node by node
+    await d.say(8)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.camera([loader], 900, pad=200, top=60)
+    await d.say(9)
+    for w in ("unet_name", "clip_name", "vae_name"):
+        await basic_point(d, loader, w)
+        await d.hold(0.8)
+    await d._after_voice(0.1)
+    await d.camera({"box": CP_BOX_BASE}, 900, pad=60, top=60)
+    enh = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+    await up_set(d, enh, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await d.say(10)
+    await basic_link(d, loader, "CLIP", enh, "clip", 800)
+    await basic_point(d, enh, "mode")
+    await d._after_voice(0.1)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await up_set(d, latent, {"control_after_generate": "fixed"})
+    await d.camera([latent], 900, pad=200, top=60)
+    await d.say(11)
+    await basic_point(d, latent, "aspect_ratio", {"aspect_ratio": "custom"})
+    await d.hold(0.4)
+    await basic_point(d, latent, "custom_width", {"custom_width": 1152})
+    await d.hold(0.4)
+    await basic_point(d, latent, "custom_height", {"custom_height": 2048})
+    await d._after_voice(0.1)
+    await d.say(12)
+    await basic_point(d, latent, "batch_size", {"batch_size": 4})
+    await d._after_voice(0.1)
+    await d.say(13)
+    await basic_point(d, latent, "seed", {"seed": CP_SEED})
+    await d._after_voice(0.1)
+    await d.camera({"box": CP_BOX_BASE}, 900, pad=60, top=60)
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    await d.say(14)
+    async with d.fast(3.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enh, "positive", "positive"), (enh, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae")):
+            await basic_link(d, a, out, ks, inp, 650)
+    await d._after_voice(0.1)
+    turbo = await basic_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0})
+    await d.say(15)
+    await basic_link(d, turbo, "turbo", ks, "turbo", 800)
+    await basic_point(d, turbo, "lora_name")
+    await d.hold(0.6)
+    await basic_point(d, turbo, "steps")
+    await d.hold(0.4)
+    await basic_point(d, turbo, "cfg")
+    await d._after_voice(0.1)
+    pages = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["pages"])
+    await up_set(d, pages, {"filename_prefix": "MOSS/HaDeS_MOSS_comic_page_draft_%seed%"})
+    await d.say(16)
+    await basic_link(d, ks, "image", pages, "images", 800)
+    await basic_point(d, pages, "filename_prefix")
+    await d._after_voice(0.1)
+
+    # 4. writing the page
+    await pl_size(d, enh, 460, 560)
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(17)
+    await d._after_voice(0.1)
+    await pe_type(d, enh, "idea", parts[0], paste=True)
+    await d.js("(h) => window.__hv.show(h)", cp_prompt_card(parts, 0, True))
+    await d.say(18)
+    await d._after_voice(0.1)
+    for i, line in ((1, 19), (2, 20), (3, 21)):
+        await pe_type(d, enh, "idea", parts[i], paste=True, append=True)
+        await cp_show(d, cp_prompt_card(parts, i, True))
+        await d.say(line)
+        await d._after_voice(0.1)
+    await d.say(22)
+    await d._after_voice(0.1)
+    await d.say(23)
+    await d._after_voice(0.1)
+    await pe_type(d, enh, "idea", parts[4], paste=True, append=True)
+    await cp_show(d, cp_prompt_card(parts, 4, True))
+    await d.say(24)
+    await d._after_voice(0.1)
+    await d.say(25)
+    await d._after_voice(0.1)
+    await pe_type(d, enh, "idea", parts[5], paste=True, append=True)
+    await cp_show(d, cp_prompt_card(parts, 5, True))
+    await d.say(26)
+    await d._after_voice(0.2)
+    typed = await d.js("([id]) => window.__hv.widget(id, 'idea').value", [enh])
+    if typed != "".join(parts):
+        print(f"WARNING: the idea box holds {typed!r}", flush=True)
+    await d.js("() => window.__hv.hide()")
+
+    # 5. first run: four pages
+    await d.camera({"box": CP_BOX_BASE}, 900, pad=60, top=60)
+    await d.say(27)
+    t1, o1 = await sb_run(d, [pages])
+    await d.say(28)
+    await d._after_voice(0.2)
+    await d.js("(h) => window.__hv.show(h)", cp_pages(o1[pages], ["page 1", "page 2", "page 3", "page 4"],
+                                                      f"Seed {CP_SEED} · four pages · {t1:.1f} s", h=1000))
+    await d._after_voice(0.3)
+    await cp_show(d, cp_image(o1[pages][0], "Page 1 · 1152 x 2048"))
+    await d.say(29)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(30)
+    await d._after_voice(0.1)
+
+    # 6. MOSS Text Check
+    await d.camera({"box": [-260, -60, 2400, 1300]}, 900, pad=60, top=60)
+    check = await basic_add(d, "HaDeSMossTextCheck", "MOSS Text Check", P["check"])
+    await d.say(31)
+    await basic_link(d, ks, "image", check, "image", 800)
+    await d._after_voice(0.1)
+    await d.say(32)
+    await basic_link(d, loader, "CLIP", check, "clip", 900)
+    await d._after_voice(0.1)
+    await d.say(33)
+    await basic_link(d, enh, "draft", check, "layout", 900)
+    await d._after_voice(0.1)
+    await d.camera([check], 900, pad=200, top=60)
+    await d.say(34)
+    x, y = await d.js("([id, n]) => window.__hv.slot(id, n, true)", [check, "best_image"])
+    await d.move(x, y)
+    await d._after_voice(0.1)
+    report = await basic_add(d, "PreviewAny", "Preview as Text", P["report"])
+    await pl_size(d, report, 420, 360)
+    await d.say(35)
+    await basic_link(d, check, "report", report, "source", 800)
+    await d._after_voice(0.1)
+
+    # 7. the page at x2
+    await d.camera({"box": [1300, -60, 3300, 1300]}, 900, pad=60, top=60)
+    up = await basic_add(d, "ImageScale", "Upscale Image", P["up"])
+    await up_set(d, up, {"upscale_method": "lanczos", "width": 2304, "height": 4096, "crop": "disabled"})
+    await d.say(36)
+    await basic_link(d, check, "best_image", up, "image", 900)
+    await basic_point(d, up, "upscale_method")
+    await d.hold(0.4)
+    await basic_point(d, up, "width")
+    await d.hold(0.4)
+    await basic_point(d, up, "height")
+    await d._after_voice(0.1)
+    await d.camera({"box": CP_BOX}, 900, pad=60, top=60)  # the loader is far left: wires need it on screen
+    enc = await basic_add(d, "VAEEncode", "VAE Encode", P["enc"])
+    await d.say(37)
+    await basic_link(d, up, "IMAGE", enc, "pixels", 800)
+    await basic_link(d, loader, "VAE", enc, "vae", 900)
+    await d._after_voice(0.1)
+    ks2 = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks2"])
+    await d.say(38)
+    async with d.fast(3.0):
+        for a, out, inp in ((loader, "MODEL", "model"), (enh, "positive", "positive"), (enh, "negative", "negative"),
+                            (enc, "LATENT", "latent_image"), (latent, "seed", "seed"), (loader, "VAE", "vae"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, ks2, inp, 650)
+    await d._after_voice(0.1)
+    await d.camera([ks2], 900, pad=200, top=60)
+    await d.say(39)
+    await basic_point(d, ks2, "denoise", {"denoise": 0.3})
+    await d.hold(0.5)
+    await basic_point(d, ks2, "denoise_mode", {"denoise_mode": "exact"})
+    await d._after_voice(0.1)
+    await d.camera({"box": CP_BOX}, 900, pad=60, top=60)
+    page = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["page"])
+    await up_set(d, page, {"filename_prefix": "MOSS/HaDeS_MOSS_comic_page_%seed%"})
+    await d.say(40)
+    await basic_link(d, ks2, "image", page, "images", 800)
+    await d._after_voice(0.1)
+
+    # 8. the panels apart
+    split = await basic_add(d, "HaDeSMossStoryboardSplit", "MOSS Storyboard Split", P["split"])
+    await up_set(d, split, {"rows": 3, "columns": 2, "mode": "find gutters", "trim": 2})
+    await d.say(41)
+    await basic_link(d, ks2, "image", split, "image", 800)
+    await d._after_voice(0.1)
+    await d.camera([split], 900, pad=200, top=60)
+    await d.say(42)
+    await basic_point(d, split, "rows")
+    await d.hold(0.4)
+    await basic_point(d, split, "columns")
+    await d.hold(0.4)
+    await basic_point(d, split, "mode")
+    await d._after_voice(0.1)
+    await d.camera({"box": CP_BOX}, 900, pad=60, top=60)
+    panels = await basic_add(d, "SaveImage", "Save Image", P["panels"])
+    await up_set(d, panels, {"filename_prefix": "MOSS/HaDeS_MOSS_comic_page_panel"})
+    await d.say(43)
+    await basic_link(d, split, "panels", panels, "images", 800)
+    await d._after_voice(0.1)
+
+    # 9. second run
+    await d.say(44)
+    t2, o2 = await sb_run(d, [page, panels])
+    await d._after_voice(0.1)
+    await d.camera([check, report], 900, pad=60, top=60)
+    rep = await pl_text(d, report)
+    print(f"second run {t2:.2f} s; report: {rep.splitlines()[:1]}", flush=True)
+    if "6/6 exact | passed | best of 4: image 1" not in rep:
+        print("WARNING: line 46 says 6/6 exact, passed, best of 4: image 1", flush=True)
+    await d.say(45)
+    await d._after_voice(0.3)
+    await d.js("(h) => window.__hv.show(h)", cp_image(o2[page][0], "The final page · 2304 x 4096"))
+    await d.say(46)
+    await d._after_voice(0.3)
+    await cp_show(d, sb_grid(o2[panels], [str(i) for i in range(1, 7)], "The six panels", w=470, cols=3))
+    await d.say(47)
+    await d._after_voice(0.3)
+    await cp_show(d, sb_card("The whole workflow, RTX 5090", [("Four pages + check + x2 + panels", "about 1 minute"),
+                                                               ("This take: first run", f"{t1:.1f} s"), ("This take: second run", f"{t2:.1f} s")],
+                             "Models loaded; measured in tools/RESULTS.md"))
+    await d.say(48)
+    await d._after_voice(0.3)
+
+    # 10. the figures
+    await cp_show(d, sb_card("Measured: 24 test pages", [("2 stories · tall and wide · 6 seeds", "24 pages"),
+                                                          ("Clean grid, six panels in order", "24 of 24")]))
+    await d.say(49)
+    await d.say(50)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("Measured: 144 balloons", [("Exactly the right words (full size, by eye)", "143 of 144"),
+                                                         ("The miss", "\"Ship saved.\" + \"Roon Tea cold.\"")]))
+    await d.say(51)
+    await d.say(52)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("MOSS Text Check and the x2 pass", [("Pages passed", "23 of 24"), ("The \"Roon\" page", "not passed"),
+                                                                  ("Balloons kept after x2", "48 of 48")]))
+    await d.say(53)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 11. limits
+    await d.say(54)
+    await d._after_voice(0.2)
+    await d.js("(h) => window.__hv.show(h)", cp_image(fd_data(CP_DIR / "idarn_panel5.png"), "Seed 11 · panel 5 · \"Idarn.\": an extra balloon",
+                                                      h=1050))
+    await d.say(55)
+    await d.say(56)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([latent], 900, pad=200, top=60)
+    await d.say(57)
+    await basic_point(d, latent, "seed")
+    await d._after_voice(0.1)
+    await d.say(58)
+    await d._after_voice(0.2)
+
+    # 12. manga on Sakuga8: four changes
+    await d.camera({"box": CP_BOX}, 900, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               sb_card("Manga: the same workflow, four changes", [("1. Model", "HaDeS MOSS Sakuga8"), ("2. Turbo LoRA", "removed"),
+                                                                  ("3. Both KSamplers", "8 steps · CFG 3.5 · shift 9"),
+                                                                  ("4. Prompt", "manga page · manga speech balloon")]))
+    await d.say(59)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([loader], 900, pad=200, top=60)
+    await d.say(60)
+    await basic_point(d, loader, "unet_name", {"unet_name": ST_MODEL})
+    await d._after_voice(0.1)
+    await d.camera([turbo, ks], 900, pad=160, top=60)
+    await d.say(61)
+    x, y = await d.js("([id]) => window.__hv.screen(id, window.__hv.node(id).size[0] / 2, -14)", [turbo])
+    await d.move(x, y)
+    await d.hold(0.5)
+    await d.js("([id]) => { const a = window.__hv.app(); a.graph.remove(window.__hv.node(id)); a.graph.setDirtyCanvas(true, true); }", [turbo])
+    await d._after_voice(0.1)
+    await d.camera([ks], 900, pad=200, top=60)
+    await d.say(62)
+    for w_, v in CP_MANGA_KS.items():
+        await basic_point(d, ks, w_, {w_: v})
+        await d.hold(0.3)
+    await up_set(d, ks2, CP_MANGA_KS)
+    await d._after_voice(0.1)
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(63)
+    await pe_type(d, enh, "negative", CP_NEG, paste=True)
+    await d._after_voice(0.1)
+    await pe_type(d, enh, "idea", manga_prompt, paste=True)
+    await d.js("(h) => window.__hv.show(h)", cp_prompt_card([manga_prompt], 0, True))
+    await d.say(64)
+    await d.say(65)
+    await d.say(66)
+    await d._after_voice(0.1)
+    await d.say(67)
+    await d._after_voice(0.2)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([latent], 900, pad=200, top=60)
+    await basic_point(d, latent, "seed", {"seed": CP_MANGA_SEED})
+
+    # 13. the manga run
+    await d.camera({"box": CP_BOX}, 900, pad=60, top=60)
+    await d.say(68)
+    t4, o4 = await sb_run(d, [page])
+    await d.camera([check, report], 900, pad=60, top=60)
+    rep4 = await pl_text(d, report)
+    print(f"manga run {t4:.2f} s; report: {rep4.splitlines()[:1]}", flush=True)
+    if "6/6 exact | passed" not in rep4:
+        print("WARNING: line 71 says six out of six, passed", flush=True)
+    await d.say(69)
+    await d._after_voice(0.2)
+    await d.js("(h) => window.__hv.show(h)", cp_image(o4[page][0], f"Seed {CP_MANGA_SEED} · HaDeS MOSS Sakuga8 · {t4:.0f} s"))
+    await d.say(70)
+    await d.say(71)
+    await d._after_voice(0.3)
+    await cp_show(d, cp_image(fd_data(CP_DIR / "mednight_panel1.png"), "Text Check read this as exact: \"mednight\"", h=1000))
+    await d.say(72)
+    await d._after_voice(0.3)
+    await cp_show(d, cp_image(cp_preview(CP_DIR.parent.parent / "comfy_output/MOSS/manga_pilot/bw_42_00001_.png"),
+                              "\"Black and white manga\" · the jacket and scarf kept their colours"))
+    await d.say(73)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 14. your own page
+    await d.camera([enh], 900, pad=120, top=60)
+    await d.say(74)
+    await d._after_voice(0.1)
+    await d.say(75)
+    await d._after_voice(0.1)
+
+    # 15. recap
+    await d.camera([enh, latent], 900, pad=80, top=60)
+    await d.say(76)
+    await d._after_voice(0.1)
+    await d.camera([check, report], 900, pad=80, top=60)
+    await d.say(77)
+    await d._after_voice(0.1)
+    await d.camera([up, enc, ks2, split], 900, pad=80, top=60)
+    await d.say(78)
+    await d._after_voice(0.1)
+
+    # 16. download and goodbye
+    await d.camera({"box": CP_BOX}, 900, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)",
+               '<div style="color:#fff;text-align:center;max-width:1400px">'
+               '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (links in the description)</div>'
+               '<div style="font:700 42px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Comic Page.json</div>'
+               '<div style="font:700 42px Segoe UI,sans-serif;margin-top:10px">HaDeS MOSS Suite - Manga Page.json</div>'
+               '<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">HaDeS MOSS Suite 1.1.0 or later'
+               ' · Turbo 8-steps v2.0 · HaDeS MOSS Sakuga8</div></div>')
+    await d.say(79)
+    await d._after_voice(0.3)
+    await cp_show(d, f'<div style="display:flex;align-items:center;gap:60px;margin-top:30px">'
+                     f'<img src="{cp_preview(page37)}" style="height:820px;border-radius:6px"><img src="{cp_preview(manga23)}" style="height:820px;border-radius:6px">'
+                     '<div style="color:#fff;max-width:560px"><div style="font:900 68px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+                     '<div style="font:600 32px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">A comic page with speech balloons, from one prompt</div>'
+                     '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:40px">Workflows, Suite and models: links in the description</div></div></div>')
+    await d.say(80)
+    await d.say(81)
+    await d.end(1.5)
+    print(f"times: drafts {t1:.2f} s, whole comic {t2:.2f} s, manga {t4:.2f} s", flush=True)
+
+
+comic_page_video.prepare = cp_prepare
+
+# ---- end adv_comic_page ----
+
+
 # ---- install_tour ----
 
 IT_LINES = [
@@ -13196,7 +13758,8 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "install_tour": (None, install_tour, IT_LINES),
           "prompt_library": (None, prompt_library_video, PL_LINES),
           "adv_storyboard": (None, storyboard_video, SB_LINES),
-          "adv_storyboard_video": (SBV_FILE, storyboard_to_video, SBV_LINES)}
+          "adv_storyboard_video": (SBV_FILE, storyboard_to_video, SBV_LINES),
+          "adv_comic_page": (None, comic_page_video, CP_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
