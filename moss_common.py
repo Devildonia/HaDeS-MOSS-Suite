@@ -78,6 +78,16 @@ def node_signature(prompt, node_id, _memo=None):
     return sig
 
 
+def full_path(folder, name):
+    """folder_paths.get_full_path, None instead of a ValueError for a name it cannot join (another drive on Windows, a NUL), as
+    names read from file metadata can be (audit ed91888 M27)."""
+    import folder_paths  # imported where used, as file_sig does
+    try:
+        return folder_paths.get_full_path(folder, name)
+    except (ValueError, TypeError):
+        return None
+
+
 def record_info(prompt, node_id, info):
     """Called after a HaDeS node runs (the wrapper in __init__.py): keeps its HADES_META under its signature."""
     meta = parse_info_meta(info) if isinstance(info, str) else None
@@ -91,8 +101,14 @@ def record_info(prompt, node_id, info):
 
 
 def recorded_info(prompt, node_id, memo=None):
-    """The HADES_META a node of this workflow wrote when it ran with these inputs, or None."""
-    return _INFO_REGISTRY.get(node_signature(prompt, node_id, memo))
+    """The HADES_META a node of this workflow wrote when it ran with these inputs, or None. A read keeps it among the newest
+    (least recently used out first): a node ComfyUI serves from its cache records nothing, and was evicted after about a
+    thousand other infos in a long session (audit ed91888 M1)."""
+    key = node_signature(prompt, node_id, memo)
+    meta = _INFO_REGISTRY.get(key)
+    if meta is not None:
+        _INFO_REGISTRY.move_to_end(key)
+    return meta
 
 
 def wrap_for_registry(cls):
@@ -422,6 +438,9 @@ def check_compatible(names_ws):
     layers. A weight present in one model only is an error: the mergers and the Extractor used to skip it without a word, so a
     model missing a projection merged as if it were complete (audit 0.9.9 M6)."""
     (name0, ws0), rest = names_ws[0], names_ws[1:]
+    for name, ws in names_ws:
+        if "video_embedder.weight" not in ws:  # the residual rescale and the layer map are MOSS-Image's (audit ed91888 M4)
+            raise ValueError(f"HaDeS MOSS Merger: {name} is not a MOSS-Image model (no video_embedder.weight).")
     n_layers = count_layers(ws0.keys())
     for name, ws in rest:
         if count_layers(ws.keys()) != n_layers:

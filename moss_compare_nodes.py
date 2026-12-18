@@ -181,7 +181,7 @@ def build_sheet(panels, labels, footer, height=None):
     draw = ImageDraw.Draw(sheet)
     x = 0
     for p, label in zip(panels, labels):
-        sheet.paste(p, (x, head))
+        sheet.paste(p, (x, head), p if p.mode == "RGBA" else None)  # transparency kept (audit ed91888 M14)
         draw.text((x + PAD, PAD), fit(draw, label, f_label, p.width - 2 * PAD), fill="black", font=f_label)
         x += p.width + GAP
     for k, line in enumerate(foot_lines):
@@ -190,7 +190,7 @@ def build_sheet(panels, labels, footer, height=None):
 
 
 def to_pil(t):
-    return Image.fromarray(np.clip(255.0 * t.cpu().numpy(), 0, 255).astype(np.uint8))
+    return Image.fromarray(np.clip(255.0 * t.float().cpu().numpy(), 0, 255).astype(np.uint8))
 
 
 class HaDeSMossCompareSheet:

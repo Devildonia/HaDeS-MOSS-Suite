@@ -213,9 +213,16 @@ def parse_caption(text):
     obj = first_json(text)
     if obj and isinstance(obj.get("caption"), str):
         return obj["caption"].strip()  # may be empty: the caller rejects it
-    # no JSON: the answer itself, without a leading "Caption:" label or quotes
-    plain = re.sub(r"^\W*(caption|prompt)\W*:\s*", "", text.strip(), flags=re.IGNORECASE)
+    # no JSON: the answer itself, without a think block, code fences, a leading "Caption:" label or quotes (audit ed91888 M30)
+    plain = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.DOTALL)
+    plain = re.sub(r"```[a-zA-Z]*", "", plain)
+    plain = re.sub(r"^\W*(caption|prompt)\W*:\s*", "", plain.strip(), flags=re.IGNORECASE)
     return plain.strip().strip('"').strip()
+
+
+def txt(v):
+    """A JSON value as text: null is empty, not "None" (audit ed91888 M24)."""
+    return "" if v is None else str(v)
 
 
 def fit_draft(obj, width, height):
@@ -250,14 +257,14 @@ def fit_draft(obj, width, height):
 
     def drop(it, reason):
         label = it.get("label") if it.get("label") in ("object", "character", "text") else "object"
-        if label == "text" and not str(it.get("text", "")).strip():
+        if label == "text" and not txt(it.get("text")).strip():
             label = "object"  # a text item placed back without its text would fail the compiler (text: "")
-        entry = {"label": label, "caption": str(it.get("caption", "")).strip() or str(it.get("text", "")).strip() or label}
-        if str(it.get("text", "")).strip():
-            entry["text"] = str(it["text"])
+        entry = {"label": label, "caption": txt(it.get("caption")).strip() or txt(it.get("text")).strip() or label}
+        if txt(it.get("text")).strip():
+            entry["text"] = txt(it["text"])
         dropped.append({**entry, "reason": reason})
 
-    for i, it in enumerate(obj.get("items") or []):
+    for i, it in enumerate(obj.get("items") if isinstance(obj.get("items"), list) else []):  # (audit ed91888 M31)
         if not isinstance(it, dict):
             continue
         box = it.get("bbox") or it.get("bbox_2d")
@@ -277,16 +284,16 @@ def fit_draft(obj, width, height):
             drop(it, "box outside the canvas")
             continue
         label = it.get("label") if it.get("label") in ("object", "character", "text") else "object"
-        item = {"label": label, "caption": str(it.get("caption", "")).strip() or str(it.get("text", "")).strip() or label, "bbox": clamped}
+        item = {"label": label, "caption": txt(it.get("caption")).strip() or txt(it.get("text")).strip() or label, "bbox": clamped}
         if label == "text":
-            if not str(it.get("text", "")).strip():
+            if not txt(it.get("text")).strip():
                 notes.append(f"text item {i} has no text, kept as object")
                 item["label"] = "object"
             else:
-                item["text"] = str(it["text"])
+                item["text"] = txt(it["text"])
         for k in ("tags", "palette"):
             if isinstance(it.get(k), list):
-                item[k] = [str(v) for v in it[k] if str(v).strip()]
+                item[k] = [str(v) for v in it[k] if v is not None and str(v).strip()]
         items.append(item)
     if not items and not dropped:
         raise ValueError("MOSS Prompt Enhancer: the layout answer has no usable items")
@@ -521,7 +528,7 @@ class HaDeSMossPromptEnhancer:
                            + (" | torch decode fallback" if fallback else "") + "".join(f"\nnote: {n}" for n in notes),
                            "prompt_enhancer", mode=mode, width=width, height=height, image=bool(images), decode_fallback=fallback, notes=notes,
                            prompt=prompt, negative=neg_text, edit_format=edit_format,
-                           random_brief=list(brief) if brief else None, **style_meta)
+                           random_brief=list(brief) if brief else None, seed=int(seed), **style_meta)
         return {"ui": {"text": [prompt]}, "result": (*outputs(prompt), prompt, draft, width, height, info)}
 
 

@@ -4670,3 +4670,14 @@ it is on (as good as 4, a little faster, no ring), feather 16 (the only value ru
   with standard widgets (seed raised with its arrow, ran: the inpaint branch's 10 nodes came from the cache); the workflow saved,
   the page reloaded and loaded again with all values of both nodes; Nodes 2.0 / Vue (same fading, seed typed into its field,
   ran, the inpaint branch cached again). Not checked: manual resizing by dragging.
+
+## Outside audit of ed91888: checks after the fixes (2026-12-18)
+
+- AnyPaint example re-run on the clean 8189 after the LoRA loading changed to one read per file (`apply_lora`): the inpaint is
+  pixel for pixel the pilot's crop3/desk/7 image again (mean abs diff 0.0, max 0.0).
+- UI on frontend 1.59.6: CFG number box on MOSS AnyPaint opened on a first and a second click, 2.5 typed and kept (classic
+  HaDeS view); the per-node widget switch shows greyed out while the global standard-widgets setting is on; Layout Editor box
+  text edited in its dialog and kept in the draft, height fixed in the HaDeS view and free in the standard view (1500 px kept);
+  Layout Editor in Nodes 2.0 shows the selected box's rows in full. Not checked by eye: the LoRA picker (it lists the user's
+  LoRA names), two quick + ADD LORA clicks.
+- Tests: suite 186 (2 skipped), AnyPaint 9, detailer 24, audit fixes 12, the other test files, widgets 20: all pass.

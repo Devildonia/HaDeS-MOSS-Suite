@@ -27,7 +27,7 @@ import nodes
 
 from .moss_common import decode_fitting, file_sig, format_info
 from .moss_detailer_nodes import blur, crop_region, sample_size, scale
-from .moss_lora_nodes import load_lora_patches
+from .moss_lora_nodes import apply_lora
 from .moss_sampler_nodes import with_shift
 
 ALIGN = 16             # MOSS-Image latent pixel: 16 x 16 image pixels
@@ -78,7 +78,7 @@ def prepare_canvas(source, mask, left, top, right, bottom, reference_edge, seam)
     source = source[..., :3].detach().float().clamp(0, 1)
     batch, sh, sw, _ = source.shape
     cw, ch = align_up(sw + left + right), align_up(sh + top + bottom)
-    m = (resize_mask(mask, sh, sw) > 0.5).float() if mask is not None else torch.zeros(batch, sh, sw, device=source.device)
+    m = (resize_mask(mask.to(source.device), sh, sw) > 0.5).float() if mask is not None else torch.zeros(batch, sh, sw, device=source.device)
     if m.shape[0] == 1 and batch > 1:
         m = m.expand(batch, -1, -1)
     if m.shape[0] != batch:
@@ -92,7 +92,8 @@ def prepare_canvas(source, mask, left, top, right, bottom, reference_edge, seam)
         canvas[top:top + sh, left:left + sw] = pixels
         gen = torch.ones((ch, cw), dtype=torch.float32, device=source.device)
         gen[top:top + sh, left:left + sw] = m[b]
-        if not bool(gen.any()):
+        # the strip that rounds the canvas up to 16 px is not something to draw by itself (audit ed91888 M15)
+        if max(left, top, right, bottom) == 0 and not bool(m[b].any()):
             raise ValueError("MOSS AnyPaint: nothing to redraw: the mask has no white pixels and there is no padding")
         g = gen.detach().cpu().numpy() > 0.5
         reference = canvas.copy()
@@ -219,7 +220,7 @@ class HaDeSMossAnyPaint:
             },
             "optional": {
                 "crop_size": ("INT", {"advanced": True, "default": 0, "min": 0, "max": 2048, "step": 16,
-                                      "tooltip": "0 = off. For a small mask on a large picture: the area round the mask is cut out, painted with its long "
+                                      "tooltip": "0 = off. Needs a mask and no padding (else the whole canvas is painted, info says so). For a small mask on a large picture: the area round the mask is cut out, painted with its long "
                                                  "side at this size (a larger area at its own size) and pasted back with a soft edge; the rest stays "
                                                  "exactly as it was. Then describe only what is in the crop in the prompt. 1024 on twelve 2048 / 3072 px "
                                                  "pictures: 21 of 24 objects drawn against 10 of 24 on the whole canvas, about 10 s against 45 s "
@@ -253,11 +254,9 @@ class HaDeSMossAnyPaint:
         if min(left, top, right, bottom) < 0:
             raise ValueError("MOSS AnyPaint: the padding cannot be negative")
         sampler_name, scheduler = "euler", "simple"
-        load_lora_patches(anypaint_lora, model)
-        model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, anypaint_lora, lora_strength)[0]
+        model = apply_lora(model, anypaint_lora, lora_strength)
         if turbo is not None and turbo["strength"] != 0.0 and turbo.get("enabled", True):
-            load_lora_patches(turbo["lora_name"], model)
-            model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, turbo["lora_name"], turbo["strength"])[0]
+            model = apply_lora(model, turbo["lora_name"], turbo["strength"])
             steps, cfg, sampler_name, scheduler = turbo["steps"], turbo["cfg"], turbo["sampler_name"], turbo["scheduler"]
             if turbo.get("shift"):
                 model = with_shift(model, float(turbo["shift"]))
@@ -268,7 +267,9 @@ class HaDeSMossAnyPaint:
         sh, sw = int(image.shape[1]), int(image.shape[2])
         crops, tiles = [], None
         if crop_size > 0 and mask is not None and max(left, top, right, bottom) == 0:
-            m_full = (resize_mask(mask, sh, sw) > 0.5).float()
+            m_full = (resize_mask(mask.cpu(), sh, sw) > 0.5).float()  # the crops are built on the CPU (audit ed91888 A4)
+            if m_full.shape[0] not in (1, image.shape[0]):  # as prepare_canvas (audit ed91888 M18)
+                raise ValueError(f"MOSS AnyPaint: the mask has {m_full.shape[0]} images for {image.shape[0]} source images; give one mask or one per image")
             outs, gens = [], []
             for b in range(image.shape[0]):
                 mb = m_full[min(b, m_full.shape[0] - 1)]
@@ -317,6 +318,10 @@ class HaDeSMossAnyPaint:
             text += f"\n  image {c['image']}: crop {c['crop']} painted at {c['sampled'][0]}x{c['sampled'][1]}"
         if crops:
             extra.update(crop_size=int(crop_size), crop_factor=float(crop_factor), feather=int(feather), crops=crops)
+        if crop_size > 0 and not crops:
+            why = "padding is set" if max(left, top, right, bottom) > 0 else "no mask is connected"
+            text += f"\nnote: crop_size {crop_size} not used ({why}): the whole canvas was painted"
+            extra.update(crop_ignored=why)
         if tiles:
             text += f" | {tiles}"
         info = format_info(text, "anypaint", source=[sw, sh], canvas=[W, H], padding=[left, top, right, bottom], drawn_pct=round(drawn, 2),

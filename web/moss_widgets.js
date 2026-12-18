@@ -382,6 +382,11 @@ export function hideHadesTooltip() {
 // CLASSIC COMFYUI THEME / VANILLA TOGGLE ENGINE
 // =============================================================================
 // The HaDeS.MOSS.ClassicUI setting calls setGlobalClassicUI with its stored value when it is registered, before any node exists
+// a node's Python tooltip is plain text: escaped, a "<" in it is shown, not read as HTML (audit ed91888 M36)
+export function escapeTooltip(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
 export function isNodeClassicUI(node) {
     if (window._hadesMossGlobalClassicUI) return true;
     return Boolean(node?.flags?.classic_ui);
@@ -523,8 +528,14 @@ export function enableNodeHeaderIcon(node, options = {}) {
 
         if (Array.isArray(menuOptions)) {
             const isClassic = isNodeClassicUI(this);
+            // the global setting wins over a node's own choice (audit ed91888 A9): a per-node switch would leave the node half
+            // in each view and come back standard after a reload
+            const globalClassic = Boolean(window._hadesMossGlobalClassicUI);
             const subOptions = [
-                {
+                globalClassic ? {
+                    content: "Standard widgets are on for every node (Settings > HaDeS MOSS Suite)",
+                    disabled: true,
+                } : {
                     content: isClassic ? "Use HaDeS widgets" : "Use standard ComfyUI widgets",
                     callback: () => {
                         setNodeClassicUI(this, !isClassic, false, true);
@@ -966,7 +977,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
         displayNames = null,
         isDisabled = null,
         isDimmed = null, // drawn faded but still editable (e.g. a value another input overrides)
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
 
     const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
@@ -1107,7 +1118,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
         zeroLabel = null,
         marker = null,
         isDimmed = null, // drawn faded but still editable (e.g. a value another input overrides)
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
 
     const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
@@ -1301,7 +1312,9 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
                     return true;
                 }
 
-                if (mx >= z.track.x && mx <= z.track.x + z.track.w) {
+                // the number between - and +: its own box when the row has a rail (track is then the rail), else the track
+                const box = z.hasRail ? z.numBox : z.track;
+                if (mx >= box.x && mx <= box.x + box.w) {
                     this._dragStartX = mx;
                     this._dragStartVal = Number(backingWidget.value) ?? defaultVal;
                     this._didDrag = false;
@@ -1387,7 +1400,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
         isDisabled = null,
         isDimmed = null, // drawn faded but still editable (e.g. a value another input overrides)
         disabledText = "",
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
 
     const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";
@@ -1467,11 +1480,13 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
                 if (app.canvas) {
                     app.canvas.prompt(
                         promptTitle,
-                        String(backingWidget.value || ""),
+                        String(backingWidget.value ?? ""),
                         (val) => {
                             if (numeric) {
                                 const parsed = Number.parseInt(String(val ?? "").trim(), 10);
-                                if (!Number.isNaN(parsed)) setWidgetValue(backingWidget, Math.max(0, parsed), n);
+                                // the input's own range, as ComfyUI validates it (audit ed91888 M35)
+                                const lo = backingWidget.options?.min ?? 0, hi = backingWidget.options?.max ?? Number.MAX_SAFE_INTEGER;
+                                if (!Number.isNaN(parsed)) setWidgetValue(backingWidget, Math.max(lo, Math.min(hi, parsed)), n);
                                 return;
                             }
                             setWidgetValue(backingWidget, String(val ?? "").trim(), n);
@@ -1494,7 +1509,7 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
         label = backingWidget?.name || "",
         onText = "ENABLED",
         offText = "DISABLED",
-        tooltip = config.tooltip || backingWidget?.tooltip || backingWidget?.options?.tooltip || "",
+        tooltip = config.tooltip || escapeTooltip(backingWidget?.tooltip || backingWidget?.options?.tooltip || ""),
     } = config;
 
     const plainTooltip = typeof tooltip === "string" ? tooltip.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : "";

@@ -135,7 +135,7 @@ class HaDeSMossDepthMap:
         return {
             "required": {
                 "image": ("IMAGE", {"tooltip": "The photo or render whose pose you want to keep."}),
-                "ckpt_name": (ckpt_list(), {"default": DEFAULT, "tooltip": "Depth Anything V2 in safetensors, from models/depth_anything: "
+                "ckpt_name": (ckpt_list(), {"default": DEFAULT if DEFAULT in ckpt_list() else ckpt_list()[0], "tooltip": "Depth Anything V2 in safetensors, from models/depth_anything: "
                                             "model.safetensors of depth-anything/Depth-Anything-V2-Large-hf (the one measured), saved as "
                                             f"{DEFAULT}. The Base-hf and Small-hf files work too."}),
                 "resolution": ("INT", {"default": 1024, "min": 64, "max": 4096, "step": 64,
@@ -164,6 +164,10 @@ class HaDeSMossDepthMap:
         device = comfy.model_management.get_torch_device()
         start = time.perf_counter()
         model = get_model(ckpt_name, path)
+        # room on the GPU for the weights (float32) and the activations, as ComfyUI's loaders make (audit ed91888 M12)
+        need = sum(p.numel() * p.element_size() for p in model.parameters()) * 2 if hasattr(model, "parameters") else 0
+        if need:
+            comfy.model_management.free_memory(need, device)
         try:
             model.to(device)  # inside: a move that fails half way still sends every weight back to RAM (audit 38b8f4f M5)
             with torch.no_grad():

@@ -3,6 +3,7 @@ tower; no YOLO, SAM or other detector file), redraws each on a crop at about 1 M
 "eyes" redraws only the eyes, found by Qwen inside each face's crop.
 Measured (tools/RESULTS.md, "Turbo face detailer"): the face pass costs about the VRAM of generating the image, whatever its size.
 Hands and eyes: RESULTS "Qwen as a hand and eye finder" and "Redrawing hands and eyes" (2026-12-10)."""
+import logging
 import re
 
 import torch
@@ -14,7 +15,7 @@ import nodes
 
 from .moss_common import decode_fitting, file_sig, format_info
 from .moss_enhancer_nodes import decode_fallback
-from .moss_lora_nodes import load_lora_patches
+from .moss_lora_nodes import apply_lora
 from .moss_sampler_nodes import with_shift
 
 FIND_FACES = ("Find every human face in this image. Answer only with a JSON list of boxes, one per face, as "
@@ -90,7 +91,7 @@ def find_faces(clip, image, question=None):
         ids = clip.generate(tokens, do_sample=False, max_length=MAX_ANSWER, temperature=1.0, top_k=50, top_p=1.0, min_p=0.0,
                             repetition_penalty=1.0, seed=0)
     answer = clip.decode(ids)
-    answer = answer.split("</think>")[-1].strip()
+    answer = re.sub(r"<think>.*?(</think>|$)", "", answer.split("</think>")[-1], flags=re.DOTALL).strip()  # (audit ed91888 M23)
     return answer, parse_boxes(answer, int(image.shape[2]), int(image.shape[1]))
 
 
@@ -234,8 +235,7 @@ class HaDeSMossFaceDetailer:
         plain_conditioning(positive, negative)
         sampler_name, scheduler = "euler", "simple"
         if turbo is not None and turbo["strength"] != 0.0 and turbo.get("enabled", True):
-            load_lora_patches(turbo["lora_name"], model)
-            model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, turbo["lora_name"], turbo["strength"])[0]
+            model = apply_lora(model, turbo["lora_name"], turbo["strength"])
             steps, cfg, sampler_name, scheduler = turbo["steps"], turbo["cfg"], turbo["sampler_name"], turbo["scheduler"]
             if turbo.get("shift"):  # the shift the turbo file asks for (Turbo Faithful: 9), as the MOSS KSampler uses it (audit 38b8f4f M3)
                 model = with_shift(model, float(turbo["shift"]))
@@ -254,7 +254,7 @@ class HaDeSMossFaceDetailer:
             answer, boxes = find_faces(clip, img, question)
             read = answer_read(answer, boxes)
             if read == "unreadable":
-                print(f"[HaDeS MOSS Face Detailer] image {b}: the text encoder's answer was not a list of boxes, no face redrawn: {answer[:120]!r}")
+                logging.warning(f"[HaDeS MOSS Face Detailer] image {b}: the text encoder's answer was not a list of boxes, no face redrawn: {answer[:120]!r}")
             order = sorted(range(len(boxes)), key=lambda i: -(boxes[i][2] - boxes[i][0]) * (boxes[i][3] - boxes[i][1]))
             out = img.clone()
             total = torch.zeros(H, W)

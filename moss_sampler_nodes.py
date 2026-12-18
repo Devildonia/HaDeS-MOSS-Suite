@@ -14,7 +14,7 @@ import nodes
 from comfy_extras.nodes_slg import SkipLayerGuidanceDiTSimple
 
 from .moss_common import decode_fitting, file_sig, format_info, parse_info_meta
-from .moss_lora_nodes import load_lora_patches, turbo_recipe
+from .moss_lora_nodes import apply_lora, turbo_recipe
 
 # single block, start / end of the negative-pass skip; "Base template" is SkipLayerGuidanceDiTSimple as the official
 # image_moss_image_base_t2i workflow sets it
@@ -156,7 +156,9 @@ def embedder_width(model):
     weight = getattr(emb, "weight", None)
     if weight is None or weight.ndim != 2:
         return None
-    width = int(weight.shape[1])
+    # in_features: the module's own width; after a run with a control adapter the cached weight can stay widened (3072 x 384) until
+    # ComfyUI unpatches it, which let a model without the adapter pass this check (audit ed91888 A2)
+    width = int(getattr(emb, "in_features", None) or weight.shape[1])
     for patch in getattr(model, "patches", {}).get(EMBEDDER_KEY, []):
         data = patch[1] if len(patch) > 1 else None
         if patch[0] == 0 or not (isinstance(data, tuple) and len(data) > 1 and data[0] in ("set", "diff")):
@@ -418,11 +420,10 @@ class HaDeSMossKSampler:
             raise ValueError("HaDeS MOSS KSampler: the image output is connected but no VAE is; connect the VAE input to decode.")
         if turbo is not None and (turbo["strength"] == 0.0 or not turbo.get("enabled", True)):
             turbo = None  # switched off or strength 0 applies nothing: sample with this node's own settings and record no turbo
-        if turbo is not None:  # the stock LoraLoaderModelOnly path, then the settings the LoRA was trained at
+        if turbo is not None:  # the stock LoraLoaderModelOnly patches, then the settings the LoRA was trained at
             # the core loads a LoRA for another model as nothing, with only a console warning; the few-step settings would then
-            # run on the untouched model and the metadata would name a turbo that was never applied
-            load_lora_patches(turbo["lora_name"], model)
-            model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, turbo["lora_name"], turbo["strength"])[0]
+            # run on the untouched model and the metadata would name a turbo that was never applied (apply_lora refuses it)
+            model = apply_lora(model, turbo["lora_name"], turbo["strength"])
             steps, cfg, sampler_name, scheduler, slg = turbo["steps"], turbo["cfg"], turbo["sampler_name"], turbo["scheduler"], "off"
             if flow_shift <= 0.0 and turbo.get("shift"):
                 flow_shift = float(turbo["shift"])  # auto: the shift the LoRA file asks for (Turbo Faithful 9); a set flow_shift wins
@@ -566,8 +567,7 @@ class HaDeSMossDraftPreview:
             if lora is None:
                 raise ValueError(f"HaDeS MOSS Draft Preview: {FAITHFUL_FILE} is not in models/loras. Download it from {FAITHFUL_URL} "
                                  "(the draft for a 25-step final needs it), or set final to 'turbo final' if your model already carries a turbo.")
-            load_lora_patches(lora, model)  # a LoRA for another model is an error here, not a silent no-op
-            model = nodes.LoraLoaderModelOnly().load_lora_model_only(model, lora, 1.0)[0]
+            model = apply_lora(model, lora, 1.0)  # a LoRA for another model is an error here, not a silent no-op
         check_control_adapter(model, positive, negative)
         m = with_shift(model, settings["shift"])
         out = nodes.common_ksampler(m, seed, steps, settings["cfg"], "euler", "simple", positive, negative, latent_image, denoise=1.0)[0]

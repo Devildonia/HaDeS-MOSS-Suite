@@ -78,13 +78,20 @@ async function fetchLoraNames() {
     try {
         const r = await api.fetchApi("/models/loras");
         if (r.ok) return await r.json();
-    } catch {}
+        console.warn(`[HaDeS MOSS] the LoRA list could not be read: HTTP ${r.status}`);
+    } catch (e) {
+        console.warn("[HaDeS MOSS] the LoRA list could not be read:", e);  // (audit ed91888 M42)
+    }
     return [];
 }
 
+let pickerRequest = 0;
 async function openLoraPicker(event, current, onPick) {
     closePicker();
+    const request = ++pickerRequest;
     const names = await fetchLoraNames();
+    if (request !== pickerRequest) return;  // a later click is opening its own picker (audit ed91888 A11)
+    closePicker();
     const T = HADES_THEME;
     const el = document.createElement("div");
     pickerEl = el;
@@ -161,8 +168,8 @@ async function openLoraPicker(event, current, onPick) {
         else if (e.key === "Escape") { closePicker(); e.preventDefault(); }
     });
     const outside = (e) => { if (!el.contains(e.target)) closePicker(); };
-    setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
-    el._cleanup = () => document.removeEventListener("pointerdown", outside, true);
+    const timer = setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);  // cancelled with the popup (audit ed91888 A10)
+    el._cleanup = () => { clearTimeout(timer); document.removeEventListener("pointerdown", outside, true); };
 
     const start = names.indexOf(current);
     if (start >= 0) active = start;
@@ -405,7 +412,7 @@ export function createMultiLoraWidget(node, backing, { groupKeys, groupColors, i
                 }
                 if (hit?.kind === "name" && rows[hit.i]?.name) {
                     const steps = fewStepSteps(rows[hit.i].name, n);
-                    showHadesTooltip(`<strong>${escapeHtml(rows[hit.i].name)}</strong>${steps ? `<br>Few-step LoRA: its metadata says ${steps} steps at CFG 1.` : ""}<br>Click to pick another.`,
+                    showHadesTooltip(`<strong>${escapeHtml(rows[hit.i].name)}</strong>${steps ? `<br>Few-step LoRA: its metadata says ${steps} steps at CFG ${fewStepCfg(rows[hit.i].name)}.` : ""}<br>Click to pick another.`,
                         event.clientX, event.clientY, HADES_THEME.accent);
                 } else if (hit?.kind === "groups") {
                     showHadesTooltip("<strong>Strength per layer group</strong><br>Opens the weights for each group of 6 layers and for the parts outside them; each multiplies the row's strength.",

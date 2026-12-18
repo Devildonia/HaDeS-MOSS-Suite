@@ -14,7 +14,7 @@ from PIL.PngImagePlugin import PngInfo
 import folder_paths
 from comfy.cli_args import args
 
-from .moss_common import file_sig, format_info, parse_info_meta, recorded_info, save_png
+from .moss_common import file_sig, format_info, full_path, parse_info_meta, recorded_info, save_png
 
 # sha256 per file, kept while the file is unchanged (same size and modification time) for this ComfyUI session
 _HASHES = {}
@@ -310,7 +310,7 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True, lora
             fields.append(("Model", f"merge: {name}"))
             notes.append(f"the model is a merge made in the workflow ({name}): no model hash")
             continue
-        path = folder_paths.get_full_path(folder, name)
+        path = full_path(folder, name)
         short = file_sha256(path)[:10] if (with_hashes and path) else None
         recorded = sigs.get((folder, name))
         if short and recorded == CONFLICT:
@@ -330,8 +330,11 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True, lora
             fields.append(("Model", stem(name)))
         else:
             if short:
-                lora_hashes.append(f"{stem(name)}: {short}")
-                hashes[f"lora:{stem(name)}"] = short
+                key = stem(name)
+                if hashes.get(f"lora:{key}", short) != short:  # same file name in another subfolder (audit ed91888 M2)
+                    key = os.path.splitext(str(name))[0].replace("\\", "/")
+                lora_hashes.append(f"{key}: {short}")
+                hashes[f"lora:{key}"] = short
     if ks and ks.get("denoise", 1.0) < 1.0:
         fields.append(("Denoising strength", f"{ks['denoise']:g}"))
         # two schedules can share denoise and shift: the mode, the first sigma and the steps run tell them apart (audit 1.0.4 B5)
@@ -400,6 +403,8 @@ def expand_tokens(prefix, metas, now=None):
               "cfg": f"{ks['cfg']:g}" if "cfg" in ks else "", "sampler": ks.get("sampler", ""), "width": ks.get("width", ""), "height": ks.get("height", "")}
     out = DATE_TOKEN.sub(lambda m: re.sub(r'[\\/:*?"<>|]+', "_", format_date(m.group(1), now)), prefix)
     for k, v in values.items():
+        if k in ("width", "height") and v == "":
+            continue  # folder_paths.get_save_image_path puts the image's own size there (audit ed91888 M3)
         out = out.replace(f"%{k}%", re.sub(r'[\\/:*?"<>|]+', "_", str(v)))
     return out
 

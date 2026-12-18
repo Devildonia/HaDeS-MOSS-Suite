@@ -7,6 +7,7 @@ import {
     drawRowLabel,
     drawRowSurface,
     hideHadesTooltip,
+    isNodeClassicUI,
     setWidgetValue,
     showHadesTooltip,
 } from "./moss_widgets.js";
@@ -108,8 +109,9 @@ export function openTextEditor(event, title, value, onApply, hint = "") {
     });
     // clicking outside applies, like leaving a text field
     const outside = (e) => { if (!el.contains(e.target)) apply(); };
-    setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
-    el._cleanup = () => document.removeEventListener("pointerdown", outside, true);
+    // added on the next tick (the click that opened the editor must not close it); cancelled with the popup (audit ed91888 A10)
+    const timer = setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+    el._cleanup = () => { clearTimeout(timer); document.removeEventListener("pointerdown", outside, true); };
     area.focus();
     area.select();
 }
@@ -192,6 +194,7 @@ export function attachDraftRun(node, importDraftIn) {
     node.onRemoved = function () {
         for (const [ev, fn] of listeners) api.removeEventListener(ev, fn);
         node._hadesDraftRun = null;
+        closeTextEditor();  // no popup left floating over the canvas (audit ed91888 A10)
         return origRemoved?.apply(this, arguments);
     };
 
@@ -255,7 +258,7 @@ export function createLayoutEditorWidget(node, backing) {
     const origOnResize = node.onResize;
     node.onResize = function (size) {
         origOnResize?.apply(this, arguments);
-        size[1] = this.computeSize()[1];
+        if (!isNodeClassicUI(this)) size[1] = this.computeSize()[1];  // standard view: free height (audit ed91888 M38)
     };
 
     // canvas rectangle for a widget width and draft size
@@ -672,9 +675,20 @@ export function createLayoutEditorWidget(node, backing) {
                 return true;
             }
             if (!p.draft) return false;
-            const d = p.draft;
-            const it = d.items[state.sel];
-            const edit = (title, value, apply, hint) => openTextEditor(event, title, value, (v) => { apply(v); write(d); }, hint);
+            let d = p.draft;
+            let it = d.items[state.sel];
+            const sel = state.sel, hadItem = it !== undefined, opened = backing.value;
+            const edit = (title, value, apply, hint) => openTextEditor(event, title, value, (v) => {
+                if (backing.value !== opened) {  // the draft changed while the editor was open: edit the current one (audit ed91888 A13)
+                    const fresh = read().draft;
+                    if (!fresh) return;
+                    d = fresh;
+                    it = d.items[sel];
+                    if (hadItem && it === undefined) return;  // its box is gone
+                }
+                apply(v);
+                write(d);
+            }, hint);
 
             switch (hit.kind) {
                 case "place":

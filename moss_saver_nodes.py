@@ -146,13 +146,14 @@ class HaDeSMossModelSaver:
         hms = precision == HMS
         if hms and clip is None:
             raise ValueError("MOSS Model Saver: HMS v1 calibrates on the model itself and needs the MOSS-Image text encoder: connect clip.")
+        # the output path first: a bad name fails now, not after minutes of HMS calibration (audit ed91888 M6)
+        full_output_folder, filename, counter, _, _ = folder_paths.get_save_image_path(model_prefix(filename_prefix), model_save_dir())
+        os.makedirs(full_output_folder, exist_ok=True)
         hms_out, hms_modules = {}, set()
         if hms:
             # before the lazy state dict below: sampling after it streamed the weights from disk on every call under dynamic VRAM
             hms_out, hms_modules = self._hms(model, clip, comfy.model_management.get_torch_device(), hms_steps, hms_cfg, hms_sampler,
                                              hms_scheduler)
-        full_output_folder, filename, counter, _, _ = folder_paths.get_save_image_path(model_prefix(filename_prefix), model_save_dir())
-        os.makedirs(full_output_folder, exist_ok=True)
 
         # Same path as comfy.sd.save_checkpoint: with dynamic VRAM the patches are applied at cast time and never
         # live in the raw state_dict, so the weights go through the lazy patching casters.
@@ -202,7 +203,9 @@ class HaDeSMossModelSaver:
             pk = f"diffusion_model.{k}"
             if module in hms_modules:
                 continue  # written by HMS: weight, scales, codebook and comfy_quant of the native layout
-            if module in quantized - preserved:
+            # a quantized module's bias is a plain tensor: it takes the normal path below (audit ed91888 A1: it was dropped with the
+            # scales, so a checkpoint quantizing video_embedder / time_embedding / modulation saved without their biases)
+            if module in quantized - preserved and k != f"{module}.bias":
                 if k == f"{module}.weight":
                     if int8 and _INT8_LAYER_LINEAR_RE.match(k):
                         sd.update(quantize(k, key_patches_float(key_patches(model, pk), quant_device, pk)))

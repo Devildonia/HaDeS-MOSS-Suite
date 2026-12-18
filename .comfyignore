@@ -5,6 +5,7 @@ tools/*
 docs/
 AGENTS.md
 Agents.md
+CLAUDE.md
 # Measurements cited by the README and the node tooltips
 !tools/RESULTS.md
 # Dev Tools: measurement nodes, their UI and example workflows stay in the git repository

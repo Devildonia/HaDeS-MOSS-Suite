@@ -184,16 +184,18 @@ class HaDeSMossSuiteTelemetry:
                 foreign += 1
         # an incomplete or hand-made trailer is reported by name and left out; the checks still run on the others (audit 0.8.1)
         bad = []
+        errors = (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError)
         for m in metas:
             try:
                 diagnose([m])
-            except (KeyError, TypeError, ValueError) as e:
+            except errors as e:
                 bad.append((m, e))
         good = [m for m in metas if all(m is not b for b, _ in bad)]
         try:
             findings = diagnose(good)
-        except (KeyError, TypeError, ValueError) as e:
-            findings = [("warning", f"the connected infos could not be checked together ({type(e).__name__}: {e}); the checks were skipped")]
+        except errors as e:  # the cross checks failed: each info's own checks still run (audit ed91888 M29)
+            findings = [("warning", f"the connected infos could not be checked together ({type(e).__name__}: {e}); only each info's own "
+                                    "checks ran")] + [f for m in good for f in diagnose([m])]
         findings = [("warning", f"the {NODE_NAMES[m['node']]} info is incomplete ({type(e).__name__}: {e}); left out of the checks")
                     for m, e in bad] + [("warning", w) for w in malformed] + findings
         findings = list(dict.fromkeys(findings))  # four branches with the same settings give the same note once

@@ -166,8 +166,7 @@ class TestNode(unittest.TestCase):
     def test_turbo_settings_used(self):
         turbo = {"lora_name": "t.safetensors", "strength": 1.0, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple",
                  "enabled": True}
-        with patch.object(det, "load_lora_patches"), patch.object(det.nodes.LoraLoaderModelOnly, "load_lora_model_only",
-                                                                    return_value=("patched",)):
+        with patch.object(det, "apply_lora", return_value="patched"):
             img, mask, boxes, info = self.run_node("[[400, 200, 600, 400]]", turbo=turbo, steps=25, cfg=3.0)
         self.assertEqual((fake_ksampler.calls[0]["steps"], fake_ksampler.calls[0]["cfg"]), (4, 1.0))
         self.assertIn("turbo t.safetensors", info)
@@ -277,8 +276,7 @@ class TestNode(unittest.TestCase):
         turbo = {"lora_name": "t.safetensors", "strength": 1.0, "steps": 4, "cfg": 3.5, "sampler_name": "euler", "scheduler": "simple",
                  "enabled": True, "shift": 9.0}
         shifted = []
-        with patch.object(det, "load_lora_patches"), patch.object(det.nodes.LoraLoaderModelOnly, "load_lora_model_only",
-                                                                    return_value=("patched",)), \
+        with patch.object(det, "apply_lora", return_value="patched"), \
                 patch.object(det, "with_shift", side_effect=lambda m, s: shifted.append((m, s)) or "shifted"), \
                 patch.object(det, "report_shift", side_effect=lambda m: 9.0 if m == "shifted" else 5.0):
             info = self.run_node("[[400, 200, 600, 400]]", turbo=turbo)[3]

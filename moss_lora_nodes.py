@@ -2,6 +2,7 @@ import json
 import math
 import os
 import re
+import uuid
 
 import torch
 import folder_paths
@@ -98,7 +99,8 @@ class HaDeSMossLoraExtractor:
                 lora_sd[f"{prefix}.lora_down.weight"] = (sqrt_s.unsqueeze(1) * vh[:r]).cpu().to(torch.bfloat16).contiguous()
                 lora_sd[f"{prefix}.alpha"] = torch.tensor(float(r))
                 energy = s.square()
-                energy_kept.append(float(energy[:r].sum() / energy.sum()))
+                total = float(energy.sum())
+                energy_kept.append(float(energy[:r].sum()) / total if total > 0 else 1.0)  # no NaN (audit ed91888 M9)
                 stats["lora"] += 1
             else:
                 lora_sd[f"{prefix}.diff"] = diff.cpu().to(torch.bfloat16)
@@ -129,11 +131,14 @@ class HaDeSMossLoraExtractor:
                                                                       layers=stats["lora"], energy_kept=round(mean_energy, 4), quantized=quantized))}
 
 
-def load_lora_patches(lora_name, model):
+def load_lora_patches(lora_name, model, sd=None):
     """A LoRA file as ComfyUI patches keyed by model weight key, or (key, offset) for split q/k/v on a fused file.
     The core maps every community MOSS format (kohya, PEFT split or fused), tools/RESULTS.md. A LoRA none of whose keys
-    maps to this model (one made for another model) is an error: the core would load it as nothing, without a word."""
-    sd = comfy.lora_convert.convert_lora(comfy.utils.load_torch_file(folder_paths.get_full_path_or_raise("loras", lora_name), safe_load=True))
+    maps to this model (one made for another model) is an error: the core would load it as nothing, without a word.
+    sd: the file's tensors when the caller has read them already."""
+    if sd is None:
+        sd = comfy.utils.load_torch_file(folder_paths.get_full_path_or_raise("loras", lora_name), safe_load=True)
+    sd = comfy.lora_convert.convert_lora(sd)
     patches = comfy.lora.load_lora(sd, comfy.lora.model_lora_keys_unet(model.model, {}))
     if not patches:
         raise ValueError(f"HaDeS MOSS LoRA: '{lora_name}' changes no weight of this MOSS-Image model (none of its keys match); "
@@ -258,6 +263,23 @@ def add_lora_by_group(m, model, lora_name, strength, groups, other_layers=1.0):
 EMBEDDER = "diffusion_model.video_embedder.weight"
 
 
+def apply_lora(model, lora_name, strength):
+    """What the stock LoraLoaderModelOnly gives (a clone with the file's patches at `strength`, its metadata attached), from one
+    read of the file, checked by load_lora_patches, and with a LoRA made for MOSS's own video_embedder fitted to a control
+    adapter's widened one (fit_widened_embedder), as Multi-LoRA does (audit ed91888 A3: the turbo / draft / AnyPaint LoRAs went
+    through the stock node, which drops such a patch with a console warning, and the file was read twice)."""
+    if strength == 0:
+        return model
+    sd, metadata = comfy.utils.load_torch_file(folder_paths.get_full_path_or_raise("loras", lora_name), safe_load=True, return_metadata=True)
+    patches = load_lora_patches(lora_name, model, sd)
+    m = model.clone()
+    m.add_patches(patches, strength)
+    if metadata:
+        m.set_attachments("lora_metadata", metadata)
+    fit_widened_embedder(m)
+    return m
+
+
 def fit_widened_embedder(m):
     """A control adapter replaces video_embedder with a wider weight ('set' patch, 3072 x 384: the 128 latent channels plus the control
     image's). A LoRA made for MOSS's own embedder (down 128 wide) cannot be reshaped to it: ComfyUI drops it with a console error, and a
@@ -291,6 +313,7 @@ def fit_widened_embedder(m):
             keep.append(p)
     if moved:
         m.patches[EMBEDDER] = keep + moved
+        m.patches_uuid = uuid.uuid4()  # as add_patches does (audit ed91888 M7)
     return len(moved)
 
 
@@ -540,6 +563,11 @@ class HaDeSMossLoraResize:
     CATEGORY = "HaDeS/MOSS/3 LoRA"
     DESCRIPTION = "Lowers a LoRA's rank with an exact SVD of its factors. Any MOSS LoRA format in, the model's layout out (split q/k/v becomes fused proj.qkv on fused files)."
 
+    @classmethod
+    def IS_CHANGED(cls, lora_name=None, **kwargs):
+        """The LoRA file's [size, mtime]: a file replaced under the same name is read again (audit ed91888 M11)."""
+        return json.dumps(file_sig("loras", lora_name) if isinstance(lora_name, str) else None)
+
     def resize(self, model, lora_name, target_rank, export_filename, dynamic_energy=0.0, overwrite_existing=False):
         device = comfy.model_management.get_torch_device()
         factors, diffs = lora_factors(lora_name, model, 1.0, device)
@@ -590,6 +618,11 @@ class HaDeSMossLoraMerger:
     CATEGORY = "HaDeS/MOSS/3 LoRA"
     DESCRIPTION = ("Merges two LoRAs into one file: weight_a * A + weight_b * B, compressed per layer with an exact SVD of the stacked factors. "
                    "At 1.0 / 1.0 and a rank of at least rank A + rank B it is the same as stacking both LoRAs.")
+
+    @classmethod
+    def IS_CHANGED(cls, lora_a=None, lora_b=None, **kwargs):
+        """Both LoRA files' [size, mtime] (audit ed91888 M11)."""
+        return json.dumps([file_sig("loras", n) if isinstance(n, str) else None for n in (lora_a, lora_b)])
 
     def merge(self, model, lora_a, weight_a, lora_b, weight_b, rank, export_filename, dynamic_energy=0.0, overwrite_existing=False):
         device = comfy.model_management.get_torch_device()

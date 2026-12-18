@@ -122,6 +122,17 @@ function turboInput(node) {
 const alwaysShowAdvanced = () => app.extensionManager?.setting?.get?.("Comfy.Node.AlwaysShowAdvancedWidgets") === true;
 const advancedFolded = (node) => !LiteGraph.vueNodesMode && !node.showAdvanced && !alwaysShowAdvanced();
 
+// Nodes 2.0 (WidgetLegacy) reads computedHeight before computeSize; LiteGraph stores it at layout time, so a widget whose height
+// changes (rows, boxes) could stay cut to an old one. Always the current computeSize, as MOSS Image Compare (audit ed91888 A12)
+function liveHeight(node, widget) {
+    Object.defineProperty(widget, "computedHeight", {
+        get() { return widget.computeSize(node.size?.[0])[1]; },
+        set() {},
+        configurable: true,
+    });
+    return widget;
+}
+
 function foldWhenAdvanced(node, cw, backing) {
     if (!backing?.options?.advanced) return cw;
     cw.options = { ...(cw.options || {}), advanced: true };
@@ -132,6 +143,7 @@ function foldWhenAdvanced(node, cw, backing) {
         if (!advancedFolded(node)) return draw.apply(this, args);
         this._bounds = null;  // no hover or tooltip on a folded row
         this._btnBounds = null;
+        this._rowBounds = null;  // sliders hover by their row bounds (audit ed91888 M37)
     };
     if (mouse) cw.mouse = function (...args) { return advancedFolded(node) ? false : mouse.apply(this, args); };
     return cw;
@@ -182,6 +194,12 @@ function advancedFoldRow(node, count) {
     };
 }
 
+// decimals a slider rounds to: 2, or as many as its step needs (0.001 -> 3, 0.005 -> 3), so - / + can always move it (audit ed91888 A7)
+function sliderDecimals(step) {
+    const s = Math.abs(Number(step)) || 0.01;
+    return Math.min(6, Math.max(2, Math.ceil(-Math.log10(s) - 1e-9)));
+}
+
 function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null, zeroLabels = {} } = {}) {
     let advanced = 0;
     const advancedRow = (cw, backing) => { if (backing?.options?.advanced) advanced++; return foldWhenAdvanced(node, cw, backing); };
@@ -197,17 +215,18 @@ function styleWidgets(node, { sliders = {}, colors = {}, dimmed = null, zeroLabe
             addSeedRows(node, w, ownControl, tagFor(w.name));
         } else if (w.type === "combo") {
             hideBackingWidget(w);
-            node.addCustomWidget(advancedRow(createStyledComboWidget(node, w, { tag: tagFor(w.name), cleanFileNames: /_name$|^lora_[ab]$/.test(w.name), marker: color, isDimmed }), w));
+            node.addCustomWidget(advancedRow(createStyledComboWidget(node, w, { tag: tagFor(w.name), cleanFileNames: /_name$|_lora$|^lora_[ab]$/.test(w.name), marker: color, isDimmed }), w));
         } else if (w.type === "toggle") {
             hideBackingWidget(w);
             node.addCustomWidget(advancedRow(createStyledToggleWidget(node, w, { tag: tagFor(w.name), label: w.name.replace(/_/g, " "), onText: "ON", offText: "OFF" }), w));
         } else if (w.type === "number" && opts.precision !== 0) {  // FLOAT; the frontend gives INT widgets precision 0
             hideBackingWidget(w);
             const range = sliders[w.name] || [opts.min ?? 0, opts.max ?? 1];
+            const step = opts.step2 ?? 0.01;
             node.addCustomWidget(advancedRow(createSpectralSliderWidget(node, w, {
                 tag: tagFor(w.name), label: (node.type === "HaDeSMossModelBlockMerger" || !(w.name in GROUP_COLORS)) ? (SLIDER_LABELS[w.name] ?? "") : "",
                 color: color || HADES_THEME.accent, marker: color || null,
-                min: opts.min ?? -1e9, max: opts.max ?? 1e9, visMin: range[0], visMax: range[1], step: opts.step2 ?? 0.01, defaultVal: w.value, isDimmed,
+                min: opts.min ?? -1e9, max: opts.max ?? 1e9, visMin: range[0], visMax: range[1], step, decimals: sliderDecimals(step), defaultVal: w.value, isDimmed,
                 zeroLabel: zeroLabels[w.name] ?? null,
             }), w));
         } else if (w.type === "number" || ((w.type === "text" || w.type === "string") && !opts.multiline)) {
@@ -289,14 +308,14 @@ const INSTALLERS = {
         hideBackingWidget(list);
         banner(node, { title: "MULTI-LORA", getStatusText: () => multiLoraStatus(node, list, isEnabled) });
         styleWidgets(node);
-        node.addCustomWidget(createMultiLoraWidget(node, list, { groupKeys: GROUPS, groupColors: GROUP_COLORS, isEnabled }));
+        node.addCustomWidget(liveHeight(node, createMultiLoraWidget(node, list, { groupKeys: GROUPS, groupColors: GROUP_COLORS, isEnabled })));
     },
     HaDeSMossLayoutEditor(node) {
         const draft = widget(node, "draft");
         hideBackingWidget(draft);
         if (draft?.element) draft.element.style.display = "none"; // the multi-line editor is a DOM element; the classic toggle shows the JSON
         banner(node, { title: "LAYOUT EDITOR", getStatusText: () => layoutEditorStatus(draft) });
-        node.addCustomWidget(createLayoutEditorWidget(node, draft));
+        node.addCustomWidget(liveHeight(node, createLayoutEditorWidget(node, draft)));
         // the same two buttons for the standard ComfyUI widgets, where the canvas gives way to the draft's JSON: shown only there
         // (marked as backing widgets), never saved with the workflow
         const run = node._hadesDraftRun;
@@ -371,7 +390,7 @@ const INSTALLERS = {
     },
     HaDeSMossImageCompare(node) {
         banner(node, { title: "IMAGE COMPARE · A | B · WHAT CHANGED", getStatusText: () => `changed: a channel off by more than ${num(node, "threshold")} / 255` });
-        styleWidgets(node, { sliders: { threshold: [0, 32] } });
+        styleWidgets(node);
         installImageCompare(node);
     },
     // same rows as the KSampler: a turbo that is on draws steps / CFG / sampler / scheduler / SLG faded

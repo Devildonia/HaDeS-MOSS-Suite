@@ -6,6 +6,7 @@ takes the background colour from the image's outer border and removes only the b
 pixel between half the tolerance and the tolerance away from the background colour is partly transparent. Optionally each
 image is cropped to its object. Torch only.
 """
+import comfy.model_management
 import torch
 
 from .moss_common import format_info
@@ -31,12 +32,14 @@ def edge_connected(cand):
             g[:, :-1] |= m[:, 1:]
             m = g & cand
         steps += CHECK_EVERY
+        comfy.model_management.throw_exception_if_processing_interrupted()  # Cancel works on a large or maze-like background (audit ed91888 A5)
         if torch.equal(m, prev) or steps > cand.shape[0] * cand.shape[1]:
             return m
 
 
 def key_one(img, tolerance):
     """img: (H, W, 3) 0-1. Returns alpha (H, W) 0-1, background colour (0-255 list), border std (0-255)."""
+    img = torch.nan_to_num(img.float(), nan=0.0).clamp(0.0, 1.0)  # (audit ed91888 M19)
     h, w, _ = img.shape
     b = min(BORDER, h // 2, w // 2)
     border = torch.cat([img[:b].reshape(-1, 3), img[-b:].reshape(-1, 3), img[:, :b].reshape(-1, 3), img[:, -b:].reshape(-1, 3)])
@@ -104,8 +107,9 @@ class HaDeSMossBackgroundKey:
         if crop and any(boxes):
             cw = max(b[2] - b[0] for b in boxes if b)
             ch = max(b[3] - b[1] for b in boxes if b)
-            out_rgb = torch.ones(len(rgb), ch, cw, 3)
-            out_a = torch.zeros(len(rgb), ch, cw)
+            # the padding round a smaller crop takes that image's background colour, not white (audit ed91888 M20)
+            out_rgb = torch.stack([torch.tensor(r[0], dtype=rgb.dtype) / 255.0 for r in rows]).to(rgb.device)[:, None, None, :].repeat(1, ch, cw, 1)
+            out_a = torch.zeros(len(rgb), ch, cw, device=rgb.device)
             for i, b in enumerate(boxes):
                 if not b:
                     continue

@@ -417,3 +417,18 @@ test("advanced inputs fold: classic canvas behind the ADVANCED row, Nodes 2.0 be
     assert.equal(node.showAdvanced, false);
     assert.equal(node.size[1], 200);  // folding shrinks the node back to its rows
 });
+
+test("a Python tooltip is escaped before it is shown as HTML (audit ed91888 M36)", () => {
+    const { context } = setup();
+    assert.equal(context.escapeTooltip('size <= 2048 & "x"'), "size &lt;= 2048 &amp; &quot;x&quot;");
+});
+
+test("slider decimals follow the input's step: 0.001 shows three (audit ed91888 A7)", () => {
+    const source = readFileSync(new URL("../web/moss_suite.js", import.meta.url), "utf8");
+    const body = source.match(/function sliderDecimals\(step\) \{[\s\S]*?\n\}/)[0];
+    const sliderDecimals = vm.runInNewContext(`(${body.replace("function sliderDecimals", "function")})`);
+    assert.equal(sliderDecimals(0.01), 2);
+    assert.equal(sliderDecimals(0.001), 3);
+    assert.equal(sliderDecimals(0.05), 2);
+    assert.equal(sliderDecimals(1), 2);
+});

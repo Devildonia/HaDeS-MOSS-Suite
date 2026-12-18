@@ -3,6 +3,7 @@ vision tower) and compares it with the text that was asked for: per layout text 
 texts anywhere in the image. No other model is loaded. Measured (tools/RESULTS.md, MOSS Text Check): 75 of 75 right verdicts on
 text drawn in common fonts, 19 of 20 on text MOSS painted itself (the miss: a word cut by the image edge read as whole)."""
 import json
+import math
 import re
 import unicodedata
 
@@ -109,13 +110,16 @@ def layout_items(layout):
     if not isinstance(draft, dict) or "items" not in draft:
         return None
     w, h = draft.get("width"), draft.get("height")
-    if not (isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0):
+    if not (isinstance(w, int) and isinstance(h, int) and not isinstance(w, bool) and not isinstance(h, bool) and w > 0 and h > 0):
         raise ValueError("MOSS Text Check: the layout has no width / height")
+    if not isinstance(draft["items"], list):
+        raise ValueError("MOSS Text Check: the layout's items are not a list")
     out = []
     for item in draft["items"]:
         if isinstance(item, dict) and isinstance(item.get("text"), str) and item["text"].strip():
             box = item.get("bbox")
-            if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box)):
+            if not (isinstance(box, list) and len(box) == 4  # finite numbers, not booleans (audit ed91888 M32)
+                    and all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in box)):
                 raise ValueError(f"MOSS Text Check: text item {item['text']!r} has no xyxy bbox")
             out.append((item["text"].strip(), tuple(float(v) for v in box)))
     return w, h, out
@@ -218,8 +222,7 @@ def check(clip, image, layout="", expected_text="", max_tokens=96, reader=read):
         if verdict(sim) == "missing" and verdict(whole_sim) != "missing":  # what matched was already given to another text
             found[k] = (sim, line, f"asked {expected.count(expected[k])} times, or its reading is part of another text asked for; "
                                    f"no read line is left for it")
-            used.update(span)
-            continue
+            continue  # its weak match stays free for a later text (audit ed91888 M26)
         used.update(span)
         found[k] = (sim, line, None)
     for k, text in enumerate(expected):

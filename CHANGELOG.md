@@ -20,6 +20,29 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **MOSS Image Saver** reads MOSS AnyPaint's info when there is no MOSS KSampler: steps, sampler, CFG, seed, size and shift in
   the A1111 line and `%seed%` in the file name; the AnyPaint LoRA and its turbo are listed with the LoRAs.
 
+### Fixed
+
+- Outside audit of ed91888 (findings checked against the code one by one, the real ones fixed; tests in
+  `tests/test_moss_audit_fixes.py`, in CI, and in the widget tests):
+  - Turbo, Draft Preview and AnyPaint LoRAs read their file once and, under a control adapter, a LoRA made for MOSS's own
+    `video_embedder` is fitted to the widened one instead of dropped; the control check reads the embedder module's own width.
+  - AnyPaint: crop mode with a mask on the GPU, a mask batch that does not fit refused in crop mode, the info says when the crop
+    could not be used (padding set or no mask).
+  - Model Saver: the bias of a quantized layer is saved, and a bad file name fails before HMS v1 calibrates; HMS v1 retries GPTQ
+    with more damping on a Hessian that does not factor.
+  - Image Saver: a Loader read by a later node is no longer dropped from the info list in a long session; two LoRAs with the same
+    file name in different folders keep both hashes; `%width%` / `%height%` with no size known are filled by ComfyUI.
+  - Background Key: can be cancelled mid image, crop padding in each image's background colour, NaN pixels; Depth Map frees GPU
+    memory first and defaults to a file that is there; Compare Sheet keeps transparency; Image Compare clamps both images.
+  - LoRA Resize and LoRA Merger read a file replaced under the same name again; a merge of a model that is not MOSS-Image says so.
+  - Metadata Reader, Prompt Library, Text Check, Prompt Enhancer and Telemetry: malformed metadata, JSON or answers are reported
+    instead of crashing (paths on another drive, null captions, unclosed think blocks, boolean or NaN boxes).
+  - Frontend: a slider's number box opens again on a second click; sliders show as many decimals as their step (0.001 shows
+    three); the per-node widget switch is greyed out while the global setting is on; the Layout Editor's text dialog keeps an
+    edit after a run changed the draft; popups clean up their listener and close with their node; one LoRA picker per click;
+    Multi-LoRA and Layout Editor heights follow their content in Nodes 2.0; the Layout Editor can be stretched in the standard
+    view; Python tooltips are escaped; a text row keeps 0 and its input's min / max.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

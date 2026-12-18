@@ -217,8 +217,18 @@ def gptq(weight, rows, scale, ch, lut, device):
     w = rotate(weight.float().to(device), 256)
     x = rotate(rows.float().to(device), 256)
     h = x.T @ x / len(rows)
-    h.diagonal().add_(h.diagonal().mean() * 0.01)
-    upper = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(h)), upper=True)
+    base = h.diagonal().mean().clamp(min=1e-8)
+    upper = None
+    for damp in (0.01, 0.1, 1.0):  # 1 % as GPTQ; more only when the Hessian is not positive definite (audit ed91888 M5)
+        try:
+            hd = h.clone()
+            hd.diagonal().add_(base * damp)
+            upper = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(hd)), upper=True)
+            break
+        except torch.linalg.LinAlgError:
+            continue
+    if upper is None:
+        raise RuntimeError("HMS v1: GPTQ could not factor this layer's Hessian even with 100 % damping")
     del h, x
     n, k = w.shape
     bits = 6 if lut is None else 4

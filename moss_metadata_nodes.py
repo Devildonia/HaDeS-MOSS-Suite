@@ -7,7 +7,7 @@ from collections import Counter
 
 import folder_paths
 
-from .moss_common import HADES_META_PREFIX, format_info
+from .moss_common import HADES_META_PREFIX, format_info, full_path
 from .moss_merger_nodes import GROUPS
 from .moss_image_saver_nodes import file_sha256
 
@@ -228,12 +228,12 @@ def _weights(text):
 def find_file(folder, name):
     """(name in the folder's list, path) for a name as a metadata key wrote it; a file moved to another subfolder since is found by its file
     name when exactly one file has it. (None, None) when it is not there."""
-    path = folder_paths.get_full_path(folder, name)
+    path = full_path(folder, name)
     if path is not None:
         return name, path
     base = re.split(r"[\\/]", name)[-1].lower()
     hits = [n for n in folder_paths.get_filename_list(folder) if re.split(r"[\\/]", n)[-1].lower() == base]
-    return (hits[0], folder_paths.get_full_path(folder, hits[0])) if len(hits) == 1 else (None, None)
+    return (hits[0], full_path(folder, hits[0])) if len(hits) == 1 else (None, None)
 
 
 def recipe(name, weight=1.0, chain=()):
@@ -427,11 +427,16 @@ def lora_report(d):
     if not s["layers"] and not s["other_modules"]:
         lines.append("No MOSS-Image key name found (layers.N, text_embedder, ...): this LoRA is probably for another model.")
     r = d["recipe"]
-    if r.get("op"):
-        lines.append("Recipe (from the hades/ metadata of each file):")
-        lines += recipe_lines(r, 1)
-        if r.get("sources"):
-            lines.append("Original files in the result: " + ", ".join(f"{w:+.4g} × {n}" for n, w in recipe_leaves(r).items()))
+    if r.get("malformed"):
+        lines.append(f"Recipe: the hades/ metadata is malformed ({r['malformed']}), not followed")
+    elif r.get("op"):
+        try:
+            rec = ["Recipe (from the hades/ metadata of each file):"] + recipe_lines(r, 1)
+            if r.get("sources"):
+                rec.append("Original files in the result: " + ", ".join(f"{w:+.4g} × {n}" for n, w in recipe_leaves(r).items()))
+            lines += rec
+        except RECIPE_ERRORS as e:
+            lines.append(malformed_line(e))
     return lines + _metadata_lines(d["metadata"])
 
 
@@ -445,11 +450,19 @@ def model_report(d):
     else:
         lines.append(f"Measured: no shared_block_modulation key, so not a MOSS-Image diffusion model ({s['elements'] / 1e9:.2f} B elements)")
     r = d["recipe"]
+    if r.get("malformed"):
+        lines.append(f"Recipe: the hades/ metadata is malformed ({r['malformed']}), not followed")
+        return lines + _metadata_lines(d["metadata"])
     if "text" not in r:
         lines.append("Recipe: none in the file (the MOSS Model Saver writes one from its recipe input)")
         return lines + _metadata_lines(d["metadata"])
+    try:
+        rec = model_recipe_lines(r, 1)[1:]
+    except RECIPE_ERRORS as e:
+        lines.append(malformed_line(e))
+        return lines + _metadata_lines(d["metadata"], ("hades/recipe",))
     lines.append("Recipe (hades/recipe, with the models and LoRAs it names followed into their files):")
-    lines += model_recipe_lines(r, 1)[1:]
+    lines += rec
     return lines + _metadata_lines(d["metadata"], ("hades/recipe",))
 
 
@@ -461,11 +474,26 @@ def describe(folder, name, sha256):
         d["sha256"] = file_sha256(path)
     if folder == "loras":
         d["tensors"] = lora_summary(path, tensors, start)
-        d["recipe"] = recipe(name)
+        d["recipe"] = safe_recipe(recipe, name)
     else:
         d["tensors"] = model_summary(tensors, path, start)
-        d["recipe"] = model_recipe(name)
+        d["recipe"] = safe_recipe(model_recipe, name)
     return d
+
+
+RECIPE_ERRORS = (KeyError, TypeError, ValueError, AttributeError)
+
+
+def safe_recipe(build, name):
+    """The recipe, or {"malformed": cause} when a file's hades/ metadata is not what the Suite writes (audit ed91888 M28)."""
+    try:
+        return build(name)
+    except RECIPE_ERRORS as e:
+        return {"malformed": f"{type(e).__name__}: {e}"}
+
+
+def malformed_line(e):
+    return f"Recipe: the hades/ metadata is malformed ({type(e).__name__}: {e}), not followed"
 
 
 class HaDeSMossMetadataReader:

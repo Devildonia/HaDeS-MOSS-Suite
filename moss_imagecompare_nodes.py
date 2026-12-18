@@ -40,7 +40,7 @@ def ssim(a, b):
         return F.conv2d(F.pad(x, (0, 0, k // 2, k // 2), mode="replicate"), g.view(1, 1, k, 1))[0, 0]
     c1, c2 = 0.01 ** 2, 0.03 ** 2
     mu_a, mu_b = filt(a), filt(b)
-    va, vb, cov = filt(a * a) - mu_a ** 2, filt(b * b) - mu_b ** 2, filt(a * b) - mu_a * mu_b
+    va, vb, cov = (filt(a * a) - mu_a ** 2).clamp(min=0.0), (filt(b * b) - mu_b ** 2).clamp(min=0.0), filt(a * b) - mu_a * mu_b
     s = ((2 * mu_a * mu_b + c1) * (2 * cov + c2)) / ((mu_a ** 2 + mu_b ** 2 + c1) * (va + vb + c2))
     return float(s.mean())
 
@@ -86,6 +86,7 @@ def heat_map(a, diff, threshold, scale_to):
 
 def compare(a, b, threshold, mask=None):
     """(stats dict, heat map (H, W, 3), changed mask (H, W)) of one pair of (H, W, 3) images in 0-1."""
+    a, b = a.float().clamp(0.0, 1.0), b.float().clamp(0.0, 1.0)  # both alike (audit ed91888 M21)
     diff = (a - b).abs().amax(dim=-1)
     changed = diff * 255.0 > threshold
     # the box from the rows and columns that changed: no list of every changed pixel on a large image changed all over

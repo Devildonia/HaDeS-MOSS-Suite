@@ -15,7 +15,7 @@ import re
 
 import folder_paths
 
-from .moss_common import format_info, parse_info_meta, write_atomic
+from .moss_common import format_info, full_path, parse_info_meta, write_atomic
 
 FOLDER = "moss_prompts"
 if FOLDER not in folder_paths.folder_names_and_paths:
@@ -47,7 +47,7 @@ def library_path(name):
     """Full path of an existing library, or None."""
     if not isinstance(name, str) or not name.lower().endswith(EXTENSIONS):
         return None
-    return folder_paths.get_full_path(FOLDER, name)
+    return full_path(FOLDER, name)
 
 
 def clean_library_name(name):
