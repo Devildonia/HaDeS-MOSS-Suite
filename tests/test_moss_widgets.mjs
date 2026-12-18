@@ -297,6 +297,19 @@ test("a turbo input that is on is read the same way by the KSampler and the Face
     assert.equal(t.turboLinked(), false);
 });
 
+test("MOSS AnyPaint fades steps / CFG under a turbo that is on, as the Face Detailer, and the crop rows while crop is off (2026-12-18)", () => {
+    const src = readFileSync(new URL("../web/moss_suite.js", import.meta.url), "utf8");
+    const start = src.indexOf("    HaDeSMossAnyPaint(node) {");
+    const end = src.indexOf("    HaDeSMossImageCompare(node) {", start);
+    assert.ok(start > 0 && end > start, "AnyPaint installer not found in moss_suite.js");
+    const body = src.slice(start, end);
+    assert.match(body, /turboInput\(node\)/);
+    assert.match(body, /new Set\(\["steps", "cfg"\]\)/);
+    assert.match(body, /\["crop_factor", "feather"\]\.includes\(name\) && num\(node, "crop_size"\) === 0/);
+    // a generic entry would replace this installer (the GENERIC loop runs after INSTALLERS is built)
+    assert.ok(!/HaDeSMossAnyPaint: \{ title/.test(src), "AnyPaint must not be in GENERIC too");
+});
+
 test("MOSS Image Compare: the viewer stays in every view, repaints in Nodes 2.0, and follows a run (2026-12-08)", () => {
     // seen on the 8189: the viewer was hidden with the standard widgets (it was taken for a HaDeS decoration), and in Nodes 2.0 the
     // mode buttons changed the state but the widget's own canvas was not repainted

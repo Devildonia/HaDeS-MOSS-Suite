@@ -1669,11 +1669,64 @@ EXAMPLES["HaDeS MOSS Suite - Game Assets"] = {
                 "sheet": (1820, 0), "split": (1820, 520), "key": (2260, 0), "key_info": (2260, 380), "items": (2700, 0)},
 }
 
+# AnyPaint: MOSS AnyPaint with the AnyPaint LoRA (Hugging Face yijunwang2/moss-anypaint, Apache-2.0), Base + Turbo Base
+# v2.0, 8 steps. Inpaint in crop mode on a 2048 px picture (the desk / mug case of tools/RESULTS.md, "MOSS AnyPaint", seed 7) and an
+# outpaint of a 1024 px picture. Both pictures are ours (pilot sources); the mask is drawn in Load Image's MaskEditor.
+ANYPAINT = "moss_anypaint_rank32.safetensors"
+MODEL_FILES[ANYPAINT] = ("loras", f"https://huggingface.co/yijunwang2/moss-anypaint/resolve/main/{ANYPAINT}")
+EXAMPLES["HaDeS MOSS Suite - AnyPaint"] = {
+    **loader(BASE),
+    "turbo": ("HaDeSMossTurbo", {"lora_name": TURBO_V20, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler",
+                                 "scheduler": "simple"}),
+    # 1. inpaint: a small mask on a large picture, crop mode; the prompt describes only what is in the crop
+    "img": ("LoadImage", {"image": "anypaint_desk.png", "upload": "image"}),
+    "enh": prompt("a white coffee mug standing on an oak desk, daylight, photograph"),
+    "paint": ("HaDeSMossAnyPaint", {"image": ("img", 0), "model": ("load", 0), "vae": ("load", 2), "positive": ("enh", 0),
+                                    "negative": ("enh", 1), "anypaint_lora": ANYPAINT, "seed": 7, "steps": 8, "cfg": 1.0, "left": 0, "top": 0,
+                                    "right": 0, "bottom": 0, "lora_strength": 1.0, "reference_size": 384, "seam": 32, "crop_size": 1024,
+                                    "crop_factor": 3.0, "feather": 16, "mask": ("img", 1), "turbo": ("turbo", 0)}),
+    "cmp": ("HaDeSMossImageCompare", {"image_a": ("img", 0), "image_b": ("paint", 0), "threshold": 8, "mask": ("paint", 1)}),
+    "save": ("HaDeSMossImageSaver", {"images": ("paint", 0), "metadata": ("tel", 1), "filename_prefix": "MOSS/HaDeS_MOSS_anypaint_%seed%",
+                                     "hashes": True, "embed_workflow": True}),
+    "tel": ("HaDeSMossSuiteTelemetry", {"report_title": "HaDeS MOSS Suite Telemetry", "info_1": ("load", 3), "info_2": ("enh", 6),
+                                        "info_3": ("turbo", 1), "info_4": ("paint", 2)}),
+    # 2. outpaint: the picture made wider; the prompt describes the whole finished picture
+    "img2": ("LoadImage", {"image": "anypaint_beach.png", "upload": "image"}),
+    "enh2": prompt("a wide sandy beach with turquoise sea and a clear sky, palm trees on both sides, summer photograph"),
+    "paint2": ("HaDeSMossAnyPaint", {"image": ("img2", 0), "model": ("load", 0), "vae": ("load", 2), "positive": ("enh2", 0),
+                                     "negative": ("enh2", 1), "anypaint_lora": ANYPAINT, "seed": 1, "steps": 8, "cfg": 1.0, "left": 256, "top": 0,
+                                     "right": 256, "bottom": 0, "lora_strength": 1.0, "reference_size": 384, "seam": 32, "crop_size": 0,
+                                     "crop_factor": 3.0, "feather": 16, "turbo": ("turbo", 0)}),
+    "save2": ("HaDeSMossImageSaver", {"images": ("paint2", 0), "filename_prefix": "MOSS/HaDeS_MOSS_outpaint_%seed%",
+                                      "hashes": True, "embed_workflow": True}),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - AnyPaint (advanced)\n\n"
+                              "MOSS AnyPaint redraws part of a picture (inpaint) or makes it bigger (outpaint) with the AnyPaint LoRA\n"
+                              "(huggingface.co/yijunwang2/moss-anypaint, Apache-2.0), one node instead of three. It ports the moss-anypaint\n"
+                              "nodes (github.com/alexw5702-afk/moss-anypaint, MIT); same pixels as theirs on 12 of 12 tests.\n\n"
+                              "1. Inpaint: right click Load Image > Open in MaskEditor and paint what to redraw. crop_size 1024 cuts out\n"
+                              "   the area round the mask (crop_factor 3 x the mask), paints it and pastes it back with a soft edge\n"
+                              "   (feather 16); the rest stays exactly as it was. Describe only what is in the crop.\n"
+                              "2. Outpaint: left / top / right / bottom add pixels; describe the whole finished picture. crop_size 0.\n\n"
+                              "Measured (tools/RESULTS.md, 'MOSS AnyPaint'), MOSS-Image Base + Turbo 8-steps v2.0, 8 steps, CFG 1:\n"
+                              "  - twelve 2048 / 3072 px pictures, a small object added, 2 seeds: crop mode drew it 21 of 24 times against\n"
+                              "    10 of 24 on the whole canvas, about 10 s against 45 s; outside the mask almost no change\n"
+                              "  - crop_factor 2 left a visible ring round the painted part; 3 and 4 drew as well\n"
+                              "  - a tall narrow mask (a potted plant) gave a vase or a glass dome instead\n"
+                              "  - Turbo v2.0 and the card's DMD2 LoRA looked the same by eye\n\n"
+                              "Models: MOSS-Image Base, HaDeS MOSS Turbo 8-steps v2.0 (huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo)\n"
+                              "   and the AnyPaint LoRA, all in models/loras except Base.\n"
+                              "Measurements: tools/RESULTS.md in the HaDeS MOSS Suite."}),
+    "_layout": {"note": (0, 560), "load": (0, 0), "turbo": (0, 300), "img": (440, 0), "enh": (900, 0), "paint": (1380, 0),
+                "cmp": (1820, 0), "save": (2360, 0), "tel": (2360, 520), "img2": (440, 1000), "enh2": (900, 1000),
+                "paint2": (1380, 1000), "save2": (1820, 1000)},
+}
+
 ADVANCED_EXAMPLE_TITLES = {"HaDeS MOSS Suite - Production Poster", "HaDeS MOSS Suite - Merge Lab", "HaDeS MOSS Suite - Two Stages, Two Models",
                            "HaDeS MOSS Suite - LoRA Surgery", "HaDeS MOSS Suite - Fixed Pose", "HaDeS MOSS Suite - Low VRAM",
                            "HaDeS MOSS Suite - Anime to Photo", "HaDeS MOSS Suite - Photo to Anime", "HaDeS MOSS Suite - Storyboard",
                            "HaDeS MOSS Suite - Storyboard to Video",
-                           "HaDeS MOSS Suite - Comic Page", "HaDeS MOSS Suite - Manga Page", "HaDeS MOSS Suite - Game Assets"}
+                           "HaDeS MOSS Suite - Comic Page", "HaDeS MOSS Suite - Manga Page", "HaDeS MOSS Suite - Game Assets",
+                           "HaDeS MOSS Suite - AnyPaint"}
 
 
 def fetch(server, path, data=None):

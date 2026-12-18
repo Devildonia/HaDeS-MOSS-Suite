@@ -161,6 +161,21 @@ def first(metas, node):
     return next((m for m in metas if m.get("node") == node), None)
 
 
+def sampler_meta(metas):
+    """The first MOSS KSampler's info, else the first MOSS AnyPaint's (it samples by itself: steps, sampler, CFG and seed, its canvas
+    as the size), else None."""
+    ks = first(metas, "ksampler")
+    if ks is not None:
+        return ks
+    ap = first(metas, "anypaint")
+    if ap is None or "steps" not in ap:
+        return None
+    width, height = (ap.get("canvas") or [0, 0])[:2]
+    return {"steps": ap["steps"], "sampler": ap.get("sampler", ""), "scheduler": ap.get("scheduler", ""), "cfg": ap.get("cfg", 1.0),
+            "seed": ap.get("seed", 0), "width": width, "height": height,
+            "flow_shift": ap.get("flow_shift", 5.0)}
+
+
 def stem(name):
     return os.path.splitext(os.path.basename(str(name)))[0]
 
@@ -198,6 +213,10 @@ def resources(metas):
             rows = [(m["lora"], m.get("strength_model", 1.0))]
         elif m.get("node") == "ksampler" and m.get("turbo"):
             rows = [(m["turbo"], m.get("turbo_strength", 1.0))]
+        elif m.get("node") == "anypaint":  # the AnyPaint LoRA and its turbo
+            rows = [(m["lora"], m.get("lora_strength", 1.0))] if m.get("lora") else []
+            if m.get("turbo"):
+                rows.append((m["turbo"], m.get("turbo_strength", 1.0)))
         elif m.get("node") == "face_detailer" and m.get("turbo") and m.get("redrawn") != 0:
             # a turbo used on the faces only (audit 1.0.5 #7); a pass that redrew no face made no pixel with it (audit 1.0.6 M2)
             rows = [(m["turbo"], m.get("turbo_strength", 1.0))]
@@ -239,6 +258,11 @@ def recorded_sigs(metas):
             found.append((("diffusion_models", m.get("model_file")), m["model_sig"]))
         elif node == "face_detailer" and m.get("turbo_sig"):
             found.append((("loras", m.get("turbo")), m["turbo_sig"]))
+        elif node == "anypaint":
+            if m.get("lora_sig"):
+                found.append((("loras", m.get("lora")), m["lora_sig"]))
+            if m.get("turbo_sig"):
+                found.append((("loras", m.get("turbo")), m["turbo_sig"]))
         elif node == "ksampler":
             for f in m.get("model_files") or []:
                 if isinstance(f, dict) and f.get("sig"):
@@ -265,9 +289,9 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True, lora
     negative = negative if negative is not None else (enh or {}).get("negative", "")
     if not positive:
         notes.append("no prompt text: connect a Prompt Enhancer's info to Telemetry, or a string to positive")
-    ks, latent, loader = first(metas, "ksampler"), first(metas, "latent"), first(metas, "loader")
+    ks, latent, loader = sampler_meta(metas), first(metas, "latent"), first(metas, "loader")
     if ks is None:
-        notes.append("no MOSS KSampler info: the sampling settings are missing")
+        notes.append("no MOSS KSampler or AnyPaint info: the sampling settings are missing")
     fields = []
     if ks:
         fields += [("Steps", ks["steps"]), ("Sampler", ks["sampler"]), ("Schedule type", ks["scheduler"]), ("CFG scale", f"{ks['cfg']:g}"),
@@ -369,7 +393,7 @@ def format_date(fmt, now=None):
 
 def expand_tokens(prefix, metas, now=None):
     """%seed%, %model%, %steps%, %cfg%, %sampler%, %width%, %height% from the metadata and %date:FORMAT% (as in the core Save Image)."""
-    ks = first(metas, "ksampler") or {}
+    ks = sampler_meta(metas) or {}
     model = sampled_model(metas)
     model_name = ("merge" if model[0] == "merge" else stem(model[2])) if model else ""
     values = {"seed": ks.get("seed", ""), "model": model_name, "steps": ks.get("steps", ""),

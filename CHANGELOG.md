@@ -7,6 +7,19 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **MOSS AnyPaint** (2 Fix and Guide): inpaint, outpaint and both at once with the MOSS AnyPaint LoRA (yijunwang2, Apache-2.0,
+  downloaded by the user), ported in one node from the moss-anypaint ComfyUI nodes (alexw5702-afk, MIT; the license in
+  `licenses/moss-anypaint-MIT.txt`): the same image as the original nodes on the LoRA's twelve showcase cases, pixel for pixel;
+  the reference placement is an object patch of the node's own model copy; the Suite's `turbo` input (Turbo 8-steps v2.0 works
+  as well as the card's DMD2); a crop mode for small masks on large pictures (21 of 24 objects drawn against 10 of 24 on the
+  whole canvas, about 4x faster, the rest of the picture unchanged; the prompt then describes the crop) and an `info` output.
+  Measured in `tools/RESULTS.md`; tests (`tests/test_moss_anypaint.py`, in CI). Example workflow
+  `examples/advanced/HaDeS MOSS Suite - AnyPaint.json` (an inpaint in crop mode and an outpaint).
+- **MOSS Image Saver** reads MOSS AnyPaint's info when there is no MOSS KSampler: steps, sampler, CFG, seed, size and shift in
+  the A1111 line and `%seed%` in the file name; the AnyPaint LoRA and its turbo are listed with the LoRAs.
+
 ## [1.2.0] - 2026-12-16
 
 ### Added

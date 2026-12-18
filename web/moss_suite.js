@@ -49,6 +49,7 @@ const SHORT_TAGS = {
     report_title: "TITLE", time_modulation: "TIME MOD", text_embedder: "TEXT EMB", other_layers: "OTHER",
     clip_name: "TEXT ENC", vae_name: "VAE", weight_dtype: "DTYPE", clip_device: "TE DEVICE", embed_workflow: "WORKFLOW", hashes: "HASHES",
     resolution: "RES", ckpt_name: "MODEL", crop_size: "CROP PX", max_faces: "FACES", tolerance: "TOL",
+    reference_size: "REF PX", anypaint_lora: "ANYPAINT",
 };
 
 // Text in a slider row next to its tag; the share each merge group carries alone of the SFT -> Base change (tools/RESULTS.md)
@@ -347,6 +348,26 @@ const INSTALLERS = {
             },
         });
         styleWidgets(node, { sliders: { denoise: [0, 1], crop_factor: [1, 4] }, dimmed: (name) => TURBO_OVERRIDES.has(name) && turboLinked() });
+    },
+    HaDeSMossAnyPaint(node) {
+        // as the Face Detailer: a connected turbo input that is on brings its own steps and CFG (drawn faded); crop_factor and
+        // feather only work with crop_size on
+        const TURBO_OVERRIDES = new Set(["steps", "cfg"]);
+        const { turboLinked, turboText } = turboInput(node);
+        banner(node, {
+            title: "ANYPAINT · INPAINT · OUTPAINT",
+            getStatusText: () => {
+                const crop = num(node, "crop_size");
+                const mode = crop > 0 ? ` · crop ${crop}` : "";
+                if (turboLinked()) return `${turboText()}${mode}`;
+                return `euler / simple · ${num(node, "steps")} steps · CFG ${num(node, "cfg").toFixed(2)}${mode}`;
+            },
+        });
+        styleWidgets(node, {
+            sliders: { lora_strength: [0, 2] }, zeroLabels: { crop_size: "off (whole canvas)" },
+            dimmed: (name) => (TURBO_OVERRIDES.has(name) && turboLinked())
+                || (["crop_factor", "feather"].includes(name) && num(node, "crop_size") === 0),
+        });
     },
     HaDeSMossImageCompare(node) {
         banner(node, { title: "IMAGE COMPARE · A | B · WHAT CHANGED", getStatusText: () => `changed: a channel off by more than ${num(node, "threshold")} / 255` });

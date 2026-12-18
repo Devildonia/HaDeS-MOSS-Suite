@@ -11,7 +11,7 @@ Every section by topic, in the order it appears below (newest work is near the e
 
 **Audits:** [Audit 0.9.6: the 16 findings checked and fixed (2026-11-26)](#audit-096-the-16-findings-checked-and-fixed-2026-11-26); [Audit 0.9.9: the 19 findings checked and fixed (2026-11-28)](#audit-099-the-19-findings-checked-and-fixed-2026-11-28); [Audit fixes after 1.0.4 (2026-12-07)](#audit-fixes-after-104-2026-12-07).
 
-**Face, eye and hand detailer; Image Compare:** [Turbo face detailer: settings and Qwen as the face finder (2026-12-06)](#turbo-face-detailer-settings-and-qwen-as-the-face-finder-2026-12-06); [Turbo face detailer: VRAM and time against a full x2 pass (2026-12-08)](#turbo-face-detailer-vram-and-time-against-a-full-x2-pass-2026-12-08); [MOSS Image Compare: SSIM / PSNR check and the default threshold (2026-12-08)](#moss-image-compare-ssim--psnr-check-and-the-default-threshold-2026-12-08); [Face Detailer example: the thirteenth video's take (2026-12-09)](#face-detailer-example-the-thirteenth-videos-take-2026-12-09); [Qwen as a hand and eye finder: phase 1 of the hand / eye detailer check (2026-12-10)](#qwen-as-a-hand-and-eye-finder-phase-1-of-the-hand--eye-detailer-check-2026-12-10).
+**Face, eye and hand detailer; Image Compare; AnyPaint:** [Turbo face detailer: settings and Qwen as the face finder (2026-12-06)](#turbo-face-detailer-settings-and-qwen-as-the-face-finder-2026-12-06); [Turbo face detailer: VRAM and time against a full x2 pass (2026-12-08)](#turbo-face-detailer-vram-and-time-against-a-full-x2-pass-2026-12-08); [MOSS Image Compare: SSIM / PSNR check and the default threshold (2026-12-08)](#moss-image-compare-ssim--psnr-check-and-the-default-threshold-2026-12-08); [Face Detailer example: the thirteenth video's take (2026-12-09)](#face-detailer-example-the-thirteenth-videos-take-2026-12-09); [Qwen as a hand and eye finder: phase 1 of the hand / eye detailer check (2026-12-10)](#qwen-as-a-hand-and-eye-finder-phase-1-of-the-hand--eye-detailer-check-2026-12-10); [MOSS AnyPaint: port, Turbo v2.0 and crop mode (2026-12-17)](#moss-anypaint-port-turbo-v20-and-crop-mode-2026-12-17).
 
 **Advanced workflows and video tutorials:** [Layout and Text Check on a poster (2026-11-21, for the eighth video tutorial)](#layout-and-text-check-on-a-poster-2026-11-21-for-the-eighth-video-tutorial); [Production Poster, the first advanced workflow (2026-11-26, Suite 0.9.8)](#production-poster-the-first-advanced-workflow-2026-11-26-suite-098); [Merge Lab, the second advanced workflow (2026-11-26, Suite 0.9.8)](#merge-lab-the-second-advanced-workflow-2026-11-26-suite-098); [Two stages, two models, the third advanced workflow (2026-11-26, Suite 0.9.8)](#two-stages-two-models-the-third-advanced-workflow-2026-11-26-suite-098); [Low VRAM, the sixth advanced workflow (2026-11-26, Suite 0.9.8)](#low-vram-the-sixth-advanced-workflow-2026-11-26-suite-098); [Fixed pose, the fifth advanced workflow (2026-11-26, Suite 0.9.8)](#fixed-pose-the-fifth-advanced-workflow-2026-11-26-suite-098); [LoRA surgery, the fourth advanced workflow (2026-11-26, Suite 0.9.8)](#lora-surgery-the-fourth-advanced-workflow-2026-11-26-suite-098); [Compare models and LoRAs (2026-11-21, for the seventh video tutorial)](#compare-models-and-loras-2026-11-21-for-the-seventh-video-tutorial); [Merge, save and telemetry: a test recipe (2026-11-21, for the sixth video tutorial)](#merge-save-and-telemetry-a-test-recipe-2026-11-21-for-the-sixth-video-tutorial); [What the MOSS Image Saver writes (0.9.3, 2026-11-21, for the fifth video tutorial)](#what-the-moss-image-saver-writes-093-2026-11-21-for-the-fifth-video-tutorial); [The LoRA toolkit on Bulle d'Encre (2026-11-21, for the fourth video tutorial)](#the-lora-toolkit-on-bulle-dencre-2026-11-21-for-the-fourth-video-tutorial); [MOSS Control (color / depth) on Base, SFT and Turbo (2026-11-24, for the ninth video tutorial)](#moss-control-color--depth-on-base-sft-and-turbo-2026-11-24-for-the-ninth-video-tutorial); [Img2Img: `denoise_mode` `core` vs `exact` on the tutorial fisherman (2026-11-24, for the tenth video tutorial)](#img2img-denoise_mode-core-vs-exact-on-the-tutorial-fisherman-2026-11-24-for-the-tenth-video-tutorial); [HMS v1 vs BF16 live comparison on Base (2026-11-25, for the eleventh video tutorial)](#hms-v1-vs-bf16-live-comparison-on-base-2026-11-25-for-the-eleventh-video-tutorial); [Draft preview: does a quick draft predict the final image? (2026-12-03)](#draft-preview-does-a-quick-draft-predict-the-final-image-2026-12-03); [Anime to Photo workflow and HaDeS MOSS Edit Anime2Photo SFT v0.1 (2026-12-02 / 03)](#anime-to-photo-workflow-and-hades-moss-edit-anime2photo-sft-v01-2026-12-02--03); [Photo to Anime workflow (2026-12-03 / 04)](#photo-to-anime-workflow-2026-12-03--04).; [Install and full tour video: the take (2026-12-10, Suite 1.0.7)](#install-and-full-tour-video-the-take-2026-12-10-suite-107)
 
@@ -4609,3 +4609,64 @@ art, flat colours.`
   manga 6 of 6 on the first page.
 - **Not measured:** ArcFace on the character, other comic styles, more than six panels, long lines, whether Text Check's best page
   is the best looking one.
+
+## MOSS AnyPaint: port, Turbo v2.0 and crop mode (2026-12-17)
+
+MOSS AnyPaint (Suite node) ports the moss-anypaint ComfyUI nodes (github.com/alexw5702-afk/moss-anypaint, commit b1df126, MIT) for the
+MOSS AnyPaint LoRA (Hugging Face yijunwang2/moss-anypaint, `moss_anypaint_rank32.safetensors`, 148,693,368 bytes, SHA256
+`151701bc1a4f572bb62af22e4bc2c6db5b3a755b95c1ae93ad1a388d1ec17078`, the hash Hugging Face lists). Base bf16, flux2-vae, Qwen3.5 int8,
+8 steps, euler / simple, CFG 1, clean ComfyUI on port 8189 (RTX 5090). Records in `<archive>/anypaint`.
+
+**Same image as the original nodes.** The twelve cases of the LoRA's showcase (inpaint, outpaint, both; seed 2026, the manifest's
+prompts), with lodestones' Base 8-steps DMD2 as the card asks, through the original three nodes and through MOSS AnyPaint: 12 / 12
+identical pixel for pixel. Against the author's own result images: mean difference 1.0 to 5.6 (0-255) on the inpaints, 8.1 to 16.2
+on the outpaints (same pictures by eye; the author's runtime is not ComfyUI).
+
+**Turbo v2.0 in place of DMD2.** The same twelve cases with HaDeS MOSS Turbo 8-steps v2.0: every object and extension drawn, by eye as
+good as DMD2. Change of the kept area against the source (outside the mask and the 32 px seam): 0.80 to 5.91 with v2.0, 0.91 to 5.63
+with DMD2 (0-255; the VAE round trip of a whole-canvas pass).
+
+**Crop mode (crop_size), pilot 1.** Six large pictures (2048 to 3840 px), one small mask each, Turbo v2.0. With the scene prompt (the
+card's advice: describe the whole picture) the crop paints the scene's main subject inside the crop (a small fisherman, knight,
+astronaut, violinist): the model takes the crop for the whole picture. With a prompt of the crop's content it draws the object.
+Factor 2 left a visible disc or ring round the painted part on 3 of 6; factor 3 did not.
+
+**Crop mode, pilot 2.** Twelve 2048 / 3072 px pictures (Base + Turbo v2.0 at 1024 or 1024 x 1536, then x2 with a 0.3 redraw), an
+empty spot masked with a small ellipse, one object asked for (bowl of oranges, cat, backpack, beach ball, mug, coffee and croissant,
+canoe, potted plant, lantern, teacup, robin, toy robot); photographs, a fantasy illustration, an anime illustration, a watercolour, a
+3D render. Seeds 7 and 8. Whole canvas with the scene prompt against crop_size 1024 with crop_factor 3 and 4 and a prompt of the
+crop's content; a large crop is painted at its own size. Object drawn and in place, by eye on the full-size crops (24 each):
+
+| Mode | Object drawn | Change outside the mask (0-255) | Time a picture |
+|---|---|---|---|
+| Whole canvas, scene prompt | 10 / 24 | mean 1.45, max 3.56 | mean 44.8 s |
+| Crop 1024, factor 3, crop prompt | 21 / 24 | mean 0.012, max 0.032 | mean 10.0 s |
+| Crop 1024, factor 4, crop prompt | 21 / 24 | mean 0.015, max 0.033 | mean 11.0 s |
+
+Whole canvas missed the mug, the canoe, the plant, the lantern and the robin on both seeds, and cut the beach ball at the mask's
+edge once. The crop misses: the canoe on seed 7 (factor 3 and 4), the plant (factor 3 drew a glass dome and a vase, factor 4 a pot of
+grass once), the robin once with factor 4 (a tiny bird outside the spot). The watercolour showed paler patches round the crop's
+robin; the other pictures no visible edge. Change outside the mask in crop mode is the soft edge (feather 16) only.
+
+Settings kept: crop_size off by default (the card's whole-canvas pass; the crop needs a prompt of its own content), crop_factor 3 when
+it is on (as good as 4, a little faster, no ring), feather 16 (the only value run).
+
+- **AnyPaint example** (`examples/advanced/`, 2026-12-18; Base + Turbo 8-steps v2.0, 8 steps, CFG 1): branch 1 is the pilot's
+  desk / mug case (2048 px, the ellipse mask as Load Image's alpha, crop 1024, factor 3, feather 16, seed 7, the crop prompt);
+  branch 2 an outpaint of the beach picture brought down to 1024 px, 256 px added left and right, the scene prompt, seed 1. The
+  inpaint is pixel for pixel the pilot's crop3/desk/7 (mean difference 0.0). The outpaint (1536 x 1024), by eye at full size: palm
+  trees drawn on both new sides, no visible join. 37.7 s on a fresh 8189 server (models loading included), the same workflow sent
+  again 0.58 s (nothing sampled again).
+- **Found on the example and fixed:** the Image Saver read its settings only from a MOSS KSampler, so after AnyPaint `%seed%` came
+  out empty and the A1111 line had no steps / seed / size; it now takes them from AnyPaint's info when there is no KSampler (and
+  the shift, now in AnyPaint's info), and lists the AnyPaint LoRA and the turbo among the LoRAs (test in
+  `tests/test_moss_anypaint.py`). In the HaDeS view, steps and CFG were not faded while a turbo that is on is connected (the
+  backend uses the turbo's): the node now has its own installer as the Face Detailer (faded steps / CFG, the banner shows the
+  turbo's settings and the crop size; regression test in `tests/test_moss_widgets.mjs`). Labels `reference_size` (cut in the HaDeS
+  view) and `anypaint_lora` (cut in Nodes 2.0) shortened to REF PX and ANYPAINT.
+- **Three views (AGENTS.md), frontend 1.59.6, clean 8189 instance**, the example loaded: classic canvas with HaDeS widgets (banner
+  with the turbo's settings, steps / CFG faded under the turbo, crop_factor / feather faded with crop off, advanced fold opened,
+  the outpaint seed typed into its dialog, ran; Image Compare showed the mug under its slider with its report); classic canvas
+  with standard widgets (seed raised with its arrow, ran: the inpaint branch's 10 nodes came from the cache); the workflow saved,
+  the page reloaded and loaded again with all values of both nodes; Nodes 2.0 / Vue (same fading, seed typed into its field,
+  ran, the inpaint branch cached again). Not checked: manual resizing by dragging.
