@@ -233,6 +233,16 @@
      "links": [
       32
      ]
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
     }
    ]
   },

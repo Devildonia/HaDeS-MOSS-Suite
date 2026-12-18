@@ -130,6 +130,16 @@
      "name": "info",
      "type": "STRING",
      "links": []
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
     }
    ]
   },

@@ -1877,6 +1877,11 @@ def to_api(example, object_info, mapping):
                     for official, local in mapping.items():
                         v = v.replace(json.dumps(official)[1:-1], json.dumps(local)[1:-1]) if k == "loras" else v
                 resolved[k] = v
+        # a required widget the example leaves out takes its default, as the editor file does (the Face Detailer's target, added
+        # after its example, failed validation in --run)
+        for name, kind, o, opt in input_specs(object_info[cls], inputs):
+            if not opt and name not in resolved and name not in inputs and is_widget(kind, o):
+                resolved[name] = widget_default(kind, o)
         prompt[n] = {"class_type": cls, "inputs": resolved}
     return prompt
 

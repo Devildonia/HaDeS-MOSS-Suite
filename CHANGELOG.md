@@ -42,6 +42,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
     edit after a run changed the draft; popups clean up their listener and close with their node; one LoRA picker per click;
     Multi-LoRA and Layout Editor heights follow their content in Nodes 2.0; the Layout Editor can be stretched in the standard
     view; Python tooltips are escaped; a text row keeps 0 and its input's min / max.
+- Example workflows regenerated: the Turbo LoRA node's CFG at 0 (auto, from the LoRA file: the same images as the 1.0 the files
+  had, pixel for pixel, measured in `tools/RESULTS.md`), and the Layout Editor's `prompt` / `latent` outputs saved.
 
 ## [1.2.0] - 2026-12-16
 

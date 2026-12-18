@@ -4681,3 +4681,18 @@ it is on (as good as 4, a little faster, no ring), feather 16 (the only value ru
   Layout Editor in Nodes 2.0 shows the selected box's rows in full. Not checked by eye: the LoRA picker (it lists the user's
   LoRA names), two quick + ADD LORA clicks.
 - Tests: suite 186 (2 skipped), AnyPaint 9, detailer 24, audit fixes 12, the other test files, widgets 20: all pass.
+
+### Example workflows regenerated (2026-12-18)
+
+- `tools/make_examples.py` on the clean 8189 changed 12 of the 31 examples, in two ways only: the Turbo LoRA node's CFG left at
+  its default, 0 (auto, since 2026-12-10), where the files had 1.0 (9 nodes in 8 examples), and the Layout Editor's `prompt`
+  and `latent` outputs added to the saved node (4 examples; ComfyUI already added them on load, unconnected).
+- Auto takes CFG 1 and shift 5 from the metadata of every turbo file these examples use (Turbo v0.6, 8-steps v0.7, v1.0, v2.0),
+  the model's own shift. Each of the 8 turbo examples (Turbo, Turbo 8 steps + Upscale x2, Metadata, Face Detailer, Prompt
+  Enhancer, Fixed Pose, Low VRAM, Two Stages, Two Models) was run as generated and with CFG 1.0: every saved image is the
+  same pixel for pixel (mean abs diff 0.0). Two Stages, Two Models first differed by 1/255 on a few pixels (mean 0.007) when its
+  second run kept the models loaded; with ComfyUI's models and cache emptied (/free) before each run the difference is 0.0,
+  and a second run that only changes the turbo strength by 1e-7 (CFG 1.0 both times), without the reset, differs the same way, so it is the reuse of loaded weights, not the CFG.
+- The Layout Editor and Layout from a Sentence examples load in the browser with every link in place and the six outputs.
+- `make_examples.py --run`: a required widget an example leaves out now takes its default, as in the editor file (the Face
+  Detailer's `target`, added after its example, failed validation).
