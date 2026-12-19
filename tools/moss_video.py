@@ -13648,6 +13648,519 @@ game_assets_video.prepare = ga_prepare
 
 # ---- end adv_game_assets ----
 
+# ---- adv_anypaint ----
+AQ_LINES = [
+    ("Hi, I'm HaDeS, and welcome to advanced workflow number thirteen: inpaint and outpaint.", 'Hola, soy HaDeS, y bienvenido al workflow avanzado número trece: inpaint y outpaint.'),
+    ("Add something to a picture that's already finished, without touching the rest. Or make the picture wider than it was.", 'Añadir algo a una imagen que ya está terminada, sin tocar el resto. O hacer la imagen más ancha de lo que era.'),
+    ('And for this, the Suite has a new node: MOSS AnyPaint.', 'Y para esto, la Suite tiene un nodo nuevo: MOSS AnyPaint.'),
+    ('As always, we build it together from an empty canvas, everything is free, and all the links are in the description.', 'Como siempre, lo montamos juntos desde el lienzo vacío, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ('Inpaint: you paint a mask over part of the picture, and only that part is drawn again. Outpaint: you add new canvas around the picture, and the model fills it.', 'Inpaint: pintas una máscara sobre una parte de la imagen, y solo esa parte se dibuja de nuevo. Outpaint: añades lienzo nuevo alrededor de la imagen, y el modelo lo rellena.'),
+    ("MOSS-Image has no inpaint model of its own. If you just redraw a masked area with a normal sampler, it doesn't know what's around it, and the join shows.", 'MOSS-Image no tiene un modelo de inpaint propio. Si solo redibujas una zona enmascarada con un sampler normal, no sabe lo que hay alrededor, y la unión se nota.', "Moss Image has no inpaint model of its own. If you just redraw a masked area with a normal sampler, it doesn't know what's around it, and the join shows."),
+    ("That's what the AnyPaint LoRA is for. It was trained by yijunwang2, it's on Hugging Face under Apache 2.0, and alexw5702 wrote three ComfyUI nodes for it, under MIT.", 'Para eso está la LoRA AnyPaint. La entrenó yijunwang2, está en Hugging Face con licencia Apache 2.0, y alexw5702 escribió tres nodos de ComfyUI para ella, con licencia MIT.', "That's what the AnyPaint LoRA is for. It was trained by Yi-Jun Wang two, it's on Hugging Face under Apache 2.0, and Alex W fifty-seven oh two wrote three ComfyUI nodes for it, under MIT."),
+    ("The LoRA shows the model the whole picture as a small reference, so it knows what it's continuing.", 'La LoRA le enseña al modelo la imagen entera como una referencia pequeña, así sabe lo que está continuando.'),
+    ("I ported those three nodes into one Suite node. Is it the same? On the twelve test cases of the LoRA's page, my node and the original nodes gave the same image, pixel for pixel. Twelve out of twelve.", 'Porté esos tres nodos a un solo nodo de la Suite. ¿Es lo mismo? En los doce casos de prueba de la página de la LoRA, mi nodo y los nodos originales dieron la misma imagen, píxel a píxel. Doce de doce.'),
+    ("And then I added two things: my Turbo LoRA, and a crop mode for big pictures. We'll see both.", 'Y luego añadí dos cosas: mi Turbo LoRA, y un modo crop para imágenes grandes. Veremos las dos.'),
+    ('Empty canvas. Double-click, and search for MOSS Loader.', 'Lienzo vacío. Doble clic, y buscamos MOSS Loader.'),
+    ('MOSS-Image Base. Not SFT: the LoRA was trained on Base. The Qwen 3.5 text encoder in int8, and the Flux 2 VAE.', 'MOSS-Image Base. No SFT: la LoRA se entrenó sobre Base. El text encoder Qwen 3.5 en int8, y el VAE de Flux 2.', 'Moss Image Base. Not SFT: the LoRA was trained on Base. The Kwen 3.5 text encoder in int8, and the Flux 2 VAE.'),
+    ('MOSS Turbo LoRA, with my Turbo 8-steps version two. Eight steps, CFG one.', 'MOSS Turbo LoRA, con mi Turbo 8-steps versión dos. Ocho pasos, CFG uno.'),
+    ("The LoRA's page uses another 8-step LoRA, DMD2. On the same twelve cases, my Turbo drew every object and every extension, and by eye it looked as good.", 'La página de la LoRA usa otra LoRA de 8 pasos, DMD2. En los mismos doce casos, mi Turbo dibujó todos los objetos y todas las ampliaciones, y a ojo se veía igual de bien.', "The LoRA's page uses another 8-step LoRA, D M D two. On the same twelve cases, my Turbo drew every object and every extension, and by eye it looked as good."),
+    ('And the Prompt Enhancer, with its clip from the loader, on "as written". We write the prompt in a moment.', 'Y el Prompt Enhancer, con su clip desde el loader, en "as written". El prompt lo escribimos ahora.'),
+    ("Now the picture. A Load Image node, with a photo of a desk. It's big: 2048 pixels.", 'Ahora la imagen. Un nodo Load Image, con una foto de un escritorio. Es grande: 2048 píxeles.', "Now the picture. A Load Image node, with a photo of a desk. It's big: twenty forty-eight pixels."),
+    ('I want a coffee mug on this empty spot. So we need a mask: right-click on Load Image, Open in MaskEditor.', 'Quiero una taza de café en este hueco vacío. Así que necesitamos una máscara: clic derecho en Load Image, Open in MaskEditor.', 'I want a coffee mug on this empty spot. So we need a mask: right-click on Load Image, Open in Mask Editor.'),
+    ("I've already painted it: this dark patch, about where the mug should stand. With the brush on the left, you paint your own. Cancel. Load Image gives us the picture, and the mask on its second output.", 'Ya la he pintado: esta mancha oscura, más o menos donde debería estar la taza. Con el pincel de la izquierda pintas la tuya. Cancel. Load Image nos da la imagen, y la máscara en su segunda salida.'),
+    ('And now the new node. MOSS AnyPaint, in HaDeS, MOSS, 2 Fix and Guide.', 'Y ahora el nodo nuevo. MOSS AnyPaint, en HaDeS, MOSS, 2 Fix and Guide.'),
+    ('Image and mask from Load Image. Model and VAE from the loader. Positive and negative from the Enhancer. And on its turbo input, the Turbo LoRA.', 'Image y mask, desde Load Image. Model y VAE, desde el loader. Positive y negative, desde el Enhancer. Y en su entrada turbo, la Turbo LoRA.'),
+    ("anypaint: the AnyPaint LoRA file. The node loads it itself, at strength one, as the LoRA's page says.", 'anypaint: el archivo de la LoRA AnyPaint. El nodo la carga él solo, a fuerza uno, como dice la página de la LoRA.'),
+    ("Look at the banner: with the turbo connected, steps and CFG on the node are faded. It uses the turbo's: eight steps, CFG one.", 'Mira el banner: con el turbo conectado, los pasos y el CFG del nodo salen apagados. Usa los del turbo: ocho pasos, CFG uno.'),
+    ('The seed: seven, so you get the same mug as me.', 'La semilla: siete, para que te salga la misma taza que a mí.'),
+    ("Left, top, right, bottom: that's the outpaint. Zero for now.", 'Left, top, right, bottom: eso es el outpaint. A cero por ahora.'),
+    ("And one setting under advanced: crop size, 1024. I'll explain it right after the Run.", 'Y un ajuste en advanced: crop size, 1024. Te lo explico justo después del Run.'),
+    ('The prompt: a white coffee mug standing on an oak desk, daylight, photograph. Only what is around the mug. Remember that, it matters.', 'El prompt: una taza de café blanca sobre un escritorio de roble, luz de día, fotografía. Solo lo que hay alrededor de la taza. Recuérdalo, importa.'),
+    ('Then a MOSS Image Compare, with the photo as image A and the result as image B. And a MOSS Image Saver, with Suite Telemetry on its metadata, so the PNG keeps all the settings.', 'Luego un MOSS Image Compare, con la foto como imagen A y el resultado como imagen B. Y un MOSS Image Saver, con Suite Telemetry en su metadata, para que el PNG guarde todos los ajustes.', 'Then a MOSS Image Compare, with the photo as image A and the result as image B. And a MOSS Image Saver, with Suite Telemetry on its metadata, so the P N G keeps all the settings.'),
+    ('Run.', 'Ejecutamos.'),
+    ('The time of this run is on screen: a 2048-pixel picture, encoding the prompt included. It changes by a few seconds from run to run.', 'El tiempo de esta ejecución lo tienes en pantalla: una imagen de 2048 píxeles, con la codificación del prompt incluida. Cambia unos segundos de una ejecución a otra.', 'The time of this run is on screen: a twenty forty-eight pixel picture, encoding the prompt included. It changes by a few seconds from run to run.'),
+    ("And there's the mug. Slide across: before, an empty desk; after, the mug, with its shadow, in the same light.", 'Y ahí está la taza. Desliza: antes, un escritorio vacío; después, la taza, con su sombra, con la misma luz.'),
+    ('Image Compare also tells us what changed: only the area around the mask. The rest of the photo is the same.', 'Image Compare también nos dice lo que ha cambiado: solo la zona alrededor de la máscara. El resto de la foto es igual.'),
+    ('So what is crop size? Without it, the node paints the whole 2048-pixel picture, and the mug is a tiny spot in it.', '¿Y qué es crop size? Sin él, el nodo pinta la imagen entera de 2048 píxeles, y la taza es una manchita en ella.', 'So what is crop size? Without it, the node paints the whole twenty forty-eight pixel picture, and the mug is a tiny spot in it.'),
+    ("With crop size, it cuts out the area around the mask, three times the size of the mask: that's crop factor, three.", 'Con crop size, recorta la zona alrededor de la máscara, tres veces el tamaño de la máscara: eso es crop factor, tres.'),
+    ('It paints that piece at 1024 pixels, where the mug is big, and pastes it back with a soft edge of sixteen pixels: feather. Everything outside the piece stays exactly as it was.', 'Pinta ese trozo a 1024 píxeles, donde la taza es grande, y lo vuelve a pegar con un borde suave de dieciséis píxeles: feather. Todo lo que queda fuera del trozo se queda exactamente como estaba.'),
+    ("And that's why the prompt only describes the crop. The model only sees the crop, so it thinks the crop is the whole picture.", 'Y por eso el prompt solo describe el recorte. El modelo solo ve el recorte, así que cree que el recorte es la imagen entera.'),
+    ('In my first test, I used the prompt of the whole scene. On a picture with a fisherman, the crop painted a tiny fisherman in the mask. The model drew what the prompt said.', 'En mi primera prueba usé el prompt de la escena entera. En una imagen con un pescador, el recorte pintó un pescador diminuto en la máscara. El modelo dibujó lo que decía el prompt.'),
+    ('Is it worth it? I tested twelve big pictures, 2048 and 3072 pixels: photos, a fantasy illustration, anime, a watercolour, a 3D render. One small object in each, two seeds.', '¿Merece la pena? Probé doce imágenes grandes, de 2048 y 3072 píxeles: fotos, una ilustración de fantasía, anime, una acuarela, un render 3D. Un objeto pequeño en cada una, dos semillas.', 'Is it worth it? I tested twelve big pictures, twenty forty-eight and thirty seventy-two pixels: photos, a fantasy illustration, anime, a watercolour, a 3D render. One small object in each, two seeds.'),
+    ('On the whole canvas, the object came out ten times out of twenty-four. With the crop, twenty-one out of twenty-four.', 'Sobre el lienzo entero, el objeto salió diez veces de veinticuatro. Con el recorte, veintiuna de veinticuatro.'),
+    ('And faster: about ten seconds a picture, against forty-five on the whole canvas.', 'Y más rápido: unos diez segundos por imagen, frente a cuarenta y cinco con el lienzo entero.'),
+    ('Outside the mask, the crop changes almost nothing: only the soft edge. On the whole canvas, every pixel goes through the VAE again, so the whole picture shifts a tiny bit.', 'Fuera de la máscara, el recorte casi no cambia nada: solo el borde suave. Con el lienzo entero, cada píxel vuelve a pasar por el VAE, así que toda la imagen se mueve un poquito.'),
+    ('Crop factor: with two, three pictures out of six had a visible ring around the painted part. With three, none. Three and four drew just as well, and three is a little faster, so three is the default.', 'Crop factor: con dos, tres imágenes de seis tenían un anillo visible alrededor de la parte pintada. Con tres, ninguna. Tres y cuatro dibujaron igual de bien, y tres es un poco más rápido, así que tres es el valor por defecto.'),
+    ("So why is crop size off by default? Because the LoRA's page works on the whole canvas, with a prompt of the whole picture. Turn the crop on for a small mask on a big picture, and change the prompt.", '¿Y por qué crop size viene apagado? Porque la página de la LoRA trabaja con el lienzo entero, con un prompt de toda la imagen. Enciende el recorte para una máscara pequeña en una imagen grande, y cambia el prompt.'),
+    ('Now outpaint. A second Load Image: a beach, 1024 pixels wide. No mask this time.', 'Ahora el outpaint. Un segundo Load Image: una playa, de 1024 píxeles de ancho. Esta vez sin máscara.'),
+    ('A second MOSS AnyPaint, with the same model, VAE and turbo.', 'Un segundo MOSS AnyPaint, con el mismo modelo, VAE y turbo.'),
+    ('Left: 256. Right: 256. The picture gets 256 new pixels on each side: 1536 wide.', 'Left: 256. Right: 256. La imagen gana 256 píxeles nuevos a cada lado: 1536 de ancho.', 'Left: 256. Right: 256. The picture gets 256 new pixels on each side: fifteen thirty-six wide.'),
+    ('Crop size stays at zero. Outpaint always works on the whole canvas.', 'Crop size se queda a cero. El outpaint siempre trabaja con el lienzo entero.'),
+    ("Under advanced there is seam: 32. The node also redraws 32 pixels of the old picture along the new edge, so the old and the new join. That's the LoRA's setting.", 'En advanced está seam: 32. El nodo también redibuja 32 píxeles de la imagen vieja junto al borde nuevo, para que lo viejo y lo nuevo se unan. Es el ajuste de la LoRA.'),
+    ('And here the prompt is the opposite of the crop: the whole finished picture. A wide sandy beach with turquoise sea and a clear sky, palm trees on both sides, summer photograph.', 'Y aquí el prompt es lo contrario del recorte: la imagen terminada entera. Una playa ancha de arena con mar turquesa y cielo despejado, palmeras a los dos lados, fotografía de verano.'),
+    ('I asked for palm trees on both sides, so the new sides have something to show.', 'Pedí palmeras a los dos lados, para que los lados nuevos tengan algo que enseñar.'),
+    ('The seed: one. And a second Image Saver.', 'La semilla: uno. Y un segundo Image Saver.'),
+    ('Run. The mug comes from the cache: only the beach runs.', 'Ejecutamos. La taza sale de la caché: solo se ejecuta la playa.'),
+    ('The time of this run is on the card, encoding the prompt included.', 'El tiempo de esta ejecución lo tienes en la tarjeta, con la codificación del prompt incluida.'),
+    ("1536 by 1024. Palm trees on both new sides, and I can't see where the old picture ends.", '1536 por 1024. Palmeras en los dos lados nuevos, y no veo dónde acaba la imagen vieja.', "fifteen thirty-six by ten twenty-four. Palm trees on both new sides, and I can't see where the old picture ends."),
+    ('And you can do both at once: a mask inside the picture and new canvas around it, in the same node.', 'Y puedes hacer las dos cosas a la vez: una máscara dentro de la imagen y lienzo nuevo alrededor, en el mismo nodo.'),
+    ("One more thing: the Image Saver reads AnyPaint's info. Seed, steps, size and both LoRAs go into the PNG and into the file name.", 'Una cosa más: el Image Saver lee la info de AnyPaint. La semilla, los pasos, el tamaño y las dos LoRAs van al PNG y al nombre del archivo.', "One more thing: the Image Saver reads AnyPaint's info. Seed, steps, size and both LoRAs go into the P N G and into the file name."),
+    ('Now the limits, honestly.', 'Ahora los límites, siendo honestos.'),
+    ("One: three misses out of twenty-four with the crop. A canoe on a lake didn't come out on one seed.", 'Uno: tres fallos de veinticuatro con el recorte. Una canoa en un lago no salió con una semilla.'),
+    ('Two: a tall, narrow mask for a potted plant gave me a glass dome and a vase instead. The shape of the mask matters: give the object room.', 'Dos: una máscara alta y estrecha para una planta en maceta me dio una campana de cristal y un jarrón. La forma de la máscara importa: dale espacio al objeto.'),
+    ('And three: on the watercolour, there were paler patches around the painted part. On the other pictures, I saw no edge.', 'Y tres: en la acuarela, salieron manchas más pálidas alrededor de la parte pintada. En las demás imágenes no vi ningún borde.'),
+    ("The LoRA was made for Base. I didn't test it on SFT or on merges, so I won't promise anything there.", 'La LoRA se hizo para Base. No la he probado en SFT ni en merges, así que ahí no te prometo nada.'),
+    ("If the object doesn't come out, try another seed first. It's ten seconds.", 'Si el objeto no sale, prueba antes otra semilla. Son diez segundos.'),
+    ('Paint the mask a little bigger than the object, with room for its shadow.', 'Pinta la máscara un poco más grande que el objeto, con sitio para su sombra.'),
+    ("Inpaint with the crop: describe only what's in the crop. Outpaint, or inpaint on the whole canvas: describe the whole picture.", 'Inpaint con recorte: describe solo lo que hay en el recorte. Outpaint, o inpaint con el lienzo entero: describe la imagen entera.'),
+    ("And for a big outpaint, go in steps: 256 pixels a side worked well for me. I didn't measure bigger steps.", 'Y para un outpaint grande, ve por pasos: 256 píxeles por lado me funcionaron bien. Pasos más grandes no los he medido.'),
+    ("Let's recap. One: MOSS AnyPaint, on MOSS-Image Base, with the AnyPaint LoRA and my Turbo. Eight steps.", 'Repasemos. Uno: MOSS AnyPaint, sobre MOSS-Image Base, con la LoRA AnyPaint y mi Turbo. Ocho pasos.', "Let's recap. One: MOSS AnyPaint, on Moss Image Base, with the AnyPaint LoRA and my Turbo. Eight steps."),
+    ('Two: inpaint with a mask from the MaskEditor. On a big picture, crop size 1024, and a prompt of the crop only.', 'Dos: inpaint con una máscara del MaskEditor. En una imagen grande, crop size 1024, y un prompt solo del recorte.', 'Two: inpaint with a mask from the Mask Editor. On a big picture, crop size 1024, and a prompt of the crop only.'),
+    ('Three: outpaint with left, top, right and bottom, and a prompt of the whole finished picture.', 'Tres: outpaint con left, top, right y bottom, y un prompt de la imagen terminada entera.'),
+    ('And Image Compare shows you what changed.', 'E Image Compare te enseña lo que ha cambiado.'),
+    ('Thanks to yijunwang2 for the LoRA, and to alexw5702 for the original nodes. The links to both are in the description.', 'Gracias a yijunwang2 por la LoRA, y a alexw5702 por los nodos originales. Los enlaces de los dos están en la descripción.', 'Thanks to Yi-Jun Wang two for the LoRA, and to Alex W fifty-seven oh two for the original nodes. The links to both are in the description.'),
+    ('You need the Suite 1.3.0 or later for MOSS AnyPaint. The workflow is free to download from the description, with the links to the AnyPaint LoRA and my Turbo LoRA.', 'Necesitas la Suite 1.3.0 o posterior para MOSS AnyPaint. El workflow se descarga gratis desde la descripción, con los enlaces a la LoRA AnyPaint y a mi Turbo LoRA.', 'You need the Suite one point three or later for MOSS AnyPaint. The workflow is free to download from the description, with the links to the AnyPaint LoRA and my Turbo LoRA.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!", 'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.', 'Gracias por verlo, y nos vemos en el próximo.'),
+]
+
+# GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_anypaint; figures in tools/RESULTS.md ("MOSS AnyPaint: port, Turbo v2.0 and crop mode").
+
+AQ_DIR = Path("I:/HaDeS_MOSS/videos/advanced/adv_anypaint")
+AQ_IMG = AQ_DIR / "img"
+AQ_VERSION = "1.3.0"
+AQ_LORA = "MOSS\\anypaint\\moss_anypaint_rank32.safetensors"
+AQ_DESK, AQ_BEACH = "anypaint_desk.png", "anypaint_beach.png"
+AQ_MUG = "a white coffee mug standing on an oak desk, daylight, photograph"
+AQ_SEA = "a wide sandy beach with turquoise sea and a clear sky, palm trees on both sides, summer photograph"
+AQ_POS = {"load": (0, 0), "turbo": (0, 300), "img": (440, 0), "enh": (900, 0), "paint": (1380, 0), "cmp": (1820, 0), "save": (2360, 0),
+          "tel": (2360, 520), "img2": (440, 1000), "enh2": (900, 1000), "paint2": (1380, 1000), "save2": (1820, 1000)}
+AQ_BOX1 = [-260, -60, 2800, 1000]
+AQ_BOX = [-260, -60, 2800, 1800]
+
+
+def aq_data(name):
+    return ga_data(AQ_IMG / f"{name}.png")
+
+
+async def aq_load_image(d, pos, file):
+    """A Load Image node made by code off screen, placed only once it shows our picture (its list holds the pilot's inputs)."""
+    stem = file.rsplit(".", 1)[0]
+    node = await d.js("""async ([pos, file, stem]) => { const a = window.__hv.app(), n = window.LiteGraph.createNode('LoadImage');
+        const w = n.widgets.find(w => w.name === 'image'); w.value = file; n.pos = [-20000, -20000]; a.graph.add(n); w.callback?.(file);
+        for (let i = 0; i < 60; i++) { await new Promise(f => setTimeout(f, 100)); if ((n.imgs?.[0]?.src || '').includes(stem)) break; }
+        w.value = file; w.callback?.(file); await new Promise(f => setTimeout(f, 600));
+        if (!(n.imgs?.[0]?.src || '').includes(stem)) return null;
+        n.pos = [...pos]; a.graph.setDirtyCanvas(true, true); return n.id; }""", [list(pos), file, stem])
+    if not node:
+        raise SystemExit(f"the Load Image node did not show {file}; stopped before it reached the screen")
+    return node
+
+
+async def aq_mask_editor(d, node):
+    """Right click on Load Image, 'Open in MaskEditor' picked by its text, the mask shown, Cancel (nothing is painted)."""
+    x, y = await d.js("(id) => { const n = window.__hv.node(id); return window.__hv.screen(id, n.size[0] * 0.5, n.size[1] * 0.6); }", node)
+    await d.move(x, y)
+    await d.hold(0.3)
+    await d.page.mouse.down(button="right")
+    await asyncio.sleep(0.08)
+    await d.page.mouse.up(button="right")
+    item = d.page.locator(".litecontextmenu .litemenu-entry", has_text="Open in MaskEditor").first
+    await item.wait_for(timeout=5000)
+    b = await item.bounding_box()
+    await d.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    cancel = d.page.get_by_role("button", name="Cancel")
+    await cancel.wait_for(timeout=8000)
+    await d.hold(3.0)  # the editor loads the 2048 px picture
+    return cancel
+
+
+async def aq_unfold(d, node):
+    """A click on the node's '▸ SHOW N ADVANCED' row."""
+    xy = await d.js("""(id) => { const n = window.__hv.node(id), w = n.widgets.find(w => w.name === 'hades_advanced_fold');
+        if (!w || n.showAdvanced) return null; const y = (w.last_y ?? w.y ?? 0) + 11; return window.__hv.screen(id, n.size[0] * 0.5, y); }""", node)
+    if xy:
+        await d.click(*xy)
+        await d.hold(0.6)
+    if not await d.js("(id) => !!window.__hv.node(id).showAdvanced", node):
+        raise SystemExit("the advanced inputs did not unfold")
+
+
+async def aq_prepare(page):
+    """Off camera: the example once with other prompts and seed 99 on both branches (models, both LoRAs, hashes, every saver),
+    as in measure.py (warm 49.4 s; then inpaint 11.2 s, outpaint 15.9 s)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import make_examples as mx
+    await page.evaluate("() => window.__hv.app().extensionManager.command.execute('Comfy.RefreshNodeDefinitions')")
+    await asyncio.sleep(0.5)
+    info = await page.evaluate("() => fetch('/object_info').then(r => r.json())")
+    names = {"moss_image_base_bf16.safetensors": BASIC_LOADER["unet_name"], mx.TURBO_V20: FD_TURBO, mx.ANYPAINT: AQ_LORA}
+    g = {k: v for k, v in mx.EXAMPLES["HaDeS MOSS Suite - AnyPaint"].items() if k not in ("note", "_layout")}
+    assert g["enh"][1]["idea"] == AQ_MUG and g["enh2"][1]["idea"] == AQ_SEA, "the example's prompts changed"
+    g["paint"] = (g["paint"][0], {**g["paint"][1], "seed": 99})
+    g["paint2"] = (g["paint2"][0], {**g["paint2"][1], "seed": 99})
+    g["enh"] = (g["enh"][0], {**g["enh"][1], "idea": "a green ceramic bowl on an oak desk, daylight, photograph"})
+    g["enh2"] = (g["enh2"][0], {**g["enh2"][1], "idea": "a long empty beach at sunset, warm light, photograph"})
+    status = await page.evaluate(UP_WARM_JS, mx.to_api(g, info, names))
+    print("warm-up anypaint:", status, flush=True)
+    if status != "success":
+        raise SystemExit(f"warm-up failed: {status}")
+
+
+async def anypaint_video(d: Director):
+    """Advanced workflow #13: inpaint and outpaint with MOSS AnyPaint (GUION.md in I:/HaDeS_MOSS/videos/advanced/adv_anypaint)."""
+    P = AQ_POS
+    await d.camera({"box": AQ_BOX1}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite · Advanced workflow #13", "Inpaint and outpaint with MOSS AnyPaint", 7.0)
+    await d.say(0)
+    await d.hold(2.2)  # the pair comes once the title is gone
+    await d.move(W * 0.95, H * 0.85, 600)
+    await d.js("(h) => window.__hv.show(h)", ga_pair((aq_data("desk_src"), "before", False), (aq_data("desk_crop3_s7"), "after: a mug, nothing else changed", False),
+                                                     "Inpaint: add something to a finished picture", h=600))
+    await d.say(1)
+    await d.say(2)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.say(3)
+
+    # 2. inpaint and outpaint
+    await d.js("(h) => window.__hv.show(h)", sb_card("Two jobs, one node", [("Inpaint", "a mask: only that part is drawn again"),
+                                                                           ("Outpaint", "new canvas around: the model fills it")]))
+    await d.say(4)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("A normal sampler on a masked area", [("What is around the mask", "it doesn't know"), ("The join", "it shows")]))
+    await d.say(5)
+    await d._after_voice(0.3)
+
+    # 3. where it comes from
+    await cp_show(d, sb_card("MOSS AnyPaint", [("The LoRA", "yijunwang2 · Hugging Face · Apache 2.0"),
+                                              ("Three ComfyUI nodes", "alexw5702 · GitHub · MIT")], "Links in the description."))
+    await d.say(6)
+    await d.say(7)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("Ported into one Suite node", [("The LoRA page's twelve test cases", "12 of 12"),
+                                                            ("Same image as the original nodes", "pixel for pixel")]))
+    await d.say(8)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("Added in the Suite", [("My Turbo LoRA", "Turbo 8-steps v2.0"), ("Crop mode", "for big pictures")]))
+    await d.say(9)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 4. the base, node by node
+    await d.say(10)
+    load = await ap_add(d, "HaDeSMossLoader", "MOSS Loader", P["load"])
+    await up_set(d, load, BASIC_LOADER)
+    await d.camera([load], 900, pad=200, top=60)
+    await d.say(11)
+    for w in ("unet_name", "clip_name", "vae_name"):
+        await basic_point(d, load, w)
+        await d.hold(0.8)
+    await d._after_voice(0.1)
+    await d.camera({"box": AQ_BOX1}, 900, pad=60, top=60)
+    turbo = await ap_add(d, "HaDeSMossTurbo", "MOSS Turbo LoRA", P["turbo"])
+    await up_set(d, turbo, {"lora_name": FD_TURBO, "strength": 1.0, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple"})
+    await d.camera([turbo], 900, pad=200, top=60)
+    await d.say(12)
+    await basic_point(d, turbo, "lora_name")
+    await d.hold(0.5)
+    await basic_point(d, turbo, "steps")
+    await d.hold(0.4)
+    await basic_point(d, turbo, "cfg")
+    await d._after_voice(0.1)
+    await d.js("(h) => window.__hv.show(h)", sb_card("The twelve cases of the LoRA page", [("DMD2 (the page's 8-step LoRA)", "every object drawn"),
+                                                                                         ("My Turbo 8-steps v2.0", "every object drawn")],
+                                                     "By eye: as good."))
+    await d.say(13)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.camera({"box": AQ_BOX1}, 900, pad=60, top=60)
+    enh = await ap_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh"])
+    await up_set(d, enh, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await d.say(14)
+    await basic_link(d, load, "CLIP", enh, "clip", 800)
+    await basic_point(d, enh, "mode")
+    await d._after_voice(0.1)
+
+    # 5. the picture and the mask
+    img = await aq_load_image(d, P["img"], AQ_DESK)
+    await d.camera([img], 900, pad=160, top=60)
+    await d.say(15)
+    await d._after_voice(0.1)
+    await d.say(16)
+    cancel = await aq_mask_editor(d, img)
+    await d._after_voice(0.1)
+    await d.say(17)
+    await d.hold(1.2)
+    b = await cancel.bounding_box()
+    await d.click(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    await d.hold(0.6)
+    x, y = await d.js("([id, n]) => window.__hv.slot(id, n, true)", [img, "MASK"])
+    await d.move(x, y)
+    await d._after_voice(0.1)
+
+    # 6. MOSS AnyPaint
+    await d.camera({"box": AQ_BOX1}, 900, pad=60, top=60)
+    paint = await ap_add(d, "HaDeSMossAnyPaint", "MOSS AnyPaint", P["paint"])
+    await up_set(d, paint, {"anypaint_lora": AQ_LORA, "seed": 7, "control_after_generate": "fixed", "left": 0, "top": 0, "right": 0, "bottom": 0})
+    await d.say(18)
+    await d._after_voice(0.1)
+    await d.say(19)
+    async with d.fast(3.0):
+        for a, out, inp in ((img, "IMAGE", "image"), (img, "MASK", "mask"), (load, "MODEL", "model"), (load, "VAE", "vae"),
+                            (enh, "positive", "positive"), (enh, "negative", "negative"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, paint, inp, 650)
+    await d._after_voice(0.1)
+    await d.camera([paint], 900, pad=160, top=60)
+    await d.say(20)
+    await basic_point(d, paint, "anypaint_lora")
+    await d._after_voice(0.1)
+    await d.say(21)
+    x, y = await d.js("(id) => window.__hv.screen(id, window.__hv.node(id).size[0] * 0.5, 14)", paint)
+    await d.move(x, y)
+    await d.hold(0.6)
+    await basic_point(d, paint, "steps")
+    await d.hold(0.4)
+    await basic_point(d, paint, "cfg")
+    await d._after_voice(0.1)
+    await d.say(22)
+    await basic_point(d, paint, "seed")
+    await d._after_voice(0.1)
+    await d.say(23)
+    for w in ("left", "top", "right", "bottom"):
+        await basic_point(d, paint, w)
+        await d.hold(0.25)
+    await d._after_voice(0.1)
+    await aq_unfold(d, paint)
+    await d.camera([paint], 900, pad=120, top=60)
+    await d.say(24)
+    await basic_point(d, paint, "crop_size", {"crop_size": 1024})
+    await d._after_voice(0.1)
+    await pl_size(d, enh, 460, 420)
+    await d.camera([enh], 900, pad=120, top=60)
+    await pe_type(d, enh, "idea", AQ_MUG, paste=True)
+    await d.say(25)
+    await d._after_voice(0.1)
+    await d.camera({"box": AQ_BOX1}, 900, pad=60, top=60)
+    cmp = await ap_add(d, "HaDeSMossImageCompare", "MOSS Image Compare", P["cmp"])
+    await d.js("(id) => { const n = window.__hv.node(id); n.setSize([500, n.size[1]]); n.setDirtyCanvas(true, true); }", cmp)
+    save = await ap_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["save"])
+    await up_set(d, save, {"filename_prefix": "MOSS/HaDeS_MOSS_anypaint_%seed%", "hashes": True, "embed_workflow": True})
+    tel = await ap_add(d, "HaDeSMossSuiteTelemetry", "MOSS Suite Telemetry", P["tel"])
+    await d.say(26)
+    async with d.fast(3.0):
+        await basic_link(d, img, "IMAGE", cmp, "image_a", 700)
+        await basic_link(d, paint, "image", cmp, "image_b", 700)
+        await basic_link(d, paint, "mask", cmp, "mask", 700)
+        await basic_link(d, paint, "image", save, "images", 700)
+        for k, (n, out) in enumerate(((load, "info"), (enh, "info"), (turbo, "info"), (paint, "info"))):
+            await basic_link(d, n, out, tel, f"info_{k + 1}", 600)
+        await basic_link(d, tel, "json", save, "metadata", 700)
+    await d._after_voice(0.1)
+
+    # 7. first run: the mug
+    await d.say(27)
+    t1, o1 = await sb_run(d, [save])
+    print(f"inpaint run on screen: {t1:.2f} s", flush=True)
+    d.title(f"{t1:.1f} s", "this run · 2048 px · prompt encoding included", 7)
+    await d.say(28)
+    await d._after_voice(0.1)
+    await d.camera([cmp], 900, pad=60, top=60)
+    await fd_press(d, cmp, "zoom")
+    await d.say(29)
+    await fd_sweep(d, cmp)
+    await d._after_voice(0.1)
+    await fd_report_camera(d, cmp)
+    await d.say(30)
+    await d.hold(0.8)
+
+    # 8. the crop mode
+    await d.js("(h) => window.__hv.show(h)", sb_card("crop_size 0: the whole picture is painted", [("The picture", "2048 x 2048"),
+                                                                                                  ("The mug", "a tiny spot in it")]))
+    await d.say(31)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("crop_size 1024", [("Cut out", "the mask's box x crop_factor 3"), ("Painted at", "1024 pixels"),
+                                                ("Pasted back", "soft edge: feather 16"), ("Outside the piece", "exactly as it was")]))
+    await d.say(32)
+    await d.say(33)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("The prompt in crop mode", [("The model sees", "only the crop"), ("So describe", "only the crop")]))
+    await d.say(34)
+    await d._after_voice(0.2)
+    await cp_show(d, ga_pair((aq_data("fisher_src"), "the picture", False), (aq_data("fisher_x2"), "crop + the scene's prompt", False),
+                             "First test: the prompt of the whole scene", h=560))
+    await d.say(35)
+    await d._after_voice(0.3)
+
+    # 9. the crop figures
+    await cp_show(d, sb_card("The test", [("Big pictures", "12 · 2048 and 3072 px"), ("Seeds", "2 · 24 objects"),
+                                          ("Styles", "photo, fantasy, anime, watercolour, 3D")]))
+    await d.say(36)
+    await d._after_voice(0.2)
+    await cp_show(d, ga_pair((aq_data("desk_whole_s7"), "whole canvas: no mug", False), (aq_data("desk_crop3_s7"), "crop: the mug", False),
+                             "Object drawn: whole canvas 10 of 24 · crop 21 of 24", h=560))
+    await d.say(37)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("Time a picture", [("Whole canvas", "mean 44.8 s"), ("Crop 1024, factor 3", "mean 10.0 s")]))
+    await d.say(38)
+    await d._after_voice(0.2)
+    await cp_show(d, sb_card("Change outside the mask (0-255)", [("Crop", "mean 0.012 · the soft edge"), ("Whole canvas", "mean 1.45 · all of it")]))
+    await d.say(39)
+    await d._after_voice(0.2)
+    await cp_show(d, ga_pair((aq_data("ring_x2"), "crop_factor 2: a ring", False), (aq_data("ring_x3"), "crop_factor 3: no ring", False),
+                             "crop_factor", h=560))
+    await d.say(40)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([paint], 900, pad=120, top=60)
+    await basic_point(d, paint, "crop_size")
+    await d.say(41)
+    await d._after_voice(0.1)
+
+    # 10. outpaint
+    await d.camera({"box": AQ_BOX}, 900, pad=60, top=60)
+    img2 = await aq_load_image(d, P["img2"], AQ_BEACH)
+    await d.camera([img2], 900, pad=160, top=60)
+    await d.say(42)
+    await d._after_voice(0.1)
+    await d.camera({"box": AQ_BOX}, 900, pad=60, top=60)
+    enh2 = await ap_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enh2"])
+    await up_set(d, enh2, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    paint2 = await ap_add(d, "HaDeSMossAnyPaint", "MOSS AnyPaint", P["paint2"])
+    await up_set(d, paint2, {"anypaint_lora": AQ_LORA, "seed": 1, "control_after_generate": "fixed", "left": 0, "top": 0, "right": 0, "bottom": 0})
+    await d.say(43)
+    async with d.fast(3.0):
+        await basic_link(d, load, "CLIP", enh2, "clip", 700)
+        for a, out, inp in ((img2, "IMAGE", "image"), (load, "MODEL", "model"), (load, "VAE", "vae"), (enh2, "positive", "positive"),
+                            (enh2, "negative", "negative"), (turbo, "turbo", "turbo")):
+            await basic_link(d, a, out, paint2, inp, 650)
+    await d._after_voice(0.1)
+    await d.camera([paint2], 900, pad=160, top=60)
+    await d.say(44)
+    await basic_point(d, paint2, "left", {"left": 256})
+    await d.hold(0.4)
+    await basic_point(d, paint2, "right", {"right": 256})
+    await d._after_voice(0.1)
+    await aq_unfold(d, paint2)
+    await d.camera([paint2], 900, pad=120, top=60)
+    await d.say(45)
+    await basic_point(d, paint2, "crop_size")
+    await d._after_voice(0.1)
+    await d.say(46)
+    await basic_point(d, paint2, "seam")
+    await d._after_voice(0.1)
+    await pl_size(d, enh2, 460, 420)
+    await d.camera([enh2], 900, pad=120, top=60)
+    await pe_type(d, enh2, "idea", AQ_SEA, paste=True)
+    await d.say(47)
+    await d._after_voice(0.1)
+    await d.say(48)
+    await d._after_voice(0.1)
+    await d.camera({"box": AQ_BOX}, 900, pad=60, top=60)
+    save2 = await ap_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["save2"])
+    await up_set(d, save2, {"filename_prefix": "MOSS/HaDeS_MOSS_outpaint_%seed%", "hashes": True, "embed_workflow": True})
+    await d.say(49)
+    await basic_point(d, paint2, "seed")
+    await basic_link(d, paint2, "image", save2, "images", 700)
+    await d._after_voice(0.1)
+
+    # 11. second run: the beach
+    await d.say(50)
+    t2, o2 = await sb_run(d, [save2])
+    await d.say(51)
+    await d._after_voice(0.1)
+    await d.js("(h) => window.__hv.show(h)", cp_image(o2[save2][0], f"Seed 1 · 1536 x 1024 · 256 px added left and right · {t2:.1f} s", h=900))
+    await d.say(52)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+    await d.camera([paint], 900, pad=160, top=60)
+    await d.say(53)
+    await d._after_voice(0.1)
+    await d.camera([tel, save], 900, pad=80, top=60)
+    await d.say(54)
+    await d._after_voice(0.2)
+
+    # 12. limits
+    await d.say(55)
+    await d._after_voice(0.2)
+    await d.js("(h) => window.__hv.show(h)", ga_pair((aq_data("lake_src"), "a canoe asked for", False), (aq_data("lake_crop3_s7"), "seed 7: no canoe", False),
+                                                     "3 misses out of 24 with the crop", h=560))
+    await d.say(56)
+    await d._after_voice(0.3)
+    await cp_show(d, ga_pair((aq_data("library_crop3_s7"), "seed 7: a glass dome", False), (aq_data("library_crop3_s8"), "seed 8: a vase", False),
+                             "A tall, narrow mask for a potted plant", h=560))
+    await d.say(57)
+    await d._after_voice(0.3)
+    await cp_show(d, ga_pair((aq_data("garden_src"), "the watercolour", False), (aq_data("garden_crop3_s7"), "paler patches round the robin", False),
+                             "Watercolour", h=560))
+    await d.say(58)
+    await d._after_voice(0.3)
+    await cp_show(d, sb_card("Tested on", [("MOSS-Image Base", "yes"), ("SFT, merges", "not tested")]))
+    await d.say(59)
+    await d._after_voice(0.3)
+    await d.js("() => window.__hv.hide()")
+
+    # 13. tips
+    await d.camera([paint], 900, pad=160, top=60)
+    await basic_point(d, paint, "seed")
+    await d.say(60)
+    await d._after_voice(0.1)
+    await d.camera([img], 900, pad=160, top=60)
+    await d.say(61)
+    await d._after_voice(0.1)
+    await d.camera([enh, enh2], 900, pad=80, top=60)
+    await d.say(62)
+    await d._after_voice(0.1)
+    await d.camera([paint2], 900, pad=160, top=60)
+    await d.say(63)
+    await d._after_voice(0.1)
+
+    # 14. recap
+    await d.camera([load, turbo, paint], 900, pad=80, top=60)
+    await d.say(64)
+    await d._after_voice(0.1)
+    await d.camera([img, paint], 900, pad=80, top=60)
+    await d.say(65)
+    await d._after_voice(0.1)
+    await d.camera([img2, paint2], 900, pad=80, top=60)
+    await d.say(66)
+    await d._after_voice(0.1)
+    await d.camera([cmp], 900, pad=80, top=60)
+    await d.say(67)
+    await d._after_voice(0.1)
+
+    # 15. download and goodbye
+    await d.camera({"box": AQ_BOX}, 900, pad=60, top=60)
+    await d.js("(h) => window.__hv.show(h)", sb_card("Thanks", [("The AnyPaint LoRA", "yijunwang2"), ("The original nodes", "alexw5702")],
+                                                     "Links in the description."))
+    await d.say(68)
+    await d._after_voice(0.3)
+    await cp_show(d, '<div style="color:#fff;text-align:center;max-width:1400px">'
+                     '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (links in the description)</div>'
+                     '<div style="font:700 42px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - AnyPaint.json</div>'
+                     f'<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">HaDeS MOSS Suite {AQ_VERSION} or later'
+                     ' · AnyPaint LoRA · Turbo 8-steps v2.0</div></div>')
+    await d.say(69)
+    await d._after_voice(0.3)
+    await cp_show(d, f'<div style="display:flex;align-items:center;gap:60px;margin-top:30px">'
+                     f'<img src="{o2[save2][0]}" style="height:600px;border-radius:6px">'
+                     '<div style="color:#fff;max-width:640px"><div style="font:900 68px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+                     '<div style="font:600 32px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Inpaint and outpaint with MOSS AnyPaint</div>'
+                     '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:40px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.move(W * 0.95, H * 0.85, 600)
+    await d.say(70)
+    await d.say(71)
+    await d.end(1.5)
+    print(f"times: inpaint {t1:.2f} s, outpaint {t2:.2f} s", flush=True)
+
+
+anypaint_video.prepare = aq_prepare
+
+# ---- end adv_anypaint ----
+
 
 # ---- install_tour ----
 
@@ -14241,10 +14754,22 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "adv_storyboard": (None, storyboard_video, SB_LINES),
           "adv_storyboard_video": (SBV_FILE, storyboard_to_video, SBV_LINES),
           "adv_comic_page": (None, comic_page_video, CP_LINES),
-          "adv_game_assets": (None, game_assets_video, GA_LINES)}
+          "adv_game_assets": (None, game_assets_video, GA_LINES),
+          "adv_anypaint": (None, anypaint_video, AQ_LINES)}
 
 # spoken forms where the written caption reads badly aloud
 SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
+# how a dubbed track says names and versions written for the captions (the .srt keep the written form)
+SPOKEN_LANG = {
+    "es": {"yijunwang2": "Yi-Jun Wang dos", "alexw5702": "Alex W cincuenta y siete cero dos", "DMD2": "D M D dos",
+           "MaskEditor": "Mask Editor", "1.3.0": "uno punto tres"},
+    "fr": {"yijunwang2": "Yi-Jun Wang deux", "alexw5702": "Alex W cinquante-sept zéro deux", "DMD2": "D M D deux",
+           "MaskEditor": "Mask Editor", "1.3.0": "un point trois"},
+    "de": {"yijunwang2": "Yi-Jun Wang zwei", "alexw5702": "Alex W siebenundfünfzig null zwei", "DMD2": "D M D zwei",
+           "MaskEditor": "Mask Editor", "1.3.0": "eins Punkt drei"},
+    "it": {"yijunwang2": "Yi-Jun Wang due", "alexw5702": "Alex W cinquantasette zero due", "DMD2": "D M D due",
+           "MaskEditor": "Mask Editor", "1.3.0": "uno punto tre"},
+}
 
 
 # ---- voice ----
@@ -14274,6 +14799,8 @@ def synth(lines, lang, ref, cache, python, i18n=None):
     texts = ({i: t for i, t in enumerate(i18n[lang])} if lang not in ("en", "es")
              else {i: (l[2] if lang == "en" and len(l) > 2 else l[k]) for i, l in enumerate(lines)})
     for a, b in SPOKEN.items():
+        texts = {i: t.replace(a, b) for i, t in texts.items()}
+    for a, b in SPOKEN_LANG.get(lang, {}).items():
         texts = {i: t.replace(a, b) for i, t in texts.items()}
     jobs = {i: cache / voice_job(ref, lang, t) for i, t in texts.items()}
     todo = [{"text": texts[i], "out": str(p)} for i, p in jobs.items() if not p.exists()]

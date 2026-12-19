@@ -7,6 +7,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-19
+
 ### Added
 
 - **MOSS AnyPaint** (2 Fix and Guide): inpaint, outpaint and both at once with the MOSS AnyPaint LoRA (yijunwang2, Apache-2.0,

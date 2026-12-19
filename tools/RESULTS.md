@@ -4670,6 +4670,15 @@ it is on (as good as 4, a little faster, no ring), feather 16 (the only value ru
   with standard widgets (seed raised with its arrow, ran: the inpaint branch's 10 nodes came from the cache); the workflow saved,
   the page reloaded and loaded again with all values of both nodes; Nodes 2.0 / Vue (same fading, seed typed into its field,
   ran, the inpaint branch cached again). Not checked: manual resizing by dragging.
+- **Video take** (Advanced workflow #13, 2026-12-19, recorded in the 8189 instance after a warm-up of the whole example with other
+  prompts and seed 99): first run (the inpaint branch built node by node, prompt encoded, 2048 x 2048, crop 1024) 11.22 s in the
+  measurement, 17.59 s in the test take, 14.41 / 14.26 / 14.57 s in three English-only takes, 17.55 / 18.25 / 14.14 s in three
+  takes with the four dubbed tracks; second run (the outpaint branch, the inpaint from the cache) 15.87 s in the measurement,
+  16.40 / 16.98 / 16.91 s in the English-only takes, 20.72 / 21.97 / 17.36 s in the dubbed takes. The times move by several
+  seconds from take to take (cause not looked into; the models reload with dynamic VRAM loading on each run), so the voice gives
+  no number: lines 29 and 52 say the time of the run is on screen, and the screen shows the take's own time (final take: 14.1 s
+  and 17.4 s). The take's mug and beach are the example's images (seed 7 crop3/desk/7; seed 1 beach: palm trees on both new
+  sides, no visible join, by eye at full size).
 
 ## Outside audit of ed91888: checks after the fixes (2026-12-18)
 
