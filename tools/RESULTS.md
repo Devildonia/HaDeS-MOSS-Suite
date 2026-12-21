@@ -4001,6 +4001,29 @@ An outside audit of HEAD 2ebe001 reported 19 findings. Each one was checked agai
 
 - **Two UI fixes reported by the user (same day):** with HaDeS Anima Suite installed, MOSS tooltips stayed on screen after a menu was opened (both suites set `window._hadesTooltipGlobalInit`; Anima loads first, so the MOSS hide listeners were never added); and the style list opened at the top. Checked on a clean 8189 instance with the Suite and HaDeS Anima Suite (frontend 1.59.6) in the classic HaDeS view and Nodes 2.0: MOSS Latent's AFTER RUN menu opened, an option picked, the pointer moved away: no tooltip left; the style list opens centred on the chosen style (Bright platformer game, near the end), marked. The classic standard view uses ComfyUI's own widgets, unchanged. Still seen: on AFTER RUN, ComfyUI's own tooltip shows next to the HaDeS one after a short hover.
 
+## HaDeS MOSS Sakuga8 v2.0: blind test against v1.0 (2026-12-12, released file checked 2026-12-21)
+
+- **Model:** a merge on MossYume v0.1 (duongve, Apache 2.0) with Turbo Faithful v0.1, QwenLook Base, an own illustration style LoRA, part of
+  KBlueLeaf's MOSS-Image-heal (Apache 2.0) and Hassaku MOSS v0.1 minus Base (Ikena, Civitai 3042737: merges allowed, credit asked).
+  `HaDeS_MOSS_Sakuga8_v2.0.safetensors`, BF16, SHA256 `24ce670358c1ec06c6a93fb7ff97ca466c0f456009072f089079b41a9a2093f1`. A least-squares fit
+  of its weights on layers 3 / 20 / 27 / 38 (`ffn_down`) gives back the maintainer's recipe:
+  Faithful 1.0, QwenLook 0.60, Hassaku 0.70, style LoRA 0.60, heal 0.20; saved with rounding `stochastic`.
+- **Setup:** 30 new prompts (15 sentences, 15 tag lists), one seed each (3101-3130), 1152 x 1536, 8 steps, CFG 3.5, er_sde / simple, flow shift
+  9, negative `worst quality, bad anatomy, jpeg artifacts`, RTX 5090. Blind sheets, key kept apart, one voter (the maintainer).
+
+| Model | Blind vote (sentences / tags) | Checklist | Sharpness (median) | Chroma | Crushed shadows | Blown | s / image |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| v1.0 | 5 (2 / 3) | 177/180 | 431 | 21.3 | 1.58 % | 0.13 % | 10.5 |
+| v2.0 | 25 (13 / 12) | 172/180 | 778 | 24.6 | 4.21 % | 0.36 % | 9.9 |
+
+- **Misses by eye:** two of v2.0's were real (nobody holds the train straps; the katana at the waist, not across the knees), two were the
+  reader's errors (rope bridges, rain). The style range against v1.0 is not
+  measured; by the maintainer's eye almost every style still works and a few were lost.
+- **Released file:** it is the blind test's candidate: three of its prompts drawn again match its images (at most 1/255 per pixel). The card's workflow (heun / linear_quadratic, 8 steps, CFG 4, shift 5, 2720 x 1536) took 38.1 s and 44.5 s on a clean ComfyUI and drew the maintainer's showcase scene with small details changed (mean difference 6.2/255, a lamp missing); shift 0 (automatic) and 5 gave the same difference. The cause was not looked into.
+- **Own style LoRA, artist share:** in the prompts of its 1200 training images the most named artists appear in 2-3 images each, so none
+  dominates the data; the similarity of the outputs to each artist was not measured.
+- Files: `I:/HaDeS_MOSS/sakuga_c` (blind test), `I:/HaDeS_MOSS/sakuga_v2_release` (package and check).
+
 ## Style list on Sakuga8: long prompt against short prompt (2026-12-07)
 
 Renders for the styles video (Basic tutorial 12) on a clean 8189, RTX 5090: Sakuga8 BF16, 1344 x 1792, 8 steps, CFG 3.5, euler / simple,

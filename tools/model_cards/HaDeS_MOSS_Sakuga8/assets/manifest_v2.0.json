@@ -1,0 +1,96 @@
+{
+ "model": "HaDeS_MOSS_Sakuga8_v2.0.safetensors",
+ "note": "the author's own renders straight from MOSS KSampler with this file (no LoRAs, no Face Detailer), chosen from 308; single outcomes, not a success rate; the JPEGs are reduced to 1800 px on the long side",
+ "common": {
+  "flow_shift": 5,
+  "text_encoder": "qwen3.5_9b_int8_convrot",
+  "vae": "flux2-vae",
+  "prompt_mode": "as written (MOSS Prompt Enhancer)"
+ },
+ "images": [
+  {
+   "file": "v2_cover_poster.jpg",
+   "size": [
+    1760,
+    2368
+   ],
+   "seed": 1200,
+   "steps": 8,
+   "cfg": 4.0,
+   "sampler_name": "heun",
+   "scheduler": "linear_quadratic",
+   "prompt": "An extraordinary premium Japanese anime promotional poster celebrating the limitless possibilities of artistic imagination, designed as the official flagship cover artwork for the definitive second-generation release of an advanced anime and illustration model called \"SAKUGA8 V2.0\".\n\n**THE MOST IMPORTANT DESIGN REQUIREMENT: BOTH \"SAKUGA8\" AND \"V2.0\" MUST BE VISUALLY DOMINANT. The version number V2.0 is a central element of the poster's identity, not a secondary technical detail or a small footer caption. It must be immediately recognizable, unmistakable and perfectly legible even when the artwork is viewed as a small thumbnail.**\n\nAt the center stands a breathtakingly elegant adult Japanese woman in her late twenties, with extraordinarily long flowing silver-white hair, luminous amber eyes and a confident, enigmatic smile. She wears a sophisticated black kimono reimagined as a contemporary fantasy costume, decorated with intricate gold embroidery, crimson spider lilies and delicate Japanese ornamental patterns. A wide vermilion obi accentuates her silhouette.\n\nIn her right hand she holds an oversized traditional Japanese calligraphy brush with a dark lacquered handle and golden fittings. With a sweeping, graceful movement, she paints an enormous circular brushstroke around herself, forming a spectacular figure-eight infinity symbol made of swirling black ink, luminous gold pigment and vivid crimson paint.\n\nThe world around her emerges directly from this magical brushstroke. On the left, expressive black sumi-e mountains, a traditional Japanese pagoda and delicate cherry blossoms dissolve into transparent watercolor washes. On the right, a breathtaking futuristic Japanese metropolis rises from richly saturated gouache strokes, electric cyan highlights and precisely drawn architectural details. Above her, a magnificent Japanese dragon constructed entirely from flowing ink, watercolor pigments and gold leaf coils gracefully through the composition.\n\nThe character herself is rendered with exceptionally refined Japanese anime linework, expressive eyes, elegant anatomical proportions, sophisticated cel shading and beautifully designed fabric folds. Her surroundings seamlessly combine traditional watercolor, opaque gouache, expressive oil-paint impasto, Japanese ink painting and contemporary anime background illustration.\n\n**TYPOGRAPHY AND TITLE DESIGN — CRITICAL VISUAL HIERARCHY**\n\nThe upper third of the poster must feature a spectacular, carefully structured typographic composition with three distinct levels:\n\n**FIRST LEVEL — MAIN BRAND TITLE**\n\nDisplay the exact text:\n\n\"SAKUGA8\"\n\nUse exceptionally beautiful, bold custom typography combining contemporary Japanese graphic design with expressive calligraphic brush details. The lettering should feel prestigious, monumental and unmistakably premium. The number 8 is integrated into the title in brilliant metallic gold, with subtle dimensional detailing.\n\n**SECOND LEVEL — VERSION IDENTITY: V2.0**\n\nImmediately underneath the main title, display the exact text:\n\n\"V2.0\"\n\nThis is an essential visual centerpiece and must receive extraordinary typographic treatment.\n\nMake V2.0 exceptionally large, bold and visually striking, occupying a substantial portion of the upper composition. Use massive custom-designed metallic gold typography with deep dimensional beveling, elegant highlights, subtle brushed-metal textures and controlled luminous reflections.\n\nThe V2.0 lettering should have the visual authority of a prestigious limited-edition release or a major cinematic franchise sequel. Integrate subtle crimson and black ink accents around the typography, creating a sophisticated connection with the artwork.\n\nThe decimal point must be clearly visible. All characters must be correctly spelled and perfectly readable.\n\nThe main title and version number should form a powerful unified identity:\n\n\"SAKUGA8\"\n\"V2.0\"\n\nThe version number must never look like a footnote, a technical specification or a small decorative subtitle. It must be impossible to overlook.\n\n**THIRD LEVEL — MODEL DESCRIPTION**\n\nDirectly beneath V2.0, display the exact subtitle:\n\n\"ANIME • ILLUSTRATION • FINE ART\"\n\nUse refined, elegant typography with generous letter spacing, maintaining excellent readability without competing with the two main titles.\n\n**BOTTOM SIGNATURE AND TAGLINE**\n\nAt the bottom of the poster, display the exact tagline:\n\n\"EIGHT STEPS. FULL ARTISTIC FREEDOM.\"\n\nUse refined, understated typography in warm ivory or muted metallic gold.\n\nBelow the tagline, place a small elegant signature reading exactly:\n\n\"BY HaDeS\"\n\n**ART DIRECTION AND COLOR PALETTE**\n\nUse a striking yet carefully controlled color palette dominated by warm ivory, deep charcoal black, brilliant vermilion, metallic gold and selective turquoise accents.\n\nThe contrast between the black ink, brilliant gold typography and vivid crimson details should create an exceptionally recognizable visual identity.\n\nDelicate paint splashes, floating cherry blossom petals, visible brush textures and luminous particles create a sense of artistic creation unfolding in real time.\n\nThe composition must feel like a prestigious theatrical anime movie poster rather than a generic fantasy illustration. Strong visual hierarchy, dramatic perspective, sophisticated negative space, unmistakable character silhouette and extraordinary attention to artistic craftsmanship.\n\nThe title and version typography must remain clearly separated from the character and decorative elements. Maintain excellent readability, deliberate spacing and professional graphic design composition.\n\nDo not introduce any additional lettering, random Japanese characters, logos or watermarks.\n\n**FINAL QUALITY TARGET**\n\nThe final artwork should feel iconic, sophisticated, visually unforgettable and immediately recognizable as the definitive identity of SAKUGA8 V2.0.\n\nA premium second-generation release. A celebration of traditional craftsmanship, contemporary Japanese animation and unrestricted artistic expression.\n\nThe viewer must immediately understand three things:\n\nSAKUGA8 is the model.\nV2.0 is the definitive new generation.\nHaDeS is its creator.",
+   "negative": "worst quality, low quality, jpeg artifacts, distorted proportions, malformed anatomy, dislocated joints, extra limbs, missing limbs, fused fingers, extra fingers, missing fingers, malformed hands, malformed feet, broken wrists, twisted limbs, duplicated body parts, cropped head, cropped face, cut-off limbs, unintended text, gibberish text, realistic, photorealistic, 3d render, hyperrealistic"
+  },
+  {
+   "file": "v2_potter.jpg",
+   "size": [
+    2368,
+    1760
+   ],
+   "seed": 1200,
+   "steps": 12,
+   "cfg": 4.0,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "prompt": "An extraordinarily intimate and beautiful anime illustration depicting a 45-year-old Japanese female ceramic artist shaping a delicate clay vase on a traditional spinning pottery wheel. The camera frames her from the chest upward together with both of her clearly visible bare hands and the vase. Her left hand supports the outside of the wet clay vessel while the fingers of her right hand gently shape its upper opening. Her fingers are naturally separated, with believable knuckles, accurate joints and subtle traces of wet terracotta clay. She has short dark hair, mature expressive facial features and wears a faded indigo work apron over a cream linen shirt. Shelves filled with handmade ceramic bowls, unfinished vases and traditional tools surround her peaceful workshop. Soft directional afternoon light reveals moist clay textures, delicate skin tones and weathered wooden surfaces. Exquisite hand-painted anime craftsmanship, sophisticated natural hand anatomy, authentic artisanal posture, gentle expression, refined earthy color palette, intimate cinematic composition, exceptional tactile detail.",
+   "negative": "worst quality, low quality, jpeg artifacts, distorted proportions, malformed anatomy, dislocated joints, extra limbs, missing limbs, fused fingers, extra fingers, missing fingers, malformed hands, malformed feet, broken wrists, twisted limbs, duplicated body parts, cropped head, cropped face, cut-off limbs, unintended text, gibberish text, realistic, photorealistic, 3d render, hyperrealistic"
+  },
+  {
+   "file": "v2_sushi_kitchen.jpg",
+   "size": [
+    2720,
+    1536
+   ],
+   "seed": 1200,
+   "steps": 8,
+   "cfg": 4.0,
+   "sampler_name": "heun",
+   "scheduler": "linear_quadratic",
+   "prompt": "An exceptionally beautiful and richly detailed cinematic slice-of-life anime illustration depicting a traditional Japanese restaurant kitchen during the peaceful early hours before sunrise. An elderly male chef with short white hair, weathered facial features and an immaculate indigo apron carefully slices a magnificent piece of fresh salmon upon a wooden cutting board. His left hand gently stabilizes the fish while his right hand holds a traditional Japanese kitchen knife with a natural precise grip. Beside him, an adult female apprentice wearing a simple white uniform carefully arranges delicate sushi pieces on a dark ceramic plate using both hands. The counter contains beautifully illustrated tuna, rice, fresh shiso leaves, grated wasabi, citrus slices and intricately patterned ceramic bowls. Warm steam rises from a large copper cooking pot. Pale morning light enters through a small frosted window, contrasting with warm amber kitchen lamps. Extraordinary anime food illustration, delicate translucent fish textures, precise culinary tools, coherent hand anatomy, beautifully observed everyday gestures, authentic Japanese environmental detail, sophisticated restrained color harmony, intimate visual storytelling, premium hand-painted theatrical anime craftsmanship.",
+   "negative": "worst quality, low quality, jpeg artifacts, distorted proportions, malformed anatomy, dislocated joints, extra limbs, missing limbs, fused fingers, extra fingers, missing fingers, malformed hands, malformed feet, broken wrists, twisted limbs, duplicated body parts, cropped head, cropped face, cut-off limbs, unintended text, gibberish text, realistic, photorealistic, 3d render, hyperrealistic"
+  },
+  {
+   "file": "v2_station_ligne_claire.jpg",
+   "size": [
+    2368,
+    1760
+   ],
+   "seed": 1200,
+   "steps": 12,
+   "cfg": 4.0,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "prompt": "An exceptionally sophisticated European bande dessinée graphic novel illustration depicting a mysterious adult female investigative journalist arriving at an elegant Brussels railway station in 1937. She has short auburn hair, a mature expressive face, a dark green travelling coat and a small brown leather suitcase. An elderly male stationmaster wearing a formal navy uniform checks a pocket watch beside an elaborate steam locomotive. Magnificent iron-and-glass railway architecture stretches across the composition with meticulously drawn structural beams, symmetrical windows and coherent perspective. An overhead station sign clearly reads \"BRUXELLES\". Authentic European ligne claire illustration techniques, beautifully consistent clean ink outlines, flat carefully selected color fields, extremely readable character silhouettes, sophisticated architectural draftsmanship, restrained historical colors, subtle anime-inspired facial aesthetics, elegant narrative composition, no exaggerated digital effects, no photographic rendering, premium Franco-Belgian collector's graphic novel craftsmanship.",
+   "negative": "worst quality, low quality, jpeg artifacts, distorted proportions, malformed anatomy, dislocated joints, extra limbs, missing limbs, fused fingers, extra fingers, missing fingers, malformed hands, malformed feet, broken wrists, twisted limbs, duplicated body parts, cropped head, cropped face, cut-off limbs, unintended text, gibberish text, realistic, photorealistic, 3d render, hyperrealistic"
+  },
+  {
+   "file": "v2_maki_e.jpg",
+   "size": [
+    1760,
+    2368
+   ],
+   "seed": 1200,
+   "steps": 12,
+   "cfg": 4.0,
+   "sampler_name": "er_sde",
+   "scheduler": "simple",
+   "prompt": "A magnificent traditional Japanese black lacquer artwork decorated with authentic maki-e gold powder techniques, depicting a dignified adult female samurai standing beneath a flowering plum tree. Her elegant anime-inspired facial features, flowing black hair, elaborate armor and long ceremonial robes are illustrated through extraordinarily fine metallic gold lines and delicately scattered gold particles over a deep glossy black lacquer surface. A magnificent golden phoenix spreads its wings behind her, surrounded by elegant clouds and intricate traditional Japanese wave patterns. Small crimson lacquer accents appear exclusively on her waist sash and several plum blossoms. The composition follows authentic Japanese decorative craftsmanship, with graceful asymmetry, sophisticated negative space, delicate metallic powder textures and restrained mother-of-pearl inlays. Every detail appears physically embedded within polished lacquer rather than digitally illuminated. Exquisite ornamental precision, luxurious black and antique gold palette, refined mature anime aesthetics, extraordinarily sophisticated museum-quality Japanese decorative art.",
+   "negative": "worst quality, low quality, jpeg artifacts, distorted proportions, malformed anatomy, dislocated joints, extra limbs, missing limbs, fused fingers, extra fingers, missing fingers, malformed hands, malformed feet, broken wrists, twisted limbs, duplicated body parts, cropped head, cropped face, cut-off limbs, unintended text, gibberish text, realistic, photorealistic, 3d render, hyperrealistic"
+  },
+  {
+   "file": "v2_scratchboard.jpg",
+   "size": [
+    1760,
+    2368
+   ],
+   "seed": 1200,
+   "steps": 8,
+   "cfg": 4.0,
+   "sampler_name": "heun",
+   "scheduler": "linear_quadratic",
+   "prompt": "An extraordinarily sophisticated traditional scratchboard illustration depicting an elegant adult female ballet dancer standing beside a magnificent black swan upon a perfectly still moonlit lake. Her sophisticated mature anime facial features, graceful posture and beautifully individualized expression are rendered exclusively through delicate white engraved lines scratched into a deep black surface. She wears an extraordinarily elaborate dark ballet costume composed of beautifully layered feather-like fabric structures. Her arms are positioned in a graceful classical ballet gesture, with each hand naturally articulated. The magnificent black swan beside her spreads one wing partially outward, revealing individually illustrated overlapping feathers. The entire image follows authentic scratchboard engraving craftsmanship: thousands of exceptionally fine white incised marks, delicate directional crosshatching, carefully controlled stippling and precise variations in line density establish every form, reflection and shadow. Behind the dancer, a large pale moon emerges through delicately engraved clouds. Its reflection extends across the black water in exquisitely controlled horizontal scratched lines. The dancer and swan form a sophisticated asymmetrical composition surrounded by generous deep black negative space. Strictly monochromatic black and ivory artwork, no colored pigments, no smooth digital gradients, no photographic shading. Extraordinary mature anime character draftsmanship, exceptional engraved microdetail, exquisite feather and fabric differentiation, authentic handcrafted scratchboard texture, premium museum-quality fine-art print.",
+   "negative": "worst quality, low quality, jpeg artifacts, distorted proportions, malformed anatomy, dislocated joints, extra limbs, missing limbs, fused fingers, extra fingers, missing fingers, malformed hands, malformed feet, broken wrists, twisted limbs, duplicated body parts, cropped head, cropped face, cut-off limbs, unintended text, gibberish text, realistic, photorealistic, 3d render, hyperrealistic"
+  }
+ ]
+}
