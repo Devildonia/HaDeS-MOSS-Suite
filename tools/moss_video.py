@@ -14722,6 +14722,730 @@ async def install_tour(d: Director):
 # ---- end install_tour ----
 
 
+# ---- prompt_recipes ----
+
+PR_LINES = [
+    ("Hi, I'm HaDeS, and welcome back to the channel.",
+     'Hola, soy HaDeS, y bienvenido de nuevo al canal.'),
+    ('You saved a great prompt. You load it again, press Run, and the image is different. Why? Because the prompt is only half of it.',
+     'Guardaste un prompt genial. Lo cargas otra vez, ejecutas, y la imagen es distinta. ¿Por qué? Porque el prompt es solo la mitad.'),
+    ('The other half is the recipe: the seed, the size, the steps, the CFG, the sampler. From version 1.4, MOSS Prompt Library keeps all of it.',
+     'La otra mitad es la receta: la semilla, el tamaño, los pasos, el CFG, el sampler. Desde la versión 1.4.0, MOSS Prompt Library lo guarda todo.',
+     'The other half is the recipe: the seed, the size, the steps, the CFG, the sampler. From version one point four, MOSS Prompt Library keeps all of it.'),
+    ('And it has a window of its own, to search, read and edit your prompts without leaving ComfyUI. At the end, one click gives us this: three images, each with its own size and its own seed.',
+     'Y tiene su propia ventana, para buscar, leer y editar tus prompts sin salir de ComfyUI. Al final, un solo clic nos da esto: tres imágenes, cada una con su tamaño y su semilla.'),
+    ('As always, everything is free, and all the links are in the description.',
+     'Como siempre, todo es gratis y tienes todos los enlaces en la descripción.'),
+    ('Empty canvas. Double-click, and we add MOSS Loader: the model, MOSS-Image Base; the text encoder; and the VAE.',
+     'Lienzo vacío. Doble clic, y añadimos MOSS Loader: el modelo, MOSS-Image Base; el text encoder; y el VAE.'),
+    ("MOSS Multi-LoRA, with my Turbo 8-steps v2.0. Notice where I put it: here, and not on the sampler's turbo input.",
+     'MOSS Multi-LoRA, con mi Turbo 8-steps versión dos. Fíjate en dónde lo pongo: aquí, y no en la entrada turbo del sampler.',
+     "MOSS Multi-LoRA, with my Turbo 8-steps version two. Notice where I put it: here, and not on the sampler's turbo input."),
+    ('Why? A turbo on that input brings its own steps and CFG, and they win over any others. Today I want the recipe to decide.',
+     '¿Por qué? Un turbo en esa entrada trae sus propios pasos y su CFG, y mandan sobre los demás. Hoy quiero que decida la receta.'),
+    ('The Prompt Enhancer, our prompt box. I set it to caption: I give it a short idea, and it writes the full prompt.',
+     'El Prompt Enhancer, nuestra caja de prompt. Lo pongo en caption: le doy una idea corta y escribe el prompt completo.'),
+    ('MOSS Latent, for the size. I choose custom: 832 by 1216, a portrait.',
+     'MOSS Latent, para el tamaño. Elijo custom: 832 por 1216, un formato vertical.',
+     'MOSS Latent, for the size. I choose custom: eight thirty-two by twelve sixteen, a portrait.'),
+    ('And the MOSS KSampler, with everything connected. Because the turbo is a normal LoRA here, I write its settings myself: 8 steps, CFG 1, euler, simple. And the seed: 7.',
+     'Y el MOSS KSampler, con todo conectado. Como aquí el turbo es una LoRA normal, escribo yo sus ajustes: 8 pasos, CFG 1, euler, simple. Y la semilla: 7.'),
+    ('Last, the MOSS Image Saver.',
+     'Por último, el MOSS Image Saver.'),
+    ('My idea: an old watchmaker repairing a pocket watch at his bench. Run.',
+     'Mi idea: un viejo relojero arreglando un reloj de bolsillo en su banco. Ejecutamos.'),
+    ('I like this one. I want to be able to come back to it. So: MOSS Prompt Save.',
+     'Esta me gusta. Quiero poder volver a ella. Así que: MOSS Prompt Save.'),
+    ("It has a new input: recipe info. I connect the KSampler's info to it. And that's all: one cable.",
+     'Tiene una entrada nueva: recipe info. Le conecto el info del KSampler. Y ya está: un solo cable.'),
+    ('The prompt box stays empty. The node follows that cable back to the Enhancer, and takes the prompt it wrote and the negative.',
+     'La caja del prompt se queda vacía. El nodo sigue ese cable hasta el Enhancer, y coge el prompt que escribió y el negative.'),
+    ('The library: "video recipes". The name: watchmaker. Run.',
+     'La biblioteca: "video recipes". El nombre: watchmaker. Ejecutamos.'),
+    ('Saved, with its recipe. The first time, it also reads your model and LoRA files to compute a hash, so it can take a little longer.',
+     'Guardado, con su receta. La primera vez también lee tus archivos de modelo y de LoRA para calcular un hash, así que puede tardar un poco más.'),
+    ("What's a hash? A short fingerprint of the file. Two files can have the same name and be different. With the same hash, it's the same file.",
+     '¿Qué es un hash? Una huella corta del archivo. Dos archivos pueden llamarse igual y ser distintos. Con el mismo hash, es el mismo archivo.'),
+    ('Now a completely different image: a red tram crossing a snowy square at night. Wide this time, 1216 by 832, and another seed.',
+     'Ahora una imagen totalmente distinta: un tranvía rojo cruzando una plaza nevada de noche. Esta vez apaisada, 1216 por 832, y con otra semilla.',
+     'Now a completely different image: a red tram crossing a snowy square at night. Wide this time, twelve sixteen by eight thirty-two, and another seed.'),
+    ('New name: tram. Run. Two images, two recipes in the library.',
+     'Nombre nuevo: tram. Ejecutamos. Dos imágenes, dos recetas en la biblioteca.'),
+    ('And now, the question from the beginning. How do I get my watchmaker back? With MOSS Prompt Library.',
+     'Y ahora, la pregunta del principio. ¿Cómo recupero a mi relojero? Con MOSS Prompt Library.'),
+    ("After the outputs you already know, there are nine new ones. If you have old workflows with this node, don't worry: their cables stay where they were.",
+     'Después de las salidas que ya conoces, hay nueve nuevas. Si tienes workflows antiguos con este nodo, tranquilo: sus cables siguen en su sitio.'),
+    ('Prompt goes to the Enhancer\'s idea, and negative to its negative. And the Enhancer goes back to "as written": this prompt is finished, we don\'t want it rewritten.',
+     'Prompt va al idea del Enhancer, y negative, a su negative. Y el Enhancer vuelve a "as written": este prompt ya está terminado, no queremos que lo reescriba.'),
+    ('Width and height go to the Latent, to custom width and custom height. With those cables, the size always comes from the recipe.',
+     'Width y height van al Latent, a custom width y custom height. Con esos cables, el tamaño viene siempre de la receta.'),
+    ('And the rest to the KSampler: seed, steps, CFG, sampler, scheduler, denoise and flow shift. Each one to the row with the same name.',
+     'Y el resto, al KSampler: seed, steps, CFG, sampler, scheduler, denoise y flow shift. Cada una, a la fila que se llama igual.'),
+    ('You only do this once. From now on, the Library drives the whole workflow.',
+     'Esto solo se hace una vez. A partir de ahora, la Library maneja todo el workflow.'),
+    ("I choose our library. A new file shows up in the list after pressing R. And here's the second novelty: this line. Two prompts, and the one that's chosen. Next to it, a button: OPEN.",
+     'Elijo nuestra biblioteca. Un archivo nuevo aparece en la lista después de pulsar R. Y aquí está la segunda novedad: esta línea. Dos prompts, y cuál está elegido. Al lado, un botón: OPEN.'),
+    ('This is your library. On the left, the list. On the right, the entry: its name, the full prompt, the negative, and below, the recipe.',
+     'Esta es tu biblioteca. A la izquierda, la lista. A la derecha, la entrada: su nombre, el prompt entero, el negative y, debajo, la receta.'),
+    ('Everything is here: the seed, 832 by 1216, 8 steps, CFG 1, euler, simple.',
+     'Está todo: la semilla, 832 por 1216, 8 pasos, CFG 1, euler, simple.',
+     'Everything is here: the seed, eight thirty-two by twelve sixteen, 8 steps, CFG 1, euler, simple.'),
+    ('And "made with": the model and the LoRA, with its strength and its hash. Read this part carefully: the node does not load them for you. It tells you what to load.',
+     'Y "made with": el modelo y la LoRA, con su fuerza y su hash. Lee bien esta parte: el nodo no los carga por ti. Te dice qué tienes que cargar.'),
+    ('In green, "in this workflow": that file name is already in one of my nodes. If it said "not in this workflow", I\'d know what\'s missing.',
+     'En verde, "in this workflow": ese nombre de archivo ya está en uno de mis nodos. Si dijera "not in this workflow", sabría qué me falta.'),
+    ('I select the watchmaker, and press "use this prompt". Run.',
+     'Selecciono al relojero y pulso "use this prompt". Ejecutamos.'),
+    ('We were on a wide image with another seed. Look: the size is back, the seed is back, and so is my watchmaker.',
+     'Estábamos en una imagen apaisada con otra semilla. Mira: ha vuelto el tamaño, ha vuelto la semilla, y ha vuelto mi relojero.'),
+    ("And it's not just similar. I compared the two files: they are the same, pixel for pixel.",
+     'Y no es que se parezca. He comparado los dos archivos: son iguales, píxel a píxel.'),
+    ("And Prompt Save, which is still connected? It didn't add anything: this recipe was already in the library.",
+     '¿Y Prompt Save, que sigue conectado? No ha añadido nada: esta receta ya estaba en la biblioteca.'),
+    ("But careful: every new seed is a new recipe. When you're only trying things, turn it off with Control B. I do it now.",
+     'Pero ojo: cada semilla nueva es una receta nueva. Cuando solo estés probando, desactívalo con Control B. Yo lo hago ahora.'),
+    ('Open again, because this window also edits. I add a prompt, right here: a small wooden boat on a calm lake at dawn. I name it boat.',
+     'Abro otra vez, porque esta ventana también edita. Añado un prompt aquí mismo: una pequeña barca de madera en un lago en calma al amanecer. La llamo boat.'),
+    ('It has no recipe yet. "Add settings" gives it one, with the sampler\'s default values. With this turbo I need 8 steps, CFG 1 and euler. And the size: 1216 by 832.',
+     'Todavía no tiene receta. "Add settings" le pone una, con los valores por defecto del sampler. Con este turbo necesito 8 pasos, CFG 1 y euler. Y el tamaño: 1216 por 832.',
+     'It has no recipe yet. "Add settings" gives it one, with the sampler\'s default values. With this turbo I need 8 steps, CFG 1 and euler. And the size: twelve sixteen by eight thirty-two.'),
+    ('The button now says "save and use". I press it, and Run.',
+     'El botón ahora dice "save and use". Lo pulso, y ejecutamos.'),
+    ("I haven't touched any other node. The prompt, the size, the settings: all from one window.",
+     'No he tocado ningún otro nodo. El prompt, el tamaño, los ajustes: todo desde una sola ventana.'),
+    ('What else can you do? Rename an entry. Move it, with the arrows or by writing its new number. Or delete it.',
+     '¿Qué más puedes hacer? Renombrar una entrada. Moverla, con las flechas o escribiendo su número nuevo. O borrarla.'),
+    ('Made a mistake? Nothing changes in the file until you save. And if you close with changes pending, it asks you first.',
+     '¿Te has equivocado? En el archivo no cambia nada hasta que guardas. Y si cierras con cambios pendientes, te pregunta antes.'),
+    ('Also, when you save, the previous version stays next to it, as a file that ends in "dot bak".',
+     'Además, al guardar, la versión anterior se queda al lado, en un archivo que termina en "punto bak".'),
+    ("Do you already have your prompts in a text file, one per line? Put it in models, moss prompts, and open it here too. I'll use the sample that comes with the Suite.",
+     '¿Ya tienes tus prompts en un archivo de texto, uno por línea? Ponlo en models, moss prompts, y ábrelo aquí también. Yo uso el ejemplo que trae la Suite.'),
+    ('With a long list, search. I type "fisherman", and only those two stay. It looks in the names, the prompts and the negatives.',
+     'Con una lista larga, busca. Escribo "fisherman" y solo quedan esos dos. Busca en los nombres, los prompts y los negatives.'),
+    ("A text file is read only here. If you change something, for example a name, it's saved as a new library, with the name you write. Your original stays as it was.",
+     'Aquí un archivo de texto es de solo lectura. Si cambias algo, por ejemplo un nombre, se guarda como una biblioteca nueva, con el nombre que escribas. Tu original se queda como estaba.'),
+    ('So a simple list of prompts can become a library with recipes, little by little.',
+     'Así, una simple lista de prompts puede convertirse poco a poco en una biblioteca con recetas.'),
+    ('And now, the image from the beginning. The Suite also brings three sample recipes: a photograph, a poster and a watercolour. Each one has its own size and seed.',
+     'Y ahora, la imagen del principio. La Suite también trae tres recetas de ejemplo: una fotografía, un póster y una acuarela. Cada una con su tamaño y su semilla.'),
+    ('I open it, and look: "not in this workflow". But I do have this model. My file just has another name. And how do I know it\'s the same one? The hash: it\'s the same as in my own recipe.',
+     'La abro, y mira: "not in this workflow". Pero yo sí tengo este modelo. Es que mi archivo se llama de otra forma. ¿Y cómo sé que es el mismo? Por el hash: es igual que el de mi receta.'),
+    ('Index at zero, and "after run" on increment: after each run, it moves on to the next recipe. Batch count, three. Run.',
+     'Index en cero, y "after run" en increment: después de cada ejecución pasa a la receta siguiente. Número de ejecuciones, tres. Ejecutamos.'),
+    ('A wide photograph, a tall poster, a square watercolour. Before, you had to change the size and the settings by hand for each one. Now the library does it.',
+     'Una fotografía apaisada, un póster vertical, una acuarela cuadrada. Antes tenías que cambiar a mano el tamaño y los ajustes para cada una. Ahora lo hace la biblioteca.'),
+    ('Let me be honest about the limits. The same image, pixel for pixel, is what I measured on my computer, with the same files. Another graphics card, or another version of ComfyUI, can change it.',
+     'Te soy sincero con los límites. La misma imagen, píxel a píxel, es lo que he medido en mi ordenador, con los mismos archivos. Otra tarjeta gráfica, u otra versión de ComfyUI, puede cambiarla.'),
+    ('And if you started from another image, like image to image, an edit or a depth map, that image is not in the recipe. The recipe adds a note to remind you.',
+     'Y si partiste de otra imagen, como en image to image, una edición o un mapa de profundidad, esa imagen no está en la receta. La receta añade una nota para recordártelo.'),
+    ('One tip: a library also keeps the names of your model and LoRA files. Have a look at it before you share it.',
+     'Un consejo: una biblioteca también guarda los nombres de tus archivos de modelo y de LoRA. Échale un vistazo antes de compartirla.'),
+    ('And your old libraries still work. A prompt without a recipe simply gives the default settings: 1024 by 1024, 25 steps, CFG 2.5. With a turbo, add its settings first, as we did with the boat.',
+     'Y tus bibliotecas antiguas siguen funcionando. Un prompt sin receta da simplemente los ajustes por defecto: 1024 por 1024, 25 pasos, CFG 2,5. Con un turbo, ponle antes sus ajustes, como hicimos con la barca.',
+     'And your old libraries still work. A prompt without a recipe simply gives the default settings: ten twenty-four by ten twenty-four, 25 steps, CFG two point five. With a turbo, add its settings first, as we did with the boat.'),
+    ('So: one cable keeps the whole recipe. The Library gives it back. And the window lets you search, edit and choose, without leaving ComfyUI.',
+     'Resumiendo: un cable guarda la receta entera. La Library te la devuelve. Y la ventana te deja buscar, editar y elegir, sin salir de ComfyUI.'),
+    ('You need the Suite 1.4.0 or later. Update it from the Manager. The workflow is free to download from the description.',
+     'Necesitas la Suite 1.4.0 o posterior. Actualízala desde el Manager. El workflow se descarga gratis desde la descripción.',
+     'You need the Suite one point four or later. Update it from the Manager. The workflow is free to download from the description.'),
+    ("If you've made it to the end and enjoyed the video, and you'd like to see more content like this, leave a like and subscribe. It's free!",
+     'Si has llegado hasta el final del vídeo, te ha gustado y quieres ver más contenido de este tipo, dale un buen like y suscríbete. ¡Es gratis!'),
+    ('Thanks for watching, and see you in the next one.',
+     'Gracias por verlo, y nos vemos en el próximo.'),
+]
+
+PR_SEEDS = {"watchmaker": 7, "tram": 42, "boat": 7}  # picked on the clean 8189 (I:/HaDeS_MOSS/videos/prompt_recipes/contact_*.jpg)
+PR_IDEAS = {"watchmaker": "an old watchmaker repairing a pocket watch at his bench", "tram": "a red tram crossing a snowy square at night"}
+PR_BOAT = "Photograph of a small wooden boat on a calm lake at dawn, mist over the water, pine trees on the far shore."
+PR_LIB, PR_COPY = "video recipes.json", "my text prompts.json"  # written by the take in the user's own folder, removed afterwards
+PR_FILES = (PR_LIB, PR_LIB + ".bak", PR_COPY, PR_COPY + ".bak")
+PR_TXT, PR_SAMPLE = "HaDeS MOSS sample prompts.txt", "HaDeS MOSS sample recipes.json"
+PR_POS = {"loader": (0, 0), "ml": (440, 0), "lib": (440, 420), "enhancer": (960, 0), "latent": (960, 720), "ks": (1480, 0),
+          "saver": (1960, 0), "save": (1960, 620), "save_info": (2420, 620)}
+PR_BOX = [-240, -60, 2900, 1260]
+PR_LEFT = [-240, -60, 1960, 1100]
+PR_WIN = '[role="dialog"][aria-label="MOSS Prompt Library"]'
+PR_OUTPUTS = ("seed", "steps", "cfg", "sampler_name", "scheduler", "denoise", "flow_shift")
+PR_CREATED = []
+PR_OPENING = [PL_OUT / "MOSS" / "precipe_measure" / f"again_{k:05d}_.png" for k in (4, 5, 6)]  # the three samples, measure.py check
+VIDEOS_PR = Path("I:/HaDeS_MOSS/videos/prompt_recipes")
+
+
+def pr_cols(items, title="", h=640):
+    cells = "".join(f'<div style="text-align:center"><img src="{u}" style="height:{h}px;border-radius:6px">'
+                    f'<div style="color:#c9c9d1;font:500 24px Segoe UI,sans-serif;margin-top:12px">{html.escape(t)}</div></div>' for u, t in items)
+    return (f'<div style="text-align:center"><div style="color:#ffcc33;font:600 32px Segoe UI,sans-serif;margin-bottom:24px">{html.escape(title)}</div>'
+            f'<div style="display:flex;gap:36px;justify-content:center;align-items:center">{cells}</div></div>')
+
+
+def pr_table(title, rows, note=""):
+    """Rows of (left, right) in large type."""
+    body = "".join(f'<div style="color:#c9c9d1;padding:14px 40px 14px 0">{html.escape(a)}</div>'
+                   f'<div style="color:#fff;padding:14px 0;font-family:Consolas,monospace">{html.escape(b)}</div>' for a, b in rows)
+    return (f'<div style="margin-top:90px;max-width:1600px"><div style="font:700 42px Segoe UI,sans-serif;color:#ffcc33;margin-bottom:34px">{html.escape(title)}</div>'
+            f'<div style="display:grid;grid-template-columns:auto 1fr;font:500 30px Segoe UI,sans-serif">{body}</div>'
+            + (f'<div style="font:500 28px Segoe UI,sans-serif;color:#c9c9d1;margin-top:34px">{html.escape(note)}</div>' if note else "") + "</div>")
+
+
+async def pr_show(d, h):
+    await d.js("(h) => window.__hv.show(h)", h)
+
+
+async def pr_hide(d):
+    await d.js("() => window.__hv.hide()")
+    await d.hold(0.6)
+
+
+async def pr_wheel_to(d, loc, ms=None):
+    """The pointer on an element of the library window (scrolled into view first)."""
+    await loc.scroll_into_view_if_needed()
+    b = await loc.bounding_box()
+    if not b:
+        raise SystemExit(f"not on screen: {loc}")
+    await d.move(b["x"] + min(b["width"] * 0.5, 160), b["y"] + b["height"] / 2, ms)
+    return b
+
+
+async def pr_click(d, loc):
+    b = await pr_wheel_to(d, loc)
+    await d.click(b["x"] + min(b["width"] * 0.5, 160), b["y"] + b["height"] / 2)
+
+
+def pr_field(d, label):
+    return d.page.locator(f'{PR_WIN} [aria-label="{label}"]')
+
+
+def pr_button(d, text):
+    return d.page.locator(PR_WIN).get_by_role("button", name=text, exact=True)
+
+
+def pr_row(d, text):
+    return d.page.locator(f'{PR_WIN} [role="option"]').filter(has_text=text).first
+
+
+async def pr_type(d, loc, text, delay=45):
+    """Types in a field of the window, only once it is the focused element."""
+    await pr_click(d, loc)
+    if not await loc.evaluate("(e) => document.activeElement === e"):
+        raise SystemExit("the field is not focused; nothing typed")
+    await d.page.keyboard.press("Control+A")
+    await d.page.keyboard.type(text, delay=delay)
+
+
+async def pr_choose(d, label, value):
+    """A list of the window (its native popup is not drawn in the recording)."""
+    loc = pr_field(d, label)
+    await pr_wheel_to(d, loc)
+    await d.hold(0.2)
+    await loc.select_option(value)
+    await d.hold(0.3)
+
+
+async def pr_open(d, lib, click=True):
+    """The OPEN button of the node, then the window."""
+    x, y = await d.js("""(id) => { const b = window.__hv.node(id).widgets.find(w => w.name === 'hades_prompt_library_status')._button;
+        return window.__hv.screen(id, b.x + b.w / 2, b.y + b.h / 2); }""", lib)
+    if not click:
+        await d.move(x, y)
+        return
+    await d.click(x, y)
+    await d.page.locator(PR_WIN).wait_for(timeout=10000)
+    await d.hold(0.6)
+
+
+async def pr_zoom(d, scale=1.0, at="92% 100%"):
+    """Closer on a part of the window (its lower right holds the recipe), or back to all of it."""
+    await d.js("""([sel, k, at]) => { const e = document.querySelector(sel); e.style.transition = 'transform .8s ease-in-out';
+        if (k > 1) e.style.transformOrigin = at; e.style.transform = `scale(${k})`; }""", [PR_WIN, scale, at])
+    await d.hold(0.9)
+
+
+async def pr_closed(d):
+    await d.page.locator(PR_WIN).wait_for(state="detached", timeout=10000)
+    await d.hold(0.4)
+
+
+async def pr_status(d, lib):
+    x, y = await d.js("""(id) => { const w = window.__hv.node(id).widgets.find(w => w.name === 'hades_prompt_library_status');
+        return window.__hv.screen(id, 120, w._bounds.y + w._bounds.h / 2); }""", lib)
+    await d.move(x, y)
+
+
+def pr_entries(name=PR_LIB):
+    return json.loads((PL_PROMPTS / name).read_text(encoding="utf-8"))["prompts"]
+
+
+async def pr_prepare(page):
+    PR_CREATED.clear()
+    for name in PR_FILES:
+        if (PL_PROMPTS / name).exists():
+            raise SystemExit(f"{PL_PROMPTS / name} already exists: move it away before the take (it is not deleted)")
+    # the window is 1180 px wide: enlarged for the video
+    await page.add_style_tag(content=f"{PR_WIN} {{ zoom: {1.62 * W / 2560:.3f}; }}\n"
+                             # a pointer at rest would cover the row being explained
+                             "#hades-moss-floating-tooltip, .node-tooltip, .p-tooltip { display: none !important; }")
+    g = {
+        "1": {"class_type": "HaDeSMossLoader", "inputs": dict(BASIC_LOADER, weight_dtype="default", clip_device="default")},
+        "2": {"class_type": "HaDeSMossPromptEnhancer", "inputs": {
+            "clip": ["1", 1], "idea": "warm up", "mode": "as written", "width": 1024, "height": 1024,
+            "temperature": 0.7, "seed": 1, "max_tokens": 1024, "negative": ""}},
+        "3": {"class_type": "HaDeSMossLatent", "inputs": {
+            "aspect_ratio": "1:1", "megapixels": 1.0, "custom_width": 1024, "custom_height": 1024, "batch_size": 1, "seed": 8}},
+        "4": {"class_type": "HaDeSMossMultiLora", "inputs": {"model": ["1", 0], "enabled": True, "loras": pr_loras()}},
+        "5": {"class_type": "HaDeSMossKSampler", "inputs": {
+            "model": ["4", 0], "positive": ["2", 0], "negative": ["2", 1], "latent_image": ["3", 0], "vae": ["1", 2],
+            "seed": 8, "steps": 8, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0, "flow_shift": 0.0, "slg": "off"}},
+        "6": {"class_type": "HaDeSMossImageSaver", "inputs": {
+            "images": ["5", 1], "filename_prefix": "MOSS/warmup_pr", "hashes": True, "embed_workflow": False}},
+    }
+    status = await page.evaluate(UP_WARM_JS, g)
+    print("warm-up run:", status, flush=True)
+    if status != "success":
+        raise SystemExit(f"warm-up failed: {status}")
+
+
+def pr_loras():
+    return json.dumps([{"on": True, "name": FD_TURBO, "strength": 1.0, "groups": {}}])
+
+
+async def prompt_recipes_video(d: Director):
+    try:
+        PR_CREATED.extend(PR_FILES)  # pr_prepare checked that none of them existed
+        await pr_body(d)
+    finally:
+        for name in PR_CREATED:
+            p = PL_PROMPTS / name
+            if p.exists():
+                p.unlink()
+                print("removed", p, flush=True)
+
+
+async def pr_body(d: Director):
+    """Basic Tutorial 16: recipes and the window of MOSS Prompt Library (GUION.md in the scene folder)."""
+    P = PR_POS
+    await d.camera({"box": PR_LEFT}, 10, pad=60, top=60)
+    await d.move(W * 0.62, H * 0.55)
+
+    # 1. introduction
+    d.title("HaDeS MOSS Suite", "Save the whole recipe, not just the prompt", 4.0)
+    await d.say(0)
+    await d._after_voice(0.2)
+    M = VIDEOS_PR.parent / "comfy_output" / "MOSS" / "precipe_measure"
+    await pr_show(d, pr_cols([(fd_data(M / "watchmaker_00002_.png"), "the image you saved"), (fd_data(M / "watchmaker_00006_.png"), "the image you get now")],
+                             "The same prompt", 700))
+    await d.say(1)
+    await d._after_voice(0.3)
+    await d.js("(h) => { document.getElementById('__hv_show').innerHTML = h; }", pr_table("The other half: the recipe", [
+        ("seed", "7"), ("size", "832 x 1216"), ("steps", "8"), ("CFG", "1"), ("sampler", "euler / simple")], "MOSS Prompt Library keeps it, from version 1.4.0"))
+    await d.say(2)
+    await d._after_voice(0.3)
+    await d.js("(h) => { document.getElementById('__hv_show').innerHTML = h; }", pr_cols([(fd_data(VIDEOS_PR / "opening_window.png"), "")], "Its own window", 900))
+    await d.say(3)
+    await d.hold(7.5)
+    await pr_show(d, pr_cols([(fd_data(p), t) for p, t in zip(PR_OPENING, ("1216 x 832 · seed 7", "832 x 1216 · seed 21", "1024 x 1024 · seed 33"))],
+                             "One click: three recipes from a library", 560))
+    await d._after_voice(0.4)
+    await d.say(4)
+    await d._after_voice(0.2)
+    await pr_hide(d)
+
+    # 2. the base
+    await d.say(5)
+    loader = await basic_add(d, "HaDeSMossLoader", "MOSS Loader", P["loader"])
+    await up_set(d, loader, BASIC_LOADER)
+    await d.camera([loader], 900, pad=200, top=60)
+    for w in ("unet_name", "clip_name", "vae_name"):
+        await basic_point(d, loader, w)
+        await d.hold(0.5)
+    await d._after_voice(0.1)
+    await d.camera({"box": PR_LEFT}, 800, pad=60, top=60)
+    await d.say(6)
+    ml = await basic_add(d, "HaDeSMossMultiLora", "MOSS Multi-LoRA", P["ml"])
+    await up_set(d, ml, {"enabled": True, "loras": pr_loras()})
+    await basic_link(d, loader, "MODEL", ml, "model", 800)
+    await d.camera([ml], 900, pad=220, top=60)
+    await d._after_voice(0.1)
+    await d.say(7)
+    await d._after_voice(0.2)
+    await d.camera({"box": PR_LEFT}, 900, pad=60, top=60)
+    await d.say(8)
+    enhancer = await basic_add(d, "HaDeSMossPromptEnhancer", "MOSS Prompt Enhancer", P["enhancer"])
+    await up_set(d, enhancer, {"mode": "as written", "idea": "", "seed": 1, "control_after_generate": "fixed", "temperature": 0.7})
+    await basic_link(d, loader, "CLIP", enhancer, "clip", 800)
+    await d.camera([enhancer], 900, pad=100, top=60)
+    await basic_point(d, enhancer, "mode", {"mode": "caption"})
+    await d._after_voice(0.1)
+    await d.camera({"box": PR_LEFT}, 800, pad=60, top=60)
+    await d.say(9)
+    latent = await basic_add(d, "HaDeSMossLatent", "MOSS Latent", P["latent"])
+    await d.camera([latent], 900, pad=160, top=60)
+    await basic_point(d, latent, "aspect_ratio", {"aspect_ratio": "custom"})
+    await basic_point(d, latent, "custom_width", {"custom_width": 832})
+    await basic_point(d, latent, "custom_height", {"custom_height": 1216})
+    await up_set(d, latent, {"aspect_ratio": "custom", "control_after_generate": "fixed"})
+    await d._after_voice(0.1)
+    await d.camera({"box": PR_LEFT}, 800, pad=60, top=60)
+    await d.say(10)
+    ks = await basic_add(d, "HaDeSMossKSampler", "MOSS KSampler", P["ks"])
+    async with d.fast(3.0):
+        for a, out, inp in ((ml, "MODEL", "model"), (enhancer, "positive", "positive"), (enhancer, "negative", "negative"),
+                            (latent, "latent", "latent_image"), (loader, "VAE", "vae")):
+            await basic_link(d, a, out, ks, inp, 650)
+    await d.camera([ks], 900, pad=120, top=60)
+    for k, v in (("steps", 8), ("cfg", 1.0), ("sampler_name", "euler"), ("scheduler", "simple"), ("seed", PR_SEEDS["watchmaker"])):
+        await basic_point(d, ks, k, {k: v})
+        await d.hold(0.3)
+    await up_set(d, ks, {"control_after_generate": "fixed"})
+    await d._after_voice(0.1)
+    await d.camera({"box": PR_BOX}, 900, pad=40, top=60)
+    await d.say(11)
+    saver = await basic_add(d, "HaDeSMossImageSaver", "MOSS Image Saver", P["saver"])
+    await up_set(d, saver, {"filename_prefix": "MOSS/HaDeS_MOSS_recipe"})
+    await basic_link(d, ks, "image", saver, "images", 800)
+    await d._after_voice(0.1)
+
+    # 3. the recipe, with one cable
+    await d.camera([enhancer], 900, pad=120, top=60)
+    await d.say(12)
+    await pe_type(d, enhancer, "idea", PR_IDEAS["watchmaker"])
+    await d._after_voice(0.1)
+    url_w, t_w = await basic_run(d, saver)
+    await pr_show(d, pl_image(url_w, f"832 x 1216 · seed {PR_SEEDS['watchmaker']}", 820))
+    await d.say(13)
+    await d.hold(5.0)
+    await pr_hide(d)
+    await d.camera({"box": [1400, -60, 2900, 1200]}, 900, pad=40, top=60)
+    save = await basic_add(d, "HaDeSMossPromptSave", "MOSS Prompt Save", P["save"])
+    await d.say(14)
+    await basic_link(d, ks, "info", save, "recipe_info", 1200)
+    await d._after_voice(0.1)
+    await d.say(15)
+    await basic_point(d, save, "prompt")
+    await d._after_voice(0.1)
+    async with d.fast(2.5):
+        save_info = await basic_add(d, "PreviewAny", "Preview as Text", P["save_info"])
+        await pl_size(d, save_info, 440, 400)
+        await basic_link(d, save, "info", save_info, "source", 700)
+    await d.camera([save, save_info], 900, pad=80, top=60)
+    await d.say(16)
+    await basic_point(d, save, "library", {"library": PR_LIB[:-5]})
+    await d.hold(0.8)
+    await basic_point(d, save, "name", {"name": "watchmaker"})
+    await d._after_voice(0.1)
+    await basic_run(d, saver)
+    first = pr_entries()
+    if len(first) != 1 or not first[0].get("recipe"):
+        raise SystemExit(f"the first recipe was not kept: {first}")
+    await d.say(17)
+    await d._after_voice(0.2)
+    files = first[0]["recipe"]["files"]
+    await pr_show(d, pr_table("In the recipe: the files, each with its hash", [(f["type"], f"{f['file'].split(chr(92))[-1]}   {f.get('hash', '')}") for f in files],
+                              "Same hash = the same file, whatever its name."))
+    await d.say(18)
+    await d._after_voice(0.4)
+    await pr_hide(d)
+    await d.camera({"box": PR_BOX}, 900, pad=40, top=60)
+    await d.say(19)
+    await pe_type(d, enhancer, "idea", PR_IDEAS["tram"])
+    await basic_point(d, latent, "custom_width", {"custom_width": 1216})
+    await basic_point(d, latent, "custom_height", {"custom_height": 832})
+    await basic_point(d, ks, "seed", {"seed": PR_SEEDS["tram"]})
+    await d._after_voice(0.1)
+    await d.say(20)
+    await basic_point(d, save, "name", {"name": "tram"})
+    url_t, t_t = await basic_run(d, saver)
+    if [e["name"] for e in pr_entries()] != ["watchmaker", "tram"]:
+        raise SystemExit(f"the library holds {[e['name'] for e in pr_entries()]}")
+    await pr_show(d, pr_cols([(url_w, "watchmaker"), (url_t, "tram")], "video recipes: two images, two recipes", 640))
+    await d._after_voice(1.0)
+    await pr_hide(d)
+
+    # 4. the Library, wired
+    await d.camera({"box": PR_LEFT}, 900, pad=60, top=60)
+    await d.say(21)
+    lib = await basic_add(d, "HaDeSMossPromptLibrary", "MOSS Prompt Library", P["lib"])
+    await up_set(d, lib, {"library": PR_TXT, "select": "index", "index": 0, "control_after_generate": "fixed"})
+    await d._after_voice(0.1)
+    await d.camera([lib], 900, pad=140, top=60)
+    await d.say(22)
+    for out in ("seed", "cfg", "flow_shift"):
+        x, y = await d.js("([id, n]) => window.__hv.slot(id, n, true)", [lib, out])
+        await d.move(x - 40, y, 700)
+    await d._after_voice(0.1)
+    await d.camera({"box": [420, -40, 1400, 960]}, 900, pad=30, top=50)
+    await d.say(23)
+    await basic_link(d, lib, "prompt", enhancer, "idea", 800)
+    await basic_link(d, lib, "negative", enhancer, "negative", 800)
+    await basic_point(d, enhancer, "mode", {"mode": "as written"})
+    await d._after_voice(0.1)
+    await d.say(24)
+    await d.camera({"box": [420, 380, 1400, 1180]}, 900, pad=30, top=50)
+    await basic_link(d, lib, "width", latent, "custom_width", 800)
+    await basic_link(d, lib, "height", latent, "custom_height", 800)
+    await d._after_voice(0.1)
+    await d.say(25)
+    await d.camera({"box": [420, -40, 1900, 960]}, 900, pad=30, top=50)
+    for name in PR_OUTPUTS[:2]:
+        await basic_link(d, lib, name, ks, name, 600)
+    await d._after_voice(0.1)
+    async with d.fast(4.0):
+        for name in PR_OUTPUTS[2:]:
+            await basic_link(d, lib, name, ks, name, 600)
+    await d._after_voice(0.1)
+    await d.say(26)
+    await d.camera({"box": PR_BOX}, 1200, pad=40, top=60)
+    await d._after_voice(0.2)
+
+    # 5. the window
+    await pl_refresh(d)
+    await d.camera([lib], 900, pad=140, top=60)
+    await d.say(27)
+    await basic_point(d, lib, "library", {"library": PR_LIB, "index": 1})
+    await d.hold(3.0)
+    await pr_status(d, lib)
+    await d.hold(2.5)
+    await pr_open(d, lib, click=False)
+    await d._after_voice(0.1)
+    await pr_open(d, lib)
+    await d.say(28)
+    await pr_wheel_to(d, pr_row(d, "watchmaker"))
+    await d.hold(0.8)
+    for label in ("name", "prompt", "negative", "seed"):
+        await pr_wheel_to(d, pr_field(d, label))
+        await d.hold(0.7)
+    await d._after_voice(0.1)
+    await pr_click(d, pr_row(d, "watchmaker"))
+    await d.say(29)
+    await pr_zoom(d, 1.5)
+    for label in ("seed", "width", "height", "steps", "cfg", "sampler_name", "scheduler"):
+        await pr_wheel_to(d, pr_field(d, label), 450)
+        await d.hold(0.25)
+    await d._after_voice(0.1)
+    await d.say(30)
+    here = d.page.locator(PR_WIN).get_by_text("in this workflow", exact=True)
+    n_here = await here.count()
+    if n_here != 4 or await d.page.locator(PR_WIN).get_by_text("not in this workflow", exact=True).count():
+        raise SystemExit(f"{n_here} files marked as in this workflow, 4 expected")
+    b = await here.first.bounding_box()
+    await d.move(b["x"] - 500 * W / 2560, b["y"] + b["height"] / 2)
+    await d._after_voice(0.1)
+    await d.say(31)
+    await pr_wheel_to(d, here.first)
+    await d.hold(0.6)
+    await pr_wheel_to(d, here.nth(1))
+    await d._after_voice(0.1)
+    await d.say(32)
+    await pr_zoom(d)
+    await pr_click(d, pr_row(d, "watchmaker"))
+    await d.hold(0.5)
+    await pr_click(d, pr_button(d, "USE THIS PROMPT"))
+    await pr_closed(d)
+    await d._after_voice(0.1)
+    await d.camera({"box": PR_BOX}, 900, pad=40, top=60)
+    url_w2, t_w2 = await basic_run(d, saver)
+    await pr_show(d, pr_cols([(url_t, "before: tram · 1216 x 832"), (url_w2, "now: watchmaker, from the library")], "", 700))
+    await d.say(33)
+    await d._after_voice(0.3)
+    same = await pl_same_pixels(d, url_w, url_w2)
+    print(f"the watchmaker again, identical: {same}", flush=True)
+    if not same:
+        raise SystemExit("the watchmaker is not identical: line 35 would be false")
+    await d.js("(h) => { document.getElementById('__hv_show').innerHTML = h; }",
+               pr_cols([(url_w, "the first time"), (url_w2, "from the library")], "The same image, pixel for pixel", 740))
+    await d.say(34)
+    await d._after_voice(0.4)
+    await pr_hide(d)
+    await d.camera([save, save_info], 900, pad=80, top=60)
+    said = await pl_text(d, save_info)
+    print("Prompt Save after the reload:", said[:120], flush=True)
+    if "already in" not in said or len(pr_entries()) != 2:
+        raise SystemExit("Prompt Save added the reloaded recipe: line 36 would be false")
+    await d.say(35)
+    await d.move(*(await d.screen(save_info, 160, 60)))
+    await d._after_voice(0.1)
+    await d.say(36)
+    await pl_mode(d, save, 4)
+    await d.js("(id) => { window.__hv.node(id).mode = 4; window.__hv.app().graph.setDirtyCanvas(true, true); }", save_info)
+    await d._after_voice(0.2)
+
+    # 6. editing
+    await d.camera([lib], 900, pad=140, top=60)
+    await d.say(37)
+    await pr_open(d, lib)
+    await pr_click(d, pr_button(d, "+ ADD PROMPT"))
+    await pr_type(d, pr_field(d, "prompt"), PR_BOAT, 30)
+    await pr_type(d, pr_field(d, "name"), "boat", 90)
+    await d._after_voice(0.1)
+    await d.say(38)
+    await pr_click(d, pr_button(d, "ADD SETTINGS"))
+    await pr_zoom(d, 1.5)
+    await d.hold(0.6)
+    await pr_type(d, pr_field(d, "steps"), "8", 90)
+    await pr_type(d, pr_field(d, "cfg"), "1", 90)
+    await pr_choose(d, "sampler_name", "euler")
+    await pr_type(d, pr_field(d, "width"), "1216", 90)
+    await pr_type(d, pr_field(d, "height"), "832", 90)
+    await pr_type(d, pr_field(d, "seed"), str(PR_SEEDS["boat"]), 90)
+    await d._after_voice(0.1)
+    await pr_zoom(d)
+    await d.say(39)
+    await pr_click(d, pr_button(d, "SAVE AND USE"))
+    await pr_closed(d)
+    await d.camera({"box": PR_BOX}, 900, pad=40, top=60)
+    url_b, t_b = await basic_run(d, saver)
+    await pr_show(d, pl_image(url_b, "boat · every setting from the window", 760))
+    await d.say(40)
+    await d._after_voice(0.4)
+    await pr_hide(d)
+    await d.camera([lib], 900, pad=140, top=60)
+    await pr_open(d, lib)
+    await d.say(41)
+    await pr_click(d, pr_row(d, "boat"))
+    await pr_type(d, pr_field(d, "name"), "boat at dawn", 60)
+    await d.hold(0.3)
+    await pr_click(d, pr_button(d, "↑"))
+    await d.hold(0.3)
+    await pr_type(d, pr_field(d, "position"), "2", 90)
+    await d.page.keyboard.press("Tab")
+    await d.hold(0.6)
+    await pr_click(d, pr_row(d, "tram"))
+    await pr_click(d, pr_button(d, "DELETE"))
+    await d._after_voice(0.1)
+    await d.say(42)
+    await d.hold(2.6)
+    await pr_click(d, pr_button(d, "CLOSE"))
+    await d.hold(1.6)
+    await pr_wheel_to(d, pr_button(d, "DISCARD"))
+    await d._after_voice(0.1)
+    await pr_click(d, pr_button(d, "DISCARD"))
+    await pr_closed(d)
+    if sorted(e["name"] for e in pr_entries()) != ["boat", "tram", "watchmaker"]:
+        raise SystemExit("discarding changed the file")
+    if not (PL_PROMPTS / (PR_LIB + ".bak")).exists():
+        raise SystemExit("no .bak next to the library: line 44 would be false")
+    await pr_show(d, pr_table("ComfyUI / models / moss_prompts", [(PR_LIB, f"{len(pr_entries())} prompts"),
+                              (PR_LIB + ".bak", f"{len(pr_entries(PR_LIB + '.bak'))} prompts · as it was before the last save")]))
+    await d.say(43)
+    await d._after_voice(0.4)
+    await pr_hide(d)
+
+    # 7. text lists
+    await d.say(44)
+    await basic_point(d, lib, "library", {"library": PR_TXT, "index": 0})
+    await d.hold(3.5)
+    await pr_open(d, lib)
+    await d._after_voice(0.1)
+    await d.say(45)
+    await pr_type(d, d.page.locator(f'{PR_WIN} input[type="search"]'), "fisherman", 90)
+    rows = await d.page.locator(f'{PR_WIN} [role="option"]').count()
+    if rows != 2:
+        raise SystemExit(f"{rows} rows for 'fisherman', 2 expected")
+    await d._after_voice(0.2)
+    await d.say(46)
+    await pr_click(d, d.page.locator(f'{PR_WIN} [role="option"]').first)
+    await pr_type(d, pr_field(d, "name"), "old fisherman", 70)
+    await d.hold(1.5)
+    await pr_type(d, pr_field(d, "name of the new library"), PR_COPY[:-5], 60)
+    await d.hold(0.4)
+    await pr_click(d, pr_button(d, "SAVE"))
+    await d.hold(0.8)
+    if not (PL_PROMPTS / PR_COPY).exists():
+        raise SystemExit("the text list was not saved as a new library")
+    await d._after_voice(0.1)
+    await d.say(47)
+    await pr_wheel_to(d, pr_button(d, "ADD SETTINGS"))
+    await d._after_voice(0.2)
+    await pr_click(d, pr_button(d, "CLOSE"))
+    await pr_closed(d)
+
+    # 8. three recipes, one click
+    await d.say(48)
+    await basic_point(d, lib, "library", {"library": PR_SAMPLE, "index": 0})
+    await d.hold(1.0)
+    await pr_status(d, lib)
+    await d._after_voice(0.1)
+    await pr_open(d, lib)
+    await d.say(49)
+    missing = d.page.locator(PR_WIN).get_by_text("not in this workflow", exact=True)
+    if await missing.count() != 1:
+        raise SystemExit(f"{await missing.count()} files not in this workflow, 1 expected")
+    await pr_zoom(d, 1.5)
+    await pr_wheel_to(d, missing.first)
+    await d.hold(4.6)
+    sample = json.loads((ROOT / "prompt_library" / PR_SAMPLE).read_text(encoding="utf-8"))["prompts"][0]["recipe"]["files"][0]
+    if sample["hash"] != files[0]["hash"]:
+        raise SystemExit("the hashes differ: line 50 would be false")
+    await pr_show(d, pr_table("Two names, one file", [("the sample recipe", f"{sample['file']}   {sample['hash']}"), ("my own recipe", f"{files[0]['file']}   {files[0]['hash']}")]))
+    await d._after_voice(0.6)
+    await pr_hide(d)
+    await pr_zoom(d)
+    await pr_click(d, pr_button(d, "CLOSE"))
+    await pr_closed(d)
+    await d.say(50)
+    await basic_point(d, lib, "index", {"index": 0})
+    await d.hold(0.6)
+    await basic_point(d, lib, "control_after_generate", {"control_after_generate": "increment"})
+    await d.hold(2.0)
+    await pl_batch_count(d, 3)
+    await d._after_voice(0.1)
+    await d.camera({"box": PR_BOX}, 900, pad=40, top=60)
+    urls, paths, t_b3 = await pl_batch(d, saver, 3)
+    from PIL import Image, ImageChops
+    ok = [Image.open(a).size == Image.open(b).size and ImageChops.difference(Image.open(a).convert("RGB"), Image.open(b).convert("RGB")).getbbox() is None
+          for a, b in zip(paths, PR_OPENING)]
+    print("the three samples identical to the opening's:", ok, flush=True)
+    await pr_show(d, pr_cols(list(zip(urls, ("fisherman at sunrise · 1216 x 832", "travel poster · 832 x 1216", "heron in watercolour · 1024 x 1024"))),
+                             "Three recipes, one click", 560))
+    await d.say(51)
+    await d._after_voice(0.6)
+
+    # 9. limits
+    async def swap(h):
+        await d.js("(h) => { document.getElementById('__hv_show').innerHTML = h; }", h)
+    await swap(pr_table("Saved and loaded again", [("Recipes measured", "5"), ("Identical, pixel for pixel", "5"),
+                                                   ("Where", "one computer (RTX 5090), the same files")], "Another graphics card or ComfyUI version can change the image."))
+    await d.say(52)
+    await d._after_voice(0.4)
+    await swap(pr_table("Notes a recipe can carry", [("Image to image", "it starts from another image or latent, which is not in the recipe"),
+                                                     ("Edit", "the reference image is not in the recipe"),
+                                                     ("MOSS Control", "its color / depth map is not in the recipe")]))
+    await d.say(53)
+    await d._after_voice(0.4)
+    await swap(pr_table("Before you share a library", [(f["type"], f["file"].split("\\")[-1]) for f in files]
+                        + [("text encoder", first[0]["recipe"].get("text_encoder", "")), ("vae", first[0]["recipe"].get("vae", ""))],
+                        "The names of your files are inside."))
+    await d.say(54)
+    await d._after_voice(0.4)
+    await swap(pr_table("A prompt without a recipe", [("size", "1024 x 1024"), ("steps", "25"), ("CFG", "2.5"), ("sampler", "er_sde / simple"), ("seed", "0")],
+                        "With a turbo: OPEN, ADD SETTINGS, and write the turbo's own."))
+    await d.say(55)
+    await d._after_voice(0.4)
+    await pr_hide(d)
+
+    # 10. closing
+    await d.say(56)
+    await d._after_voice(0.3)
+    await pr_show(d, '<div style="color:#fff;text-align:center;max-width:1300px;margin-top:200px">'
+                  '<div style="font:600 30px Segoe UI,sans-serif;color:#c9c9d1">Free download (link in the description)</div>'
+                  '<div style="font:700 44px Segoe UI,sans-serif;margin-top:22px">HaDeS MOSS Suite - Prompt Recipes.json</div>'
+                  '<div style="font:500 30px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">HaDeS MOSS Suite 1.4.0 or later · update it from the Manager</div></div>')
+    await d.say(57)
+    await d._after_voice(0.3)
+    await swap(f'<div style="display:flex;align-items:center;gap:80px;margin-top:40px"><img src="{url_w}" style="height:820px;border-radius:6px">'
+               '<div style="color:#fff;max-width:760px"><div style="font:900 72px Segoe UI Black,sans-serif;line-height:1.05">HaDeS MOSS Suite</div>'
+               '<div style="font:600 34px Segoe UI,sans-serif;color:#ffcc33;margin-top:22px">Save the whole recipe, not just the prompt</div>'
+               '<div style="font:400 26px Segoe UI,sans-serif;color:#c9c9d1;margin-top:44px">Workflow, Suite and models: links in the description</div></div></div>')
+    await d.say(58)
+    await d.say(59)
+    await d.end(1.5)
+    print(f"times: watchmaker {t_w:.2f} s, tram {t_t:.2f} s, watchmaker again {t_w2:.2f} s, boat {t_b:.2f} s, three samples {t_b3:.2f} s", flush=True)
+
+
+prompt_recipes_video.prepare = pr_prepare
+
+# ---- end prompt_recipes ----
+
 SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "layout_test": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_test, LAYOUT_TEST_LINES),
           "layout_sentence": ("HaDeS MOSS Suite - Layout from a Sentence.json", layout_sentence, LAYOUT_SENTENCE_LINES),
@@ -14751,6 +15475,7 @@ SCENES = {"basic_generation": (None, basic_generation, BASIC_LINES),
           "eyes_hands_detailer": (None, eyes_hands_detailer, EH_LINES),
           "install_tour": (None, install_tour, IT_LINES),
           "prompt_library": (None, prompt_library_video, PL_LINES),
+          "prompt_recipes": (None, prompt_recipes_video, PR_LINES),
           "adv_storyboard": (None, storyboard_video, SB_LINES),
           "adv_storyboard_video": (SBV_FILE, storyboard_to_video, SBV_LINES),
           "adv_comic_page": (None, comic_page_video, CP_LINES),
@@ -14762,13 +15487,13 @@ SPOKEN = {"DRAFT LAYOUT": "Draft layout"}
 # how a dubbed track says names and versions written for the captions (the .srt keep the written form)
 SPOKEN_LANG = {
     "es": {"yijunwang2": "Yi-Jun Wang dos", "alexw5702": "Alex W cincuenta y siete cero dos", "DMD2": "D M D dos",
-           "MaskEditor": "Mask Editor", "1.3.0": "uno punto tres"},
+           "MaskEditor": "Mask Editor", "1.3.0": "uno punto tres", "1.4.0": "uno punto cuatro"},
     "fr": {"yijunwang2": "Yi-Jun Wang deux", "alexw5702": "Alex W cinquante-sept zéro deux", "DMD2": "D M D deux",
-           "MaskEditor": "Mask Editor", "1.3.0": "un point trois"},
+           "MaskEditor": "Mask Editor", "1.3.0": "un point trois", "1.4.0": "un point quatre"},
     "de": {"yijunwang2": "Yi-Jun Wang zwei", "alexw5702": "Alex W siebenundfünfzig null zwei", "DMD2": "D M D zwei",
-           "MaskEditor": "Mask Editor", "1.3.0": "eins Punkt drei"},
+           "MaskEditor": "Mask Editor", "1.3.0": "eins Punkt drei", "1.4.0": "eins Punkt vier"},
     "it": {"yijunwang2": "Yi-Jun Wang due", "alexw5702": "Alex W cinquantasette zero due", "DMD2": "D M D due",
-           "MaskEditor": "Mask Editor", "1.3.0": "uno punto tre"},
+           "MaskEditor": "Mask Editor", "1.3.0": "uno punto tre", "1.4.0": "uno punto quattro"},
 }
 
 
@@ -15002,6 +15727,8 @@ async def hide_private_loras(ctx, url):
         with contextlib.suppress(Exception):
             private |= set(json.loads(urllib.request.urlopen(f"{url}/models/{folder}", timeout=30).read()))
     private -= public_loras()
+    if PL_PROMPTS.is_dir():  # the user's own prompt libraries: never a name of theirs in a node's list
+        private |= {p.name for p in PL_PROMPTS.iterdir()}
 
     def clean(obj):
         if isinstance(obj, list):
