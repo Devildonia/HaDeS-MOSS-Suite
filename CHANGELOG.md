@@ -16,6 +16,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - **A window for the prompt library** (OPEN, on MOSS Prompt Library): search, read, choose, add, edit, rename, move and delete
   prompts, and edit their recipe, without leaving ComfyUI. The node shows how many prompts the library holds and which one is
   chosen. It uses the Suite's first server route, `/hades_moss/prompts`, which only reaches the files in `models/moss_prompts`.
+- **README with pictures**, and shorter: the front page shows what the Suite does; the node reference is now `NODES.md`, the example
+  workflows `EXAMPLES.md`, and the tests and tools `DEVELOPMENT.md`. The pictures stay on GitHub, not in the Registry package.
 - `HaDeS MOSS sample recipes.json` (three recipes, read only) and the example `HaDeS MOSS Suite - Prompt Recipes.json`.
 
 ### Fixed

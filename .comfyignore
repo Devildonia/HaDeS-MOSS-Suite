@@ -6,6 +6,9 @@ docs/
 AGENTS.md
 Agents.md
 CLAUDE.md
+# The README's pictures and the page about tests and tools: on GitHub only (the README links them by full URL)
+assets/
+DEVELOPMENT.md
 # Measurements cited by the README and the node tooltips
 !tools/RESULTS.md
 # Dev Tools: measurement nodes, their UI and example workflows stay in the git repository

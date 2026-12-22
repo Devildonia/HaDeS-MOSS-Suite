@@ -5,8 +5,8 @@ loaded it from that zip (no git checkout, no tests, no Dev Tools).
     python tests/check_package.py server  [--server http://127.0.0.1:8188] [--log comfyui.log]
 
 `contents`: the files that must ship (every node module, the frontend, the example workflows, README / CHANGELOG / LICENSE /
-pyproject and tools/RESULTS.md, which the README and tooltips cite) and the ones that must not (tests, CI, docs, the other
-tools, the Dev Tools and their examples).
+pyproject and tools/RESULTS.md, which the README and tooltips cite) and the ones that must not (tests, CI, docs, the
+README's pictures, the other tools, the Dev Tools and their examples).
 `server`: the running ComfyUI registered exactly the pack's distributed nodes, serves its frontend files, did not log an import
 failure for it, and every example workflow in the zip only uses nodes it knows, with the widget count each node declares.
 Exit code 0: all checks passed; 1: a check failed (printed).
@@ -25,8 +25,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 import make_examples  # noqa: E402  (input_specs / is_widget: the same widget rules the examples were built with)
 
 DEV_FILES = {"moss_dev_nodes.py", "web/moss_dev_tools.js"}
-FORBIDDEN_DIRS = ("tests/", ".github/", "docs/", "examples/dev/")
-REQUIRED = {"__init__.py", "pyproject.toml", "README.md", "CHANGELOG.md", "LICENSE", "tools/RESULTS.md", "prompt_library/HaDeS MOSS sample prompts.txt"}
+REPO_ONLY = DEV_FILES | {"DEVELOPMENT.md"}
+FORBIDDEN_DIRS = ("tests/", ".github/", "docs/", "examples/dev/", "assets/")
+REQUIRED = {"__init__.py", "pyproject.toml", "README.md", "NODES.md", "EXAMPLES.md", "CHANGELOG.md", "LICENSE", "tools/RESULTS.md", "prompt_library/HaDeS MOSS sample prompts.txt"}
 # frontend-only node types the examples may use besides the server's nodes
 FRONTEND_NODES = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode"}
 
@@ -69,16 +70,17 @@ def check_contents(zip_path):
         if need not in names:
             errors.append(f"missing from the package: {need}")
     for name in sorted(names):
-        if name in DEV_FILES or name.startswith(FORBIDDEN_DIRS) or (name.startswith("tools/") and name != "tools/RESULTS.md"):
+        if name in REPO_ONLY or name.startswith(FORBIDDEN_DIRS) or (name.startswith("tools/") and name != "tools/RESULTS.md"):
             errors.append(f"must not ship: {name}")
     errors += broken_links(names)
     print(f"package: {len(names)} files, {len(expected_py)} node modules, {len(expected_web)} frontend files, {len(expected_examples)} examples")
     return errors
 
 
-def broken_links(names, docs=("README.md", "CHANGELOG.md")):
+def broken_links(names, docs=("README.md", "NODES.md", "EXAMPLES.md", "CHANGELOG.md")):
     """Relative links in the shipped docs whose target is not in the package (audit 0.9.6 F13): a link to something the
-    Registry package leaves out must be a full URL to the repository."""
+    Registry package leaves out must be a full URL to the repository. And the README's pictures, linked by full URL because they
+    do not ship, must exist in the repository."""
     import re
     dirs = {n.rsplit("/", 1)[0] for n in names if "/" in n}
     errors = []
@@ -90,6 +92,9 @@ def broken_links(names, docs=("README.md", "CHANGELOG.md")):
             path = target.split("#", 1)[0].rstrip("/")
             if path and path not in names and path not in dirs:
                 errors.append(f"{doc}: relative link to {target}, which the package does not contain")
+        for path in re.findall(r"https://raw\.githubusercontent\.com/Devildonia/HaDeS-MOSS-Suite/main/([^\s\"')]+)", text):
+            if not (ROOT / path).is_file():
+                errors.append(f"{doc}: picture {path} is not in the repository")
     return errors
 
 
