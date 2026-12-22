@@ -4728,3 +4728,32 @@ it is on (as good as 4, a little faster, no ring), feather 16 (the only value ru
 - The Layout Editor and Layout from a Sentence examples load in the browser with every link in place and the six outputs.
 - `make_examples.py --run`: a required widget an example leaves out now takes its default, as in the editor file (the Face
   Detailer's `target`, added after its example, failed validation).
+
+## Prompt recipes: the same image from a library, and UI check (2026-12-22)
+
+- **Setup:** RTX 5090, clean ComfyUI on 8189 (`--use-sage-attention`), MOSS-Image Base bf16. An image is made and kept by MOSS Prompt Save
+  (`recipe_info` from the MOSS KSampler); another graph loads the entry with MOSS Prompt Library, every setting wired, and the same model
+  and LoRAs loaded by hand. Models and memory freed between making the images and drawing them again. Difference per channel, 0-255.
+
+| Recipe | Settings | Loaded through | Max difference |
+|---|---|---|---:|
+| caption prompt, Faithful v0.1 x 0.9 in the Multi-LoRA | 832 x 1216, 8 steps, CFG 3.5, er_sde / simple, shift 9 | Prompt Enhancer / CLIP Text Encode | 0 / 0 |
+| layout prompt, Turbo v2.0 on the turbo input | 1216 x 832, 8 steps, CFG 1, euler / simple, shift 5 | Prompt Enhancer / CLIP Text Encode | 0 / 0 |
+| sample recipe: fisherman at sunrise | 1216 x 832, 8 steps, CFG 1, euler / simple, Turbo v2.0 in the Multi-LoRA | Prompt Enhancer | 0 |
+| sample recipe: travel poster | 832 x 1216, the same | Prompt Enhancer | 0 |
+| sample recipe: heron in watercolour | 1024 x 1024, the same | Prompt Enhancer | 0 |
+
+- **Not measured:** another GPU, attention, PyTorch or ComfyUI version; int8 and HMS files; 25-step images; AnyPaint, img2img and edits
+  (the recipe does not hold their images, and its notes say so).
+- **UI, frontend 1.59.6, in the three views** (classic canvas with HaDeS widgets, with the standard widgets, Nodes 2.0): the line with the
+  number of prompts and the entry chosen, OPEN, the links to the KSampler and the Latent. The example ran from Nodes 2.0, twice: the same
+  recipe was added once. Workflow saved and loaded again in the two classic views: the same links and values.
+- **Window, on a throwaway library:** search, rename, move by number (the node's index followed its entry), save, a file changed
+  meanwhile (refused, then saved on request), a wrong number (named, nothing written), closing with unsaved changes (asks), a read-only
+  sample saved as a new library; typing did not trigger ComfyUI's shortcuts; a 64-bit seed came back unchanged. A 398-prompt library
+  opened in 32 ms and searched in 2 ms.
+- **Route:** a request from another origin gets 403, a body that is not JSON 415, a file outside `models/moss_prompts` 404.
+- **Blank linked rows, found here:** frontend 1.59 marks a widget whose input is linked as suppressed by the connection and draws nothing
+  for a custom one, so linked rows of every HaDeS node were empty on the classic canvas. Fixed in the shared row code.
+- **Untested:** touch screens, subgraphs, dragging links by hand onto the new outputs.
+- Files: `I:/HaDeS_MOSS/prompt_library_recipes` (`identity.py`, `sample.py`).

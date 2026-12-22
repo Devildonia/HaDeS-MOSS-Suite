@@ -17,6 +17,7 @@ import {
 import { createMultiLoraWidget, multiLoraStatus } from "./moss_multilora.js";
 import { createLayoutEditorWidget, layoutEditorStatus } from "./moss_layout_editor.js";
 import { installImageCompare } from "./moss_image_compare.js";
+import { installPromptLibrary } from "./moss_prompt_library.js";
 import { api } from "../../scripts/api.js";
 // the Dev Tools are in the git repository only (not in the Comfy Registry package): load their report helper when present
 let addMeasurementReport = () => {};
@@ -246,6 +247,7 @@ function banner(node, config) {
 }
 
 const widget = (node, name) => node.widgets?.find((w) => w.name === name);
+const isLinked = (node, name) => node.inputs?.find((i) => i.widget?.name === name)?.link != null;
 const num = (node, name, fallback = 0) => Number(widget(node, name)?.value ?? fallback);
 
 // Bars for the 42 layers (proportional groups) and the three parts, or the per-layer recipe when one is set.
@@ -344,10 +346,12 @@ const INSTALLERS = {
         banner(node, {
             title,
             getStatusText: () => {
-                const shift = ` · shift ${num(node, "flow_shift") > 0 ? num(node, "flow_shift") : "model"}`;
+                const shift = isLinked(node, "flow_shift") ? " · shift linked" : ` · shift ${num(node, "flow_shift") > 0 ? num(node, "flow_shift") : "model"}`;
                 // a connected turbo input overrides steps / CFG / sampler / scheduler / SLG in the backend
                 if (turboLinked()) return `${turboText()}${shift}`;
-                return `${widget(node, "sampler_name")?.value} / ${widget(node, "scheduler")?.value} · ${num(node, "steps")} steps · CFG ${num(node, "cfg").toFixed(1)}`
+                const from = (name, text) => (isLinked(node, name) ? "linked" : text);
+                if (["sampler_name", "scheduler", "steps", "cfg"].every((name) => isLinked(node, name))) return "settings from the linked inputs";
+                return `${from("sampler_name", widget(node, "sampler_name")?.value)} / ${from("scheduler", widget(node, "scheduler")?.value)} · ${from("steps", num(node, "steps"))} steps · CFG ${from("cfg", num(node, "cfg").toFixed(1))}`
                     + `${shift}${widget(node, "slg")?.value !== "off" ? " · SLG" : ""}`;
             },
         });
@@ -392,6 +396,11 @@ const INSTALLERS = {
         banner(node, { title: "IMAGE COMPARE · A | B · WHAT CHANGED", getStatusText: () => `changed: a channel off by more than ${num(node, "threshold")} / 255` });
         styleWidgets(node);
         installImageCompare(node);
+    },
+    HaDeSMossPromptLibrary(node) {
+        banner(node, { title: "PROMPT LIBRARY · LOAD" });
+        styleWidgets(node, { dimmed: (name) => name === "name" && widget(node, "select")?.value !== "name" });
+        installPromptLibrary(node);
     },
     // same rows as the KSampler: a turbo that is on draws steps / CFG / sampler / scheduler / SLG faded
     HaDeSMossCompareSampler(node) {
@@ -447,6 +456,7 @@ const INSTALLERS = {
             getStatusText: () => {
                 const aspect = widget(node, "aspect_ratio")?.value;
                 const seed = ` · seed ${widget(node, "seed")?.value ?? 0}`;
+                if (isLinked(node, "custom_width") || isLinked(node, "custom_height")) return `size from the linked inputs${seed}`;
                 if (aspect === "custom") return `${num(node, "custom_width")} × ${num(node, "custom_height")} · custom${seed}`;
                 const [aw, ah] = String(aspect).split(":").map(Number);
                 const unit = Math.sqrt((num(node, "megapixels", 1) * 1024 * 1024) / (aw * ah));
@@ -477,7 +487,6 @@ const GENERIC = {
     HaDeSMossTurbo: { title: "TURBO LORA", sliders: { strength: [0, 2], cfg: [0, 6] }, zeroLabels: { steps: "auto (from the file)", cfg: "auto" } },
     HaDeSMossDraftPreview: { title: "DRAFT PREVIEW · QUICK LOOK" },
     HaDeSMossPromptSave: { title: "PROMPT SAVE · LIBRARY" },
-    HaDeSMossPromptLibrary: { title: "PROMPT LIBRARY · LOAD" },
     HaDeSMossStoryboardSplit: { title: "STORYBOARD SPLIT · PANELS" },
     HaDeSMossBackgroundKey: { title: "BACKGROUND KEY · TRANSPARENT PNG" },
     HaDeSMossSuiteTelemetry: { title: "SUITE TELEMETRY" },
@@ -502,7 +511,6 @@ const UNUSED_ROWS = {
         return false;
     },
     HaDeSMossCompareSheet: (node, name) => name === "blind_seed" && widget(node, "blind")?.value !== true,
-    HaDeSMossPromptLibrary: (node, name) => name === "name" && widget(node, "select")?.value !== "name",
     HaDeSMossBackgroundKey: (node, name) => name === "margin" && widget(node, "crop")?.value === false,
 };
 

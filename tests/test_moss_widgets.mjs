@@ -432,3 +432,80 @@ test("slider decimals follow the input's step: 0.001 shows three (audit ed91888 
     assert.equal(sliderDecimals(0.05), 2);
     assert.equal(sliderDecimals(1), 2);
 });
+
+function promptLibrary() {
+    const { context } = setup();
+    context.api = { addEventListener() {} };
+    context.setTimeout = () => 0;
+    const source = readFileSync(new URL("../web/moss_prompt_library.js", import.meta.url), "utf8").replace(/\r\n/g, "\n")
+        .replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
+    vm.runInContext(source, context);
+    return context;
+}
+
+test("prompt library: search, move and the entry the node loads", () => {
+    const c = promptLibrary();
+    const entries = [{ name: "Fox", prompt: "in the snow" }, { name: "Harbour", prompt: "at night", negative: "snow" }, { name: "Night train", prompt: "x" }];
+    assert.deepEqual([...c.searchEntries(entries, "snow")], [0, 1]);
+    assert.deepEqual([...c.searchEntries(entries, " NIGHT train ")], [2]);
+    assert.equal(c.searchEntries(entries, "").length, 3);
+    assert.equal(c.moveEntry(entries, 0, 99), 2);
+    assert.deepEqual(entries.map((e) => e.name), ["Harbour", "Night train", "Fox"]);
+    assert.equal(c.moveEntry(entries, 2, -5), 0);
+    const names = ["a", "B", "c"];
+    assert.equal(c.pickedIndex(names, "index", 4, ""), 1);
+    assert.equal(c.pickedIndex(names, "name", 0, " b "), 1);
+    assert.equal(c.pickedIndex(names, "name", 0, "z"), null);
+    assert.equal(c.pickedIndex(names, "random", 1, ""), null);
+    assert.equal(c.pickedIndex(names, "index", 2 ** 60, ""), null);
+    assert.equal(c.pickedIndex([], "index", 0, ""), null);
+    const info = { names, recipes: [false, true, false] };
+    assert.equal(c.statusLine(info, "index", 1, ""), "3 prompts · #1 B · recipe");
+    assert.equal(c.statusLine(info, "name", 0, "z"), "3 prompts · no entry with that name");
+    assert.equal(c.statusLine(info, "index", 1, "", true), "3 prompts · entry from the linked input");
+    assert.equal(c.statusLine({ error: "gone" }), "gone");
+    assert.equal(c.namedIn('[{"name":"MOSS\\\\turbo.safetensors"}]', "MOSS\\turbo.safetensors"), true);
+    assert.equal(c.namedIn("other.safetensors", "turbo.safetensors"), false);
+});
+
+test("prompt library: the status row sits under the library's row and saves nothing with the workflow", () => {
+    const c = promptLibrary();
+    const input = (name, value) => ({ name, value, options: {}, computeSize: () => [200, 20], draw() {} });
+    const lib = input("library", "a.json");
+    const node = { widgets: [lib, input("select", "index"), input("index", 0), input("name", ""),
+        { name: "hades_combo_library", _hadesBackingWidget: lib }, { name: "hades_combo_select" }], size: [400, 200], setDirtyCanvas() {},
+        addCustomWidget(w) { this.widgets.push(w); return w; },
+        addWidget(type, name, value, callback, options) { const w = { type, name, value, callback, options }; this.widgets.push(w); return w; } };
+    c.installPromptLibrary(node);
+    assert.deepEqual(node.widgets.map((w) => w.name), ["library", "select", "index", "name", "hades_combo_library",
+        "hades_prompt_library_status", "hades_combo_select", "OPEN"]);
+    for (const w of node.widgets.filter((x) => ["hades_prompt_library_status", "OPEN"].includes(x.name))) {
+        assert.equal(w.serialize, false);
+        assert.equal(w.options.serialize, false);
+    }
+    assert.equal(node.widgets.at(-1)._isHadesBacking, true); // shown only with the standard ComfyUI widgets
+});
+
+test("a row whose input is linked stays drawn and says so (frontend 1.59 drew it blank)", () => {
+    const { context } = setup();
+    context.LiteGraph = {};
+    const texts = [], own = [];
+    const ctx = new Proxy({ measureText: (s) => ({ width: s.length * 6 }), fillText: (s) => texts.push(s) },
+        { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+    const backing = { name: "steps" };
+    const row = { name: "hades_text_steps", _hadesBackingWidget: backing, _hadesTag: "STEPS", computeSize: () => [200, 28], draw() { own.push(1); } };
+    let link = null;
+    const node = { flags: {}, widgets: [], addCustomWidget(w) { this.widgets.push(w); return w; }, setDirtyCanvas() {}, arrange() {},
+        getSlotFromWidget: (w) => (w === backing ? { link } : undefined) };
+    vm.runInContext("enableNodeHeaderIcon = () => {};", context);
+    context.applyNodeFrameStyle(node);
+    node.addCustomWidget(row);
+    row.connectionSuppressed = true; // as the frontend does on every draw
+    assert.equal(row.connectionSuppressed, false);
+    row.draw(ctx, node, 380, 0, 28);
+    assert.equal(own.length, 1);
+    link = 7;
+    row.draw(ctx, node, 380, 0, 28);
+    assert.equal(own.length, 1);
+    assert.deepEqual(texts, ["STEPS", "from the linked input"]);
+});

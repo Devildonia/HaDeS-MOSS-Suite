@@ -1386,6 +1386,40 @@ EXAMPLES["HaDeS MOSS Suite - Prompt Library"] = {
                 "turbo": (1360, 420), "ks": (1800, 0), "save": (2240, 0), "tel": (2240, 760)},
 }
 
+EXAMPLES["HaDeS MOSS Suite - Prompt Recipes"] = {
+    # MOSS Prompt Library's recipes: prompt, seed, size and sampler settings of a saved image, all wired. The turbo is in the
+    # Multi-LoRA, not on the KSampler's turbo input, so that steps, CFG, sampler and scheduler are the recipe's
+    **loader(BASE),
+    "lora": ("HaDeSMossMultiLora", {"model": ("load", 0), "enabled": True,
+                                    "loras": json.dumps([{"on": True, "name": TURBO_V20, "strength": 1.0, "groups": {}}])}),
+    "lib": ("HaDeSMossPromptLibrary", {"library": "HaDeS MOSS sample recipes.json", "select": "index", "index": 0, "name": ""}),
+    "enh": prompt(("lib", 0), negative=("lib", 1)),
+    "latent": ("HaDeSMossLatent", {"aspect_ratio": "custom", "megapixels": 1.0, "custom_width": ("lib", 6), "custom_height": ("lib", 7),
+                                   "batch_size": 1, "seed": 0}),
+    "ks": ("HaDeSMossKSampler", {**ksampler(("lora", 0), ("latent", 0), seed=("lib", 5))[1], "steps": ("lib", 8), "cfg": ("lib", 9),
+                                 "sampler_name": ("lib", 10), "scheduler": ("lib", 11), "denoise": ("lib", 12), "flow_shift": ("lib", 13)}),
+    "save": ("HaDeSMossImageSaver", {"images": ("ks", 1), "filename_prefix": "MOSS/HaDeS_MOSS_recipe_%seed%", "hashes": True, "embed_workflow": True}),
+    "keep": ("HaDeSMossPromptSave", {"prompt": "", "library": "my recipes", "name": "", "if_name_exists": "keep both",
+                                     "recipe_info": ("ks", 2)}, MUTED),
+    "note": ("Note", {"text": "HaDeS MOSS Suite - Prompt Recipes\n\n"
+                              "A prompt library that also keeps how each image was made.\n"
+                              "  - MOSS Prompt Library gives the prompt and its recipe: seed, width, height, steps, CFG, sampler,\n"
+                              "    scheduler, denoise and shift, wired here to the MOSS Latent and the MOSS KSampler.\n"
+                              "  - OPEN, on the node, shows the library: search, read, choose, edit, add, move and delete. The sample\n"
+                              "    is read only: what you change there is saved as a new library.\n"
+                              "  - the model and the LoRAs are not loaded by the recipe: the window and the info output name them, and\n"
+                              "    the window says whether they are in this workflow.\n"
+                              "  - MOSS Prompt Save (muted here: select it and press Ctrl+M) keeps your own: one cable, from the\n"
+                              "    KSampler's info to recipe_info. Every image with another seed or setting is a new entry.\n"
+                              "  - an entry without a recipe gives seed 0, 1024 x 1024 and the KSampler's default settings (25 steps, CFG 2.5).\n"
+                              "The same recipe gave the same image, pixel for pixel, on the machine that made it (tools/RESULTS.md).\n"
+                              "Another GPU, ComfyUI or PyTorch version can change it.\n\n"
+                              "Models: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n"
+                              "   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo)."}),
+    "_layout": {"note": (0, 940), "load": (0, 0), "lora": (440, 0), "lib": (440, 340), "enh": (900, 0), "latent": (900, 700),
+                "ks": (1400, 0), "save": (1840, 0), "keep": (1840, 460)},
+}
+
 SB_CHAR = "a woman in her thirties with short black hair and a red raincoat"
 SB_STYLE = "Cinematic photograph, natural light, 35 mm film look. Medium shot, her face clearly visible, looking towards the camera."
 SB_PANELS = ["she waits at a rainy bus stop at night, under a streetlight", "she sits on a bus, city lights behind her",

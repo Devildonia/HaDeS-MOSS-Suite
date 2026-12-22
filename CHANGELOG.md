@@ -7,6 +7,23 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Prompt recipes.** MOSS Prompt Save has a `recipe_info` input: with the MOSS KSampler's (or MOSS AnyPaint's) info it keeps the
+  seed, size, steps, CFG, sampler, scheduler, denoise and shift with the prompt, and the names, strengths and hashes of the model
+  and LoRAs. MOSS Prompt Library gives them back in nine new outputs (after `info`, so saved workflows keep their links). Five
+  recipes gave their image again pixel for pixel on the same machine (`tools/RESULTS.md`). Entries without a recipe work as before.
+- **A window for the prompt library** (OPEN, on MOSS Prompt Library): search, read, choose, add, edit, rename, move and delete
+  prompts, and edit their recipe, without leaving ComfyUI. The node shows how many prompts the library holds and which one is
+  chosen. It uses the Suite's first server route, `/hades_moss/prompts`, which only reaches the files in `models/moss_prompts`.
+- `HaDeS MOSS sample recipes.json` (three recipes, read only) and the example `HaDeS MOSS Suite - Prompt Recipes.json`.
+
+### Fixed
+
+- A row whose input is linked was drawn blank on the classic canvas with ComfyUI frontend 1.59 (the MOSS KSampler's seed, for
+  one). It stays and says that its value comes from the linked input; the KSampler's and the Latent's status lines no longer show
+  values that a cable replaces.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added

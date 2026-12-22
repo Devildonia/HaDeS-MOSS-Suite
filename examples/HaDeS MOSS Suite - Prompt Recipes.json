@@ -1,0 +1,989 @@
+{
+ "id": "c556065e-9c75-57eb-aeb9-dfdcc7d352d2",
+ "revision": 0,
+ "last_node_id": 9,
+ "last_link_id": 20,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "HaDeSMossLoader",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "moss_image_base_bf16.safetensors",
+    "qwen3.5_9b_int8_convrot.safetensors",
+    "flux2-vae.safetensors",
+    "default",
+    "default"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLoader",
+    "models": [
+     {
+      "name": "moss_image_base_bf16.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/diffusion_models/moss_image_base_bf16.safetensors",
+      "directory": "diffusion_models"
+     },
+     {
+      "name": "qwen3.5_9b_int8_convrot.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/text_encoders/qwen3.5_9b_int8_convrot.safetensors",
+      "directory": "text_encoders"
+     },
+     {
+      "name": "flux2-vae.safetensors",
+      "url": "https://huggingface.co/Comfy-Org/MOSS-Image/resolve/main/vae/flux2-vae.safetensors",
+      "directory": "vae"
+     }
+    ]
+   },
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      1
+     ]
+    },
+    {
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      2
+     ]
+    },
+    {
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      18
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "HaDeSMossMultiLora",
+   "pos": [
+    440,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 1
+    }
+   ],
+   "widgets_values": [
+    true,
+    "[{\"on\": true, \"name\": \"HaDeS-MOSS-Turbo-8steps-v2.0.safetensors\", \"strength\": 1.0, \"groups\": {}}]"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossMultiLora"
+   },
+   "outputs": [
+    {
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      7
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "HaDeSMossPromptLibrary",
+   "pos": [
+    440,
+    340
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "widgets_values": [
+    "HaDeS MOSS sample recipes.json",
+    "index",
+    0,
+    "fixed",
+    ""
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptLibrary"
+   },
+   "outputs": [
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": [
+      3
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "links": [
+      4
+     ]
+    },
+    {
+     "name": "name",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "count",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "links": [
+      11
+     ]
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": [
+      5
+     ]
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": [
+      6
+     ]
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "links": [
+      12
+     ]
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "links": [
+      13
+     ]
+    },
+    {
+     "name": "sampler_name",
+     "type": [
+      "euler",
+      "euler_cfg_pp",
+      "euler_ancestral",
+      "euler_ancestral_cfg_pp",
+      "heun",
+      "heunpp2",
+      "exp_heun_2_x0",
+      "exp_heun_2_x0_sde",
+      "dpm_2",
+      "dpm_2_ancestral",
+      "lms",
+      "dpm_fast",
+      "dpm_adaptive",
+      "dpmpp_2s_ancestral",
+      "dpmpp_2s_ancestral_cfg_pp",
+      "dpmpp_sde",
+      "dpmpp_sde_gpu",
+      "dpmpp_2m",
+      "dpmpp_2m_cfg_pp",
+      "dpmpp_2m_sde",
+      "dpmpp_2m_sde_gpu",
+      "dpmpp_2m_sde_heun",
+      "dpmpp_2m_sde_heun_gpu",
+      "dpmpp_3m_sde",
+      "dpmpp_3m_sde_gpu",
+      "ddpm",
+      "lcm",
+      "ipndm",
+      "ipndm_v",
+      "deis",
+      "cfgpp_ud10_ab",
+      "res_multistep",
+      "res_multistep_cfg_pp",
+      "res_multistep_ancestral",
+      "res_multistep_ancestral_cfg_pp",
+      "gradient_estimation",
+      "gradient_estimation_cfg_pp",
+      "er_sde",
+      "seeds_2",
+      "seeds_3",
+      "sa_solver",
+      "sa_solver_pece",
+      "ddim",
+      "uni_pc",
+      "uni_pc_bh2"
+     ],
+     "links": [
+      14
+     ]
+    },
+    {
+     "name": "scheduler",
+     "type": [
+      "simple",
+      "sgm_uniform",
+      "karras",
+      "exponential",
+      "ddim_uniform",
+      "beta",
+      "normal",
+      "linear_quadratic",
+      "kl_optimal"
+     ],
+     "links": [
+      15
+     ]
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "links": [
+      16
+     ]
+    },
+    {
+     "name": "flow_shift",
+     "type": "FLOAT",
+     "links": [
+      17
+     ]
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "HaDeSMossPromptEnhancer",
+   "pos": [
+    900,
+    0
+   ],
+   "size": [
+    440,
+    100
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    },
+    {
+     "name": "idea",
+     "type": "STRING",
+     "link": 3,
+     "widget": {
+      "name": "idea"
+     }
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "link": 4,
+     "widget": {
+      "name": "negative"
+     },
+     "shape": 7
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "",
+    "as written",
+    1024,
+    1024,
+    0.7,
+    1,
+    "fixed",
+    1024,
+    "",
+    "off",
+    1.0,
+    "off"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptEnhancer"
+   },
+   "outputs": [
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "links": [
+      8
+     ]
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "links": [
+      9
+     ]
+    },
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "draft",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "HaDeSMossLatent",
+   "pos": [
+    900,
+    700
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "custom_width",
+     "type": "INT",
+     "link": 5,
+     "widget": {
+      "name": "custom_width"
+     }
+    },
+    {
+     "name": "custom_height",
+     "type": "INT",
+     "link": 6,
+     "widget": {
+      "name": "custom_height"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "custom",
+    1.0,
+    1024,
+    1024,
+    1,
+    0,
+    "fixed"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossLatent"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": [
+      10
+     ]
+    },
+    {
+     "name": "width",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "height",
+     "type": "INT",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "HaDeSMossKSampler",
+   "pos": [
+    1400,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "model",
+     "type": "MODEL",
+     "link": 7
+    },
+    {
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 8
+    },
+    {
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 9
+    },
+    {
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 10
+    },
+    {
+     "name": "seed",
+     "type": "INT",
+     "link": 11,
+     "widget": {
+      "name": "seed"
+     }
+    },
+    {
+     "name": "steps",
+     "type": "INT",
+     "link": 12,
+     "widget": {
+      "name": "steps"
+     }
+    },
+    {
+     "name": "cfg",
+     "type": "FLOAT",
+     "link": 13,
+     "widget": {
+      "name": "cfg"
+     }
+    },
+    {
+     "name": "sampler_name",
+     "type": "COMBO",
+     "link": 14,
+     "widget": {
+      "name": "sampler_name"
+     }
+    },
+    {
+     "name": "scheduler",
+     "type": "COMBO",
+     "link": 15,
+     "widget": {
+      "name": "scheduler"
+     }
+    },
+    {
+     "name": "denoise",
+     "type": "FLOAT",
+     "link": 16,
+     "widget": {
+      "name": "denoise"
+     }
+    },
+    {
+     "name": "flow_shift",
+     "type": "FLOAT",
+     "link": 17,
+     "widget": {
+      "name": "flow_shift"
+     }
+    },
+    {
+     "name": "vae",
+     "type": "VAE",
+     "link": 18,
+     "shape": 7
+    },
+    {
+     "name": "turbo",
+     "type": "MOSS_TURBO",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    0,
+    "fixed",
+    25,
+    2.5,
+    "er_sde",
+    "simple",
+    1.0,
+    0.0,
+    "off",
+    "steps / denoise (core)"
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossKSampler"
+   },
+   "outputs": [
+    {
+     "name": "latent",
+     "type": "LATENT",
+     "links": []
+    },
+    {
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      19
+     ]
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": [
+      20
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "HaDeSMossImageSaver",
+   "pos": [
+    1840,
+    0
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "images",
+     "type": "IMAGE",
+     "link": 19
+    },
+    {
+     "name": "metadata",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "primary_stage_metadata",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "positive",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "negative",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "MOSS/HaDeS_MOSS_recipe_%seed%",
+    true,
+    true,
+    true
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossImageSaver"
+   },
+   "outputs": [
+    {
+     "name": "parameters",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "HaDeSMossPromptSave",
+   "pos": [
+    1840,
+    460
+   ],
+   "size": [
+    380,
+    100
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 2,
+   "inputs": [
+    {
+     "name": "prompt_info",
+     "type": "STRING",
+     "link": null,
+     "shape": 7
+    },
+    {
+     "name": "recipe_info",
+     "type": "STRING",
+     "link": 20,
+     "shape": 7
+    }
+   ],
+   "widgets_values": [
+    "",
+    "my recipes",
+    "",
+    "keep both",
+    ""
+   ],
+   "properties": {
+    "Node name for S&R": "HaDeSMossPromptSave"
+   },
+   "outputs": [
+    {
+     "name": "prompt",
+     "type": "STRING",
+     "links": []
+    },
+    {
+     "name": "info",
+     "type": "STRING",
+     "links": []
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "Note",
+   "pos": [
+    0,
+    940
+   ],
+   "size": [
+    800,
+    520
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "widgets_values": [
+    "HaDeS MOSS Suite - Prompt Recipes\n\nA prompt library that also keeps how each image was made.\n  - MOSS Prompt Library gives the prompt and its recipe: seed, width, height, steps, CFG, sampler,\n    scheduler, denoise and shift, wired here to the MOSS Latent and the MOSS KSampler.\n  - OPEN, on the node, shows the library: search, read, choose, edit, add, move and delete. The sample\n    is read only: what you change there is saved as a new library.\n  - the model and the LoRAs are not loaded by the recipe: the window and the info output name them, and\n    the window says whether they are in this workflow.\n  - MOSS Prompt Save (muted here: select it and press Ctrl+M) keeps your own: one cable, from the\n    KSampler's info to recipe_info. Every image with another seed or setting is a new entry.\n  - an entry without a recipe gives seed 0, 1024 x 1024 and the KSampler's default settings (25 steps, CFG 2.5).\nThe same recipe gave the same image, pixel for pixel, on the machine that made it (tools/RESULTS.md).\nAnother GPU, ComfyUI or PyTorch version can change it.\n\nModels: MOSS-Image Base and HaDeS MOSS Turbo 8-steps v2.0 (models/loras,\n   huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo)."
+   ],
+   "properties": {}
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   1,
+   1,
+   4,
+   0,
+   "CLIP"
+  ],
+  [
+   3,
+   3,
+   0,
+   4,
+   1,
+   "STRING"
+  ],
+  [
+   4,
+   3,
+   1,
+   4,
+   3,
+   "STRING"
+  ],
+  [
+   5,
+   3,
+   6,
+   5,
+   0,
+   "INT"
+  ],
+  [
+   6,
+   3,
+   7,
+   5,
+   1,
+   "INT"
+  ],
+  [
+   7,
+   2,
+   0,
+   6,
+   0,
+   "MODEL"
+  ],
+  [
+   8,
+   4,
+   0,
+   6,
+   1,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   4,
+   1,
+   6,
+   2,
+   "CONDITIONING"
+  ],
+  [
+   10,
+   5,
+   0,
+   6,
+   3,
+   "LATENT"
+  ],
+  [
+   11,
+   3,
+   5,
+   6,
+   4,
+   "INT"
+  ],
+  [
+   12,
+   3,
+   8,
+   6,
+   5,
+   "INT"
+  ],
+  [
+   13,
+   3,
+   9,
+   6,
+   6,
+   "FLOAT"
+  ],
+  [
+   14,
+   3,
+   10,
+   6,
+   7,
+   [
+    "euler",
+    "euler_cfg_pp",
+    "euler_ancestral",
+    "euler_ancestral_cfg_pp",
+    "heun",
+    "heunpp2",
+    "exp_heun_2_x0",
+    "exp_heun_2_x0_sde",
+    "dpm_2",
+    "dpm_2_ancestral",
+    "lms",
+    "dpm_fast",
+    "dpm_adaptive",
+    "dpmpp_2s_ancestral",
+    "dpmpp_2s_ancestral_cfg_pp",
+    "dpmpp_sde",
+    "dpmpp_sde_gpu",
+    "dpmpp_2m",
+    "dpmpp_2m_cfg_pp",
+    "dpmpp_2m_sde",
+    "dpmpp_2m_sde_gpu",
+    "dpmpp_2m_sde_heun",
+    "dpmpp_2m_sde_heun_gpu",
+    "dpmpp_3m_sde",
+    "dpmpp_3m_sde_gpu",
+    "ddpm",
+    "lcm",
+    "ipndm",
+    "ipndm_v",
+    "deis",
+    "cfgpp_ud10_ab",
+    "res_multistep",
+    "res_multistep_cfg_pp",
+    "res_multistep_ancestral",
+    "res_multistep_ancestral_cfg_pp",
+    "gradient_estimation",
+    "gradient_estimation_cfg_pp",
+    "er_sde",
+    "seeds_2",
+    "seeds_3",
+    "sa_solver",
+    "sa_solver_pece",
+    "ddim",
+    "uni_pc",
+    "uni_pc_bh2"
+   ]
+  ],
+  [
+   15,
+   3,
+   11,
+   6,
+   8,
+   [
+    "simple",
+    "sgm_uniform",
+    "karras",
+    "exponential",
+    "ddim_uniform",
+    "beta",
+    "normal",
+    "linear_quadratic",
+    "kl_optimal"
+   ]
+  ],
+  [
+   16,
+   3,
+   12,
+   6,
+   9,
+   "FLOAT"
+  ],
+  [
+   17,
+   3,
+   13,
+   6,
+   10,
+   "FLOAT"
+  ],
+  [
+   18,
+   1,
+   2,
+   6,
+   11,
+   "VAE"
+  ],
+  [
+   19,
+   6,
+   1,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   20,
+   6,
+   2,
+   8,
+   1,
+   "STRING"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}

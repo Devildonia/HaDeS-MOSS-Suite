@@ -1,4 +1,4 @@
-from . import moss_anypaint_nodes, moss_background_nodes, moss_compare_nodes, moss_control_nodes, moss_depth_nodes, moss_detailer_nodes, moss_enhancer_nodes, moss_image_saver_nodes, moss_imagecompare_nodes, moss_loader_nodes, moss_lora_nodes, moss_merger_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_prompt_nodes, moss_sampler_nodes, moss_saver_nodes, moss_storyboard_nodes, moss_telemetry_nodes, moss_textcheck_nodes
+from . import moss_anypaint_nodes, moss_background_nodes, moss_compare_nodes, moss_control_nodes, moss_depth_nodes, moss_detailer_nodes, moss_enhancer_nodes, moss_image_saver_nodes, moss_imagecompare_nodes, moss_loader_nodes, moss_lora_nodes, moss_merger_nodes, moss_metadata_nodes, moss_pipeline_nodes, moss_prompt_nodes, moss_prompt_server, moss_sampler_nodes, moss_saver_nodes, moss_storyboard_nodes, moss_telemetry_nodes, moss_textcheck_nodes
 
 __version__ = "1.3.0"
 

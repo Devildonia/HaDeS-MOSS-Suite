@@ -1,0 +1,99 @@
+{
+  "prompts": [
+    {
+      "name": "fisherman at sunrise",
+      "prompt": "Photograph of an old fisherman with a grey beard mending a net on a wooden dock at sunrise, seagulls in the background.",
+      "negative": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact",
+      "recipe": {
+        "seed": 7,
+        "width": 1216,
+        "height": 832,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0,
+        "flow_shift": 5.0,
+        "files": [
+          {
+            "type": "model",
+            "file": "moss_image_base_bf16.safetensors",
+            "hash": "cacd158728"
+          },
+          {
+            "type": "lora",
+            "file": "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors",
+            "strength": 1.0,
+            "hash": "915f15f972"
+          }
+        ],
+        "text_encoder": "qwen3.5_9b_int8_convrot.safetensors",
+        "vae": "flux2-vae.safetensors"
+      }
+    },
+    {
+      "name": "travel poster",
+      "prompt": "Vintage travel poster of a lighthouse on a rocky coast under green northern lights, flat screen-print colors, the title \"NORTH LIGHT\" in large cream capitals at the top.",
+      "negative": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact",
+      "recipe": {
+        "seed": 21,
+        "width": 832,
+        "height": 1216,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0,
+        "flow_shift": 5.0,
+        "files": [
+          {
+            "type": "model",
+            "file": "moss_image_base_bf16.safetensors",
+            "hash": "cacd158728"
+          },
+          {
+            "type": "lora",
+            "file": "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors",
+            "strength": 1.0,
+            "hash": "915f15f972"
+          }
+        ],
+        "text_encoder": "qwen3.5_9b_int8_convrot.safetensors",
+        "vae": "flux2-vae.safetensors"
+      }
+    },
+    {
+      "name": "heron in watercolour",
+      "prompt": "Watercolour painting of a grey heron standing in a quiet marsh at dusk, soft reflections, visible paper texture.",
+      "negative": "nsfw, worst quality, bad anatomy, watermark, jpeg artifact",
+      "recipe": {
+        "seed": 33,
+        "width": 1024,
+        "height": 1024,
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0,
+        "flow_shift": 5.0,
+        "files": [
+          {
+            "type": "model",
+            "file": "moss_image_base_bf16.safetensors",
+            "hash": "cacd158728"
+          },
+          {
+            "type": "lora",
+            "file": "HaDeS-MOSS-Turbo-8steps-v2.0.safetensors",
+            "strength": 1.0,
+            "hash": "915f15f972"
+          }
+        ],
+        "text_encoder": "qwen3.5_9b_int8_convrot.safetensors",
+        "vae": "flux2-vae.safetensors"
+      }
+    }
+  ],
+  "format": "hades_moss_prompts",
+  "version": 1
+}

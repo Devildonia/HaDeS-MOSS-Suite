@@ -145,6 +145,31 @@ export function markVueDropTarget(el, node, backing) {
     if (tag.dataset.slotKey !== key) tag.dataset.slotKey = key;
 }
 
+// A row whose input is linked: frontend 1.59 marks its widget as suppressed by the connection and draws nothing for a custom
+// one, so the KSampler was blank where a cable came in. The row stays, faded by the frontend, and says where its value comes from.
+function drawLinkedRows(widget) {
+    if (!widget._hadesBackingWidget) return;
+    Object.defineProperty(widget, "connectionSuppressed", { get: () => false, set() {}, configurable: true });
+    const draw = widget.draw;
+    widget.draw = function (ctx, node, width, y, ...rest) {
+        if (node?.getSlotFromWidget?.(this)?.link == null) return draw.call(this, ctx, node, width, y, ...rest);
+        const x = 12, w = width - 24, h = 24;
+        ctx.save();
+        drawRowSurface(ctx, x, y + 2, w, h);
+        const tag = String(this._hadesTag ?? "").toUpperCase();
+        ctx.font = HADES_FONT.label;
+        const tagW = Math.max(w < 280 ? 48 : 56, ctx.measureText(tag).width + tag.length * 0.6 + 14);  // 0.6: the label's letter spacing
+        drawRowLabel(ctx, x, y + 2, h, tagW, tag);
+        ctx.font = `italic ${HADES_FONT.text}`;
+        ctx.fillStyle = HADES_THEME.textSecondary;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("from the linked input", x + tagW + 10, y + 2 + h / 2 + 0.5);
+        ctx.restore();
+        this._bounds = this._rowBounds = this._btnBounds = null;  // nothing to click or hover
+    };
+}
+
 function wrapVueWidgetDraw(widget) {
     const draw = widget.draw;
     widget.draw = function (ctx, node, width, y, height) {
@@ -661,6 +686,7 @@ export function applyNodeFrameStyle(node) {
             // decorative set hidden by the classic style switch.
             if (widget?.name?.startsWith?.("hades_")) {
                 widget._isHadesCustom = true;
+                if (widget.draw) drawLinkedRows(widget);
                 if (widget.draw) wrapVueWidgetDraw(widget);
                 if (!widget._origComputeSize) widget._origComputeSize = widget.computeSize;
                 if (!widget._origDraw) widget._origDraw = widget.draw;
@@ -985,6 +1011,7 @@ export function createStyledComboWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_combo_${backingWidget?.name || label}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
@@ -1126,6 +1153,7 @@ export function createSpectralSliderWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_slider_${backingWidget?.name || label}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
@@ -1408,6 +1436,7 @@ export function createStyledTextRowWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_text_${backingWidget?.name || tag}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
@@ -1517,6 +1546,7 @@ export function createStyledToggleWidget(node, backingWidget, config = {}) {
     return {
         name: `hades_toggle_${backingWidget?.name || label}`,
         _hadesBackingWidget: backingWidget,
+        _hadesTag: tag,
         type: "custom",
         value: "",
         tooltip: plainTooltip,
