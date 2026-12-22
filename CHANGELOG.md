@@ -7,6 +7,8 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
 ### Added
 
 - **Prompt recipes.** MOSS Prompt Save has a `recipe_info` input: with the MOSS KSampler's (or MOSS AnyPaint's) info it keeps the
