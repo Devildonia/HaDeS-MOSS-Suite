@@ -66,11 +66,11 @@ Describe the picture in a sentence and the Prompt Enhancer drafts the boxes. Mov
 
 ### Complete workflows, ready to open
 
-Each picture opens its video tutorial; Production Poster and Fixed Pose open their descriptions. The files are in [`examples/`](examples) and [`examples/advanced/`](examples/advanced).
+Each picture opens its video tutorial. The files are in [`examples/`](examples) and [`examples/advanced/`](examples/advanced).
 
 <table>
 <tr>
-<td width="33%" align="center"><a href="https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/EXAMPLES.md"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_poster.jpg" alt="Production Poster" width="100%"></a><br><b>Production Poster</b><br>a poster with checked text, at x2</td>
+<td width="33%" align="center"><a href="https://youtu.be/YMf4mXA2mP0"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_poster.jpg" alt="Production Poster" width="100%"></a><br><b>Production Poster</b><br>a poster with checked text, at x2</td>
 <td width="33%" align="center"><a href="https://youtu.be/6R7Bq8DWGUk"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_comic.jpg" alt="Comic Page" width="100%"></a><br><b>Comic Page</b><br>six panels with speech balloons</td>
 <td width="33%" align="center"><a href="https://youtu.be/05gXitS0-Ro"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_assets.jpg" alt="Game Assets" width="100%"></a><br><b>Game Assets</b><br>nine transparent PNG files</td>
 </tr>
@@ -81,7 +81,7 @@ Each picture opens its video tutorial; Production Poster and Fixed Pose open the
 </tr>
 <tr>
 <td width="33%" align="center"><a href="https://youtu.be/msa9IT02J_E"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_anypaint.jpg" alt="AnyPaint" width="100%"></a><br><b>AnyPaint</b><br>inpaint and outpaint</td>
-<td width="33%" align="center"><a href="https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/EXAMPLES.md"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_pose.jpg" alt="Fixed Pose" width="100%"></a><br><b>Fixed Pose</b><br>one depth map, any character</td>
+<td width="33%" align="center"><a href="https://youtu.be/F-YUrXzOCFQ"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_pose.jpg" alt="Fixed Pose" width="100%"></a><br><b>Fixed Pose</b><br>one depth map, any character</td>
 <td width="33%" align="center"><a href="https://youtu.be/X1I_yZD1OMs"><img src="https://raw.githubusercontent.com/Devildonia/HaDeS-MOSS-Suite/main/assets/readme/g_styles.jpg" alt="Styles" width="100%"></a><br><b>Styles</b><br>one prompt, a list of styles</td>
 </tr>
 </table>
