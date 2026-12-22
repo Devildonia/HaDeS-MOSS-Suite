@@ -6,7 +6,9 @@ Run from a ComfyUI checkout with this pack in custom_nodes:
 import importlib
 import json
 import os
+import struct
 import sys
+import tempfile
 import types
 import unittest
 from unittest.mock import patch
@@ -164,6 +166,87 @@ class CompareSheet(unittest.TestCase):
         """M14: a bfloat16 image converts for the sheet."""
         self.assertEqual(compare.to_pil(torch.zeros(4, 4, 3, dtype=torch.bfloat16)).size, (4, 4))
 
+
+
+class AuditA3f2d25(unittest.TestCase):
+    """The outside audit of a3f2d25 (2026-12-22); the prompt library's own are in test_moss_prompt_library.py."""
+
+    def test_malformed_recipe_keeps_the_cache(self):
+        """A4: IS_CHANGED raised, so the reader ran again every time; the file itself is still watched."""
+        reader = importlib.import_module(f"{PACK}.moss_metadata_nodes")
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "m.safetensors")
+
+            def write(extra):
+                meta = {"hades/recipe": common.HADES_META_PREFIX + json.dumps({"node": "multi_lora", "loras": [None]}), "x": extra}
+                head = json.dumps({"__metadata__": meta, "w": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]}}).encode()
+                with open(path, "wb") as f:
+                    f.write(struct.pack("<Q", len(head)) + head + bytes(4))
+            write("a")
+            with patch.object(reader, "find_file", return_value=("m.safetensors", path)):
+                first = reader.HaDeSMossMetadataReader.IS_CHANGED(reader.NONE, "m.safetensors")
+                self.assertEqual(first, reader.HaDeSMossMetadataReader.IS_CHANGED(reader.NONE, "m.safetensors"))
+                write("longer")
+                self.assertNotEqual(first, reader.HaDeSMossMetadataReader.IS_CHANGED(reader.NONE, "m.safetensors"))
+        self.assertIsNone(reader._weights("nan,1"))
+        self.assertEqual(reader._weights("0.5,1"), (0.5, 1.0))
+
+    def test_background_key_gives_no_nan(self):
+        """M7: the outputs too, cropped or not, and with an image that is all background."""
+        im = torch.zeros(2, 32, 32, 3)
+        im[0, 10:20, 10:20] = 1.0
+        im[0, 12, 12] = float("nan")
+        im[1, 5, 5] = float("nan")
+        im[0, 13, 13] = float("inf")
+        for crop in (True, False):
+            rgba, rgb, mask, _ = background.HaDeSMossBackgroundKey().key(im, 16, crop, 2)["result"]
+            for t in (rgba, rgb, mask):
+                self.assertTrue(torch.isfinite(t).all())
+
+    def test_caption_that_is_not_text_is_empty(self):
+        """M8: it went on as the prompt 'null}'."""
+        for answer in ('{"caption": null}', '{"caption": ["a"]}', '{"caption": {"a": "b"}}'):
+            self.assertEqual(enhancer.parse_caption(answer), "")
+        self.assertEqual(enhancer.parse_caption('{"caption": " a fox "}'), "a fox")
+
+    def test_other_architecture_is_named(self):
+        """M9: the block merger and the LoRA groups."""
+        other = types.SimpleNamespace(model=types.SimpleNamespace(diffusion_model=torch.nn.Linear(2, 2)))
+        merger = importlib.import_module(f"{PACK}.moss_merger_nodes")
+        with self.assertRaisesRegex(ValueError, "not a MOSS-Image model"):
+            merger.HaDeSMossModelBlockMerger().merge(other, other, 0.5, 0.5, 0.5)
+        with self.assertRaisesRegex(ValueError, "not a MOSS-Image model"):
+            lora.add_lora_by_group(None, other, "x.safetensors", 1.0, {})
+
+    def test_same_named_loras_keep_both_hashes_in_any_order(self):
+        names = ["sub/style.safetensors", "style.safetensors"]
+        for order in (names, names[::-1]):
+            metas = [{"node": "multi_lora", "loras": [{"name": n, "strength": 1.0} for n in order]}]
+            with patch.object(saver, "full_path", side_effect=lambda folder, n: n), \
+                    patch.object(saver, "file_sha256", side_effect=lambda p: ("a" if "sub" in p else "b") * 64):
+                text, _ = saver.a1111_parameters(metas, "a fox")
+            self.assertIn('"lora:style": "bbbbbbbbbb"', text)
+            self.assertIn('"lora:sub/style": "aaaaaaaaaa"', text)
+
+    def test_alpha_out_of_range_is_not_a_difference(self):
+        a = torch.rand(1, 16, 16, 4)
+        a[..., 3] = 1.0
+        b = a.clone()
+        a[0, 0, 0, 3] = 1.02
+        out = imgcmp.HaDeSMossImageCompare().compare(image_a=a, image_b=b, threshold=8)["result"]
+        meta = next(m for m in (common.parse_info_meta(x) for x in out if isinstance(x, str)) if m)
+        self.assertTrue(meta["pairs"][0]["alpha"]["identical"])
+
+    def test_wide_plain_margin_is_not_half_cut(self):
+        board = importlib.import_module(f"{PACK}.moss_storyboard_nodes")
+
+        def sheet(border):
+            g = torch.ones(400, 400)
+            for x0, x1 in ((border, 195), (205, 400 - border)):
+                g[border:400 - border, x0:x1] = torch.rand(400 - 2 * border, x1 - x0) * 0.6
+            return g
+        self.assertEqual(board.find_cuts(sheet(10), 1, 2)[0], [(10, 195), (205, 390)])
+        self.assertEqual(board.find_cuts(sheet(60), 1, 2)[0], [(0, 195), (205, 400)])
 
 if __name__ == "__main__":
     sys.argv = TEST_ARGV

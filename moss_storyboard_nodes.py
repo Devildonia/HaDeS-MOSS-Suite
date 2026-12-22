@@ -56,7 +56,8 @@ def find_cuts(gray, axis, parts, mode="find gutters"):
     tone = [mean[g[0]] for g in found if g]
     if tone:                                           # plain outer border of the gutters' colour
         def border(r):
-            return r[1] - r[0] <= reach and abs(mean[r[0]] - tone[0]) <= SAME
+            # one that fills the whole window may be a wider plain stretch of picture seen in part, as for the gutters
+            return r[1] - r[0] < reach and abs(mean[r[0]] - tone[0]) <= SAME
         first = _bands(std, mean, 0, reach)
         if first and first[0][0] == 0 and border(first[0]):
             edges[0] = first[0][1]

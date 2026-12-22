@@ -39,7 +39,7 @@ def edge_connected(cand):
 
 def key_one(img, tolerance):
     """img: (H, W, 3) 0-1. Returns alpha (H, W) 0-1, background colour (0-255 list), border std (0-255)."""
-    img = torch.nan_to_num(img.float(), nan=0.0).clamp(0.0, 1.0)  # (audit ed91888 M19)
+    img = torch.nan_to_num(img.float(), nan=0.0, posinf=1.0, neginf=0.0).clamp(0.0, 1.0)  # (audit ed91888 M19)
     h, w, _ = img.shape
     b = min(BORDER, h // 2, w // 2)
     border = torch.cat([img[:b].reshape(-1, 3), img[-b:].reshape(-1, 3), img[:, :b].reshape(-1, 3), img[:, -b:].reshape(-1, 3)])
@@ -90,7 +90,7 @@ class HaDeSMossBackgroundKey:
         _, h, w, _ = image.shape
         if h < 8 or w < 8:
             raise ValueError(f"MOSS Background Key: a {w} x {h} image is too small")
-        rgb = image[..., :3].float()
+        rgb = torch.nan_to_num(image[..., :3].float(), nan=0.0, posinf=1.0, neginf=0.0)  # as key_one reads them (audit a3f2d25 M7)
         alphas, rows, boxes = [], [], []
         for i, img in enumerate(rgb):
             alpha, bg, bstd = key_one(img, tolerance)

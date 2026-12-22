@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 PACK_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COMFY_ROOT = os.path.dirname(os.path.dirname(PACK_DIR))
@@ -33,7 +34,7 @@ enh = importlib.import_module(f"{PACK}.moss_enhancer_nodes")
 SAMPLE = "HaDeS MOSS sample prompts.txt"
 
 
-class PromptLibraryTests(unittest.TestCase):
+class LibraryFolder(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="hades_moss_prompts_")
         self.saved_paths = folder_paths.folder_names_and_paths[pn.FOLDER]
@@ -59,6 +60,8 @@ class PromptLibraryTests(unittest.TestCase):
         with open(os.path.join(self.tmp, library), encoding="utf-8") as f:
             return json.load(f)
 
+
+class PromptLibraryTests(LibraryFolder):
     def test_save_then_load_by_index_name_random(self):
         self.save("A red fox sitting in fresh snow at dawn", negative="blurry")
         self.save("An old lighthouse on a cliff in a storm", name="lighthouse")
@@ -332,14 +335,82 @@ class PromptLibraryTests(unittest.TestCase):
             def __init__(self, kind, body=None):
                 self.content_type, self.query, self.body = kind, {"library": "my prompts.json", "names": "1"}, body
 
-            async def json(self):
-                return json.loads(self.body)
+            async def json(self, loads=json.loads):
+                return loads(self.body)
         got = asyncio.run(server.get_prompts(Request("")))
         self.assertEqual(json.loads(got.text)["names"], ["one"])
         self.assertEqual(asyncio.run(server.post_prompts(Request("text/plain", "{}"))).status, 415)
         self.assertEqual(asyncio.run(server.post_prompts(Request("application/json", "{"))).status, 400)
         self.assertEqual(asyncio.run(server.post_prompts(Request("application/json", "{}"))).status, 400)
 
+
+
+class AuditA3f2d25(LibraryFolder):
+    """The outside audit of a3f2d25 (2026-12-22)."""
+    ENTRY = {"name": "a", "prompt": "p", "negative": "", "recipe": None, "rest": "{}"}
+
+    def put(self, name, raw):
+        with open(os.path.join(self.tmp, name), "wb") as f:
+            f.write(raw)
+
+    def post(self, name, entry, **more):
+        body = {"library": name, "stamp": server.stamp(os.path.join(self.tmp, name)), "entries": [entry], **more}
+        r = asyncio.run(server.answer(lambda: server.write_back(body)))
+        return r.status, json.loads(r.text)
+
+    def get(self, name):
+        r = asyncio.run(server.answer(lambda: server.read_library(name)))
+        return r.status, json.loads(r.text, parse_constant=self.fail)  # as a browser: NaN is not JSON
+
+    def test_not_a_number_never_reaches_the_file_or_the_browser(self):
+        self.put("a.json", b'{"prompts": [{"name": "a", "prompt": "p", "w": 1e999, "recipe": {"cfg": NaN, "seed": 3}}]}')
+        status, data = self.get("a.json")
+        self.assertEqual((status, data["entries"][0]["recipe"]), (200, {"cfg": None, "seed": "3"}))
+        self.assertEqual(json.loads(data["entries"][0]["rest"]), {"w": None})
+        before = self.read("a.json")["prompts"][0]["name"]
+        status, data = self.post("a.json", {**self.ENTRY, "recipe": {"extra": float("nan")}})
+        self.assertEqual((status, before), (400, "a"))
+        self.assertIn("nothing was written", data["error"])
+        self.assertEqual(self.post("a.json", {**self.ENTRY, "rest": '{"x": NaN}'})[0], 200)
+        self.assertIsNone(self.read("a.json")["prompts"][0]["x"])
+        self.assertFalse([f for f in os.listdir(self.tmp) if f.endswith(".part")])
+
+    def test_wrong_shapes_are_refused_by_name(self):
+        self.put("a.json", b'{"prompts": ["p"]}')
+        for wrong in ({"rest": 123}, {"rest": {"a": 1}}, {"recipe": "x"}, {"recipe": {"files": 5}}, {"recipe": {"notes": "abc"}}):
+            self.assertEqual(self.post("a.json", {**self.ENTRY, **wrong})[0], 400, wrong)
+        for bad in (123, "abc"):  # written by hand: read, not a crash
+            self.assertIn("seed 1", recipes.recipe_text({"seed": 1, "files": bad, "notes": bad}))
+            self.assertTrue(pn.same_recipe({"files": bad}, {"files": bad}))
+        self.assertIsNone(recipes.check_recipe({"sampler_name": "   "}))
+
+    def test_a_file_that_is_not_utf8_is_named(self):
+        self.put("u.json", b'{"prompts": [{"prompt": "\xff\xfe"}]}')
+        for status, data in (self.get("u.json"), self.post("u.json", self.ENTRY)):
+            self.assertEqual(status, 400)
+            self.assertIn("u.json is not UTF-8", data["error"])
+        with self.assertRaisesRegex(ValueError, "not UTF-8"):
+            self.save("a fox", library="u")
+
+    def test_errors_do_not_show_the_folder(self):
+        self.put("a.json", b'{"prompts": ["p"]}')
+        with unittest.mock.patch.object(server, "read_entries", side_effect=PermissionError(13, "Permission denied", self.tmp)):
+            status, data = self.get("a.json")
+        self.assertEqual(status, 500)
+        self.assertNotIn(os.path.basename(self.tmp), data["error"])
+        with unittest.mock.patch.object(server, "stamp", side_effect=FileNotFoundError(2, "gone", self.tmp)):
+            self.assertEqual(self.get("a.json")[0], 404)
+
+    def test_a_copy_cannot_hide_the_sample(self):
+        with self.assertRaisesRegex(ValueError, "own sample"):
+            self.save("a fox", library="HaDeS MOSS sample recipes")
+        self.put("list.txt", b"a fox\n")
+        status, data = self.post("list.txt", self.ENTRY, save_as="HaDeS MOSS sample recipes")
+        self.assertEqual((status, data["reason"]), (409, "name"))
+        self.assertEqual(self.post("list.txt", self.ENTRY, save_as="my HaDeS MOSS sample recipes")[0], 200)
+
+    def test_another_text_encoder_is_another_recipe(self):
+        self.assertFalse(pn.same_recipe({"seed": 1, "text_encoder": "a"}, {"seed": 1, "text_encoder": "b"}))
 
 if __name__ == "__main__":
     unittest.main(argv=TEST_ARGV)

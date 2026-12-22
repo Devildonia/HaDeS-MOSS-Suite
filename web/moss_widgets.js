@@ -150,13 +150,17 @@ export function markVueDropTarget(el, node, backing) {
 function drawLinkedRows(widget) {
     if (!widget._hadesBackingWidget) return;
     Object.defineProperty(widget, "connectionSuppressed", { get: () => false, set() {}, configurable: true });
-    const draw = widget.draw;
+    const { draw, mouse } = widget;
+    const isLinked = (w, node) => node?.getSlotFromWidget?.(w)?.link != null;
+    // nothing to click: Nodes 2.0 still sends the pointer, and a slider's hidden value moved (audit a3f2d25 M5)
+    if (mouse) widget.mouse = function (event, pos, node, ...rest) { return isLinked(this, node) ? false : mouse.call(this, event, pos, node, ...rest); };
     widget.draw = function (ctx, node, width, y, ...rest) {
-        if (node?.getSlotFromWidget?.(this)?.link == null) return draw.call(this, ctx, node, width, y, ...rest);
+        // a folded advanced row has no height: its own draw knows (audit a3f2d25 A2)
+        if (!isLinked(this, node) || this.computeSize?.(width)?.[1] <= 0) return draw.call(this, ctx, node, width, y, ...rest);
         const x = 12, w = width - 24, h = 24;
         ctx.save();
         drawRowSurface(ctx, x, y + 2, w, h);
-        const tag = String(this._hadesTag ?? "").toUpperCase();
+        const tag = String(this._hadesTag ?? this._hadesBackingWidget.name ?? "").toUpperCase();
         ctx.font = HADES_FONT.label;
         const tagW = Math.max(w < 280 ? 48 : 56, ctx.measureText(tag).width + tag.length * 0.6 + 14);  // 0.6: the label's letter spacing
         drawRowLabel(ctx, x, y + 2, h, tagW, tag);

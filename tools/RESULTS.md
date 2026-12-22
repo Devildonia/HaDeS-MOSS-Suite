@@ -4750,10 +4750,26 @@ it is on (as good as 4, a little faster, no ring), feather 16 (the only value ru
   recipe was added once. Workflow saved and loaded again in the two classic views: the same links and values.
 - **Window, on a throwaway library:** search, rename, move by number (the node's index followed its entry), save, a file changed
   meanwhile (refused, then saved on request), a wrong number (named, nothing written), closing with unsaved changes (asks), a read-only
-  sample saved as a new library; typing did not trigger ComfyUI's shortcuts; a 64-bit seed came back unchanged. A 398-prompt library
+  sample saved as a new library; typing in a field did not trigger ComfyUI's shortcuts (after a click on the list they did: found by
+  the audit below, fixed); a 64-bit seed came back unchanged. A 398-prompt library
   opened in 32 ms and searched in 2 ms.
 - **Route:** a request from another origin gets 403, a body that is not JSON 415, a file outside `models/moss_prompts` 404.
 - **Blank linked rows, found here:** frontend 1.59 marks a widget whose input is linked as suppressed by the connection and draws nothing
   for a custom one, so linked rows of every HaDeS node were empty on the classic canvas. Fixed in the shared row code.
 - **Untested:** touch screens, subgraphs, dragging links by hand onto the new outputs.
 - Files: `I:/HaDeS_MOSS/prompt_library_recipes` (`identity.py`, `sample.py`).
+
+## Outside audit of a3f2d25: the fixes checked (2026-12-22)
+
+- **Findings:** 26 reported; 24 real, each reproduced or read in the code first. Not changed: library names such as `NUL` or `CON` (saved
+  without trouble on Windows 11; Windows 10 not tried), and links inside `models/moss_prompts` (ComfyUI follows links in every
+  model folder on purpose).
+- **Keys with the window open, real key presses, frontend 1.59.6:** before, after a click on a prompt, `n` opened the Node Library, Ctrl+S
+  ComfyUI's save dialog, and Escape did nothing; Delete removed no node. After, with the focus on the page itself: `n` opens nothing
+  (pressed on the classic canvas with HaDeS and with standard widgets; Nodes 2.0 uses the same window), Ctrl+S opens no dialog and Escape closes the window.
+- **Linked rows:** a click on the linked denoise row moved its hidden value from 1 to 0.3 in Nodes 2.0 (not on the classic canvas); now it
+  stays at 1, and the same slider without a link still moves. A linked advanced row no longer shows under SHOW N ADVANCED.
+- **Slow answers (the first one held 1.2 s):** two clicks on OPEN keep the edit typed in the window; a node removed while its library is
+  read opens no window; a Multi-LoRA removed with its LoRA list open, or while it loads, leaves no list behind.
+- The Prompt Recipes example ran after the changes.
+- **Read in the code, not seen on screen:** the library list of nodes inside subgraphs, the Layout Editor's summary on a draft without one.

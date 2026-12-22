@@ -305,6 +305,8 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True, lora
     if lora_metas:  # the stage's model first, then every LoRA of the pipeline once (the stage's first)
         names = {r[2] for r in found}
         found += [r for r in resources(lora_metas) if r[0] == "lora" and r[2] not in names]
+    # a LoRA in models/loras itself has only its file name to go by; one of the same name in a subfolder takes its path
+    at_root = {stem(r[2]): r[2] for r in found if r[0] == "lora" and not os.path.dirname(str(r[2]).replace("\\", "/"))}
     for kind, folder, name, strength in found:
         if kind == "merge":  # no single file: named after its sources, no model hash for Civitai to link
             fields.append(("Model", f"merge: {name}"))
@@ -331,7 +333,7 @@ def a1111_parameters(metas, positive=None, negative=None, with_hashes=True, lora
         else:
             if short:
                 key = stem(name)
-                if hashes.get(f"lora:{key}", short) != short:  # same file name in another subfolder (audit ed91888 M2)
+                if hashes.get(f"lora:{key}", short) != short or at_root.get(key, name) != name:  # same file name in another subfolder (audit ed91888 M2)
                     key = os.path.splitext(str(name))[0].replace("\\", "/")
                 lora_hashes.append(f"{key}: {short}")
                 hashes[f"lora:{key}"] = short

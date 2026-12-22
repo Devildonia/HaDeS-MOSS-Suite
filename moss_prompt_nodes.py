@@ -10,6 +10,7 @@ Standard library only, nothing downloaded.
 """
 import datetime
 import json
+import math
 import os
 import random
 import re
@@ -19,7 +20,7 @@ import comfy.samplers
 import folder_paths
 
 from .moss_common import format_info, full_path, parse_info_meta, write_atomic
-from .moss_prompt_recipe import OUTPUTS, build_recipe, recipe_text, recipe_values
+from .moss_prompt_recipe import OUTPUTS, build_recipe, listed, recipe_text, recipe_values
 
 FOLDER = "moss_prompts"
 if FOLDER not in folder_paths.folder_names_and_paths:
@@ -74,10 +75,30 @@ def save_folder():
     return own[0] if own else os.path.join(folder_paths.models_dir, FOLDER)
 
 
+def read_json(text):
+    """json.loads, with NaN and infinities as null: they are not JSON, and the browser could not open the library again."""
+    def real(s):
+        v = float(s)
+        return v if math.isfinite(v) else None
+    return json.loads(text, parse_constant=lambda _: None, parse_float=real)
+
+
+def read_text(path):
+    try:
+        with open(path, "r", encoding="utf-8-sig") as f:
+            return f.read()
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{os.path.basename(path)} is not UTF-8 text: save it as UTF-8 in a text editor") from e
+
+
+def is_sample(file_name):
+    """Whether a library name is one of the Suite's samples: a file with that name in models/moss_prompts would hide it."""
+    return os.path.isfile(os.path.join(SAMPLE_DIR, file_name))
+
+
 def read_entries(path):
     """[{"name", "prompt", "negative", ...}] of a .json or .txt library."""
-    with open(path, "r", encoding="utf-8-sig") as f:
-        text = f.read()
+    text = read_text(path)
     if path.lower().endswith(".txt"):
         entries, taken = [], set()
         for ln in (x.strip() for x in text.splitlines()):
@@ -87,7 +108,7 @@ def read_entries(path):
                 entries.append({"name": name, "prompt": ln, "negative": ""})
         return entries
     try:
-        data = json.loads(text) if text.strip() else {"prompts": []}
+        data = read_json(text) if text.strip() else {"prompts": []}
     except json.JSONDecodeError as e:
         raise ValueError(f"{os.path.basename(path)} is not valid JSON (line {e.lineno}): fix it in a text editor, or save to another library") from e
     items = data.get("prompts") if isinstance(data, dict) else data
@@ -100,7 +121,7 @@ def read_entries(path):
         if not isinstance(it, dict) or not isinstance(it.get("prompt"), str) or not it["prompt"].strip():
             continue  # an entry without prompt text is skipped, not an error
         e = dict(it)
-        e["name"] = str(e.get("name") or f"#{i}")
+        e["name"] = str(e.get("name") or "").strip() or f"#{i}"
         e["negative"] = e.get("negative") if isinstance(e.get("negative"), str) else ""
         entries.append(e)
     return entries
@@ -109,7 +130,7 @@ def read_entries(path):
 def write_library(path, data):
     def write(tmp):
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            json.dump(data, f, ensure_ascii=False, indent=2, allow_nan=False)
             f.write("\n")
     write_atomic(path, write)
 
@@ -152,8 +173,8 @@ def same_recipe(a, b):
     def key(recipe):
         if not isinstance(recipe, dict):
             return None
-        files = [{k: v for k, v in f.items() if k != "hash"} for f in recipe.get("files") or [] if isinstance(f, dict)]
-        return json.dumps([recipe_values(recipe)[0], files], sort_keys=True, default=str)
+        files = [{k: v for k, v in f.items() if k != "hash"} for f in listed(recipe, "files") if isinstance(f, dict)]
+        return json.dumps([recipe_values(recipe)[0], files, recipe.get("text_encoder"), recipe.get("vae")], sort_keys=True, default=str)
     return key(a) == key(b)
 
 
@@ -224,11 +245,15 @@ class HaDeSMossPromptSave:
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, file_name)
         with WRITE_LOCK:
+            if is_sample(file_name) and not os.path.exists(path):
+                raise ValueError(f"MOSS Prompt Save: {file_name} is the Suite's own sample; write another library name")
             if os.path.exists(path):
-                with open(path, "r", encoding="utf-8-sig") as f:
-                    text = f.read()
                 try:
-                    data = json.loads(text) if text.strip() else {}
+                    text = read_text(path)
+                except ValueError as e:
+                    raise ValueError(f"MOSS Prompt Save: {e}") from e
+                try:
+                    data = read_json(text) if text.strip() else {}
                 except json.JSONDecodeError as e:
                     raise ValueError(f"MOSS Prompt Save: {file_name} is not valid JSON (line {e.lineno}); fix it or save to another library") from e
                 if isinstance(data, list):  # a plain list written by hand: kept, wrapped in the library format

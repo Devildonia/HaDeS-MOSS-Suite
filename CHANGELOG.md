@@ -23,6 +23,17 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 - A row whose input is linked was drawn blank on the classic canvas with ComfyUI frontend 1.59 (the MOSS KSampler's seed, for
   one). It stays and says that its value comes from the linked input; the KSampler's and the Latent's status lines no longer show
   values that a cable replaces.
+- Outside audit of a3f2d25, the findings that were real (each reproduced or read in the code first):
+  - MOSS Background Key: a NaN pixel no longer reaches its outputs. MOSS Prompt Enhancer: an answer whose caption is null is refused
+    instead of going on as the prompt `null}`. MOSS Metadata Reader: a file with a malformed recipe no longer makes the node run
+    again every time.
+  - MOSS Model Block Merger, LoRA groups and the HMS saver say that a model is not MOSS-Image instead of failing on a missing `layers`.
+  - MOSS Image Saver: two LoRAs of the same name, one in a subfolder, keep both hashes in any order. MOSS Image Compare: alpha outside
+    0-1 is clamped, as the colours are. MOSS Storyboard Split: a plain margin wider than its search window is left whole, not cut
+    half way. MOSS Face Detailer: feather 0 is 0 for the eyes too.
+  - Multi-LoRA's LoRA list closes when its node is removed; the Layout Editor's summary can be written on a draft that has none.
+  - Prompt libraries: NaN is never written, a file that is not UTF-8 is named, two images with another text encoder or VAE are two
+    recipes, and a new library cannot take the name of the Suite's sample (it would hide it).
 
 ## [1.3.0] - 2026-12-19
 

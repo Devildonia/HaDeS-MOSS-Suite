@@ -291,7 +291,7 @@ class HaDeSMossFaceDetailer:
                         continue
                     kx, ky = cw / float(sw), ch / float(sh)
                     in_crop = [(e[0] * kx, e[1] * ky, e[2] * kx, e[3] * ky) for e in eyes]
-                    mask = face_mask(box, region, max(1, round(feather / 2)), EYE_MASK_GROW, in_crop)
+                    mask = face_mask(box, region, max(1, round(feather / 2)) if feather > 0 else 0, EYE_MASK_GROW, in_crop)
                     eye_boxes += [(x1 + e[0], y1 + e[1], x1 + e[2], y1 + e[3]) for e in in_crop]
                     entry["eyes"] = len(eyes)
                 else:

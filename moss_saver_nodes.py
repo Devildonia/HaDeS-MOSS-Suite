@@ -13,7 +13,7 @@ import comfy.utils
 
 from . import moss_hms
 
-from .moss_common import (count_layers, dynamic_compute_dtype, format_info, key_patches, key_patches_float, key_patches_live, key_patches_weight, model_weights,
+from .moss_common import (layer_count, count_layers, dynamic_compute_dtype, format_info, key_patches, key_patches_float, key_patches_live, key_patches_weight, model_weights,
                           stochastic_round_bf16, reserve_path, reserved, write_atomic)
 
 # The layout of Comfy-Org's moss_image_*_int8_convrot files: the four linears of every layer in int8 with ConvRot,
@@ -301,7 +301,7 @@ class HaDeSMossModelSaver:
                         for m in [_HMS_LINEAR_RE.match(k)] if m},
                        key=lambda n: (int(n.split(".")[1]), moss_hms.FAMILIES.index(n.split(".")[3])))
         HaDeSMossModelSaver.hms_precheck(model, clip, device, names)
-        n_layers = len(model.model.diffusion_model.layers)
+        n_layers = layer_count(model)
         bar = comfy.utils.ProgressBar(2 * len(moss_hms.PROMPTS) + len(names))
         diagonals, counts, rows = moss_hms.capture(model, clip, steps, cfg, sampler_name, scheduler, n_layers, bar)
         out = {}

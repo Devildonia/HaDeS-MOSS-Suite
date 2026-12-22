@@ -273,6 +273,14 @@ def count_layers(keys):
     return 1 + max((int(m.group(1)) for k in keys if (m := _LAYER_RE.match(k))), default=-1)
 
 
+def layer_count(model):
+    """The number of layers of a loaded MOSS-Image model; another architecture is named as the cause, not an AttributeError."""
+    layers = getattr(model.model.diffusion_model, "layers", None)
+    if layers is None or not hasattr(model.model.diffusion_model, "video_embedder"):
+        raise ValueError(f"HaDeS MOSS: this is not a MOSS-Image model ({type(model.model).__name__}).")
+    return len(layers)
+
+
 def key_slot(key):
     """'layers.N.*' -> N, a PARTS name for the rest, None for keys of no part (e.g. rope buffers)."""
     m = _LAYER_RE.match(key)

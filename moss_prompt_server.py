@@ -16,11 +16,13 @@ from aiohttp import web
 import comfy.samplers
 from server import PromptServer
 
-from .moss_prompt_nodes import FORMAT, SAMPLE_DIR, WRITE_LOCK, clean_library_name, library_path, read_entries, save_folder, write_library
+from .moss_prompt_nodes import (FORMAT, SAMPLE_DIR, WRITE_LOCK, clean_library_name, is_sample, library_path, read_entries, read_json, read_text,
+                                save_folder, write_library)
 from .moss_prompt_recipe import check_recipe
 
 logger = logging.getLogger("HaDeSMossSuite")
 ROUTE = "/hades_moss/prompts"
+MISSING = "this library is not in models/moss_prompts any more; press R"
 FIELDS = ("name", "prompt", "negative", "recipe")
 
 
@@ -45,7 +47,7 @@ def editable(path):
 def find(name):
     path = library_path(name)
     if path is None or not os.path.isfile(path):
-        raise Refused("this library is not in models/moss_prompts any more; press R", 404, "missing")
+        raise Refused(MISSING, 404, "missing")
     return path
 
 
@@ -67,7 +69,10 @@ def from_browser(raw, position):
     if not name:
         raise Refused(f"{where} has no name")
     try:
-        rest = json.loads(raw.get("rest") or "{}")
+        rest = raw.get("rest") or "{}"
+        if not isinstance(rest, str):
+            raise ValueError("its other fields must come as JSON text")
+        rest = read_json(rest)
         recipe = check_recipe(raw.get("recipe"))
     except ValueError as e:
         raise Refused(f"{where} ('{name}'): {e}") from e
@@ -84,7 +89,7 @@ def read_library(name, names_only=False):
         mark = stamp(path)
         try:
             entries = read_entries(path)
-        except (ValueError, OSError) as e:
+        except ValueError as e:
             raise Refused(str(e)) from e
     if names_only:
         return {"library": name, "names": [e["name"] for e in entries], "recipes": [bool(e.get("recipe")) for e in entries]}
@@ -105,6 +110,8 @@ def write_back(body):
                 raise Refused("write a name for the new library (letters, digits, spaces, - or _)", reason="name") from e
             folder = save_folder()
             os.makedirs(folder, exist_ok=True)
+            if is_sample(name):
+                raise Refused(f"{name} is the Suite's own sample: write another name", 409, "name")
             path = os.path.join(folder, name)
             if os.path.exists(path):
                 raise Refused(f"{name} already exists: write another name", 409, "name")
@@ -112,10 +119,12 @@ def write_back(body):
         else:
             if stamp(path) != body.get("stamp") and body.get("force") is not True:
                 raise Refused("the file changed since you opened it (MOSS Prompt Save, or another window)", 409, "changed")
-            with open(path, "r", encoding="utf-8-sig") as f:
-                text = f.read()
             try:
-                data = json.loads(text) if text.strip() else {}
+                text = read_text(path)
+            except ValueError as e:
+                raise Refused(f"{e}: nothing was written") from e
+            try:
+                data = read_json(text) if text.strip() else {}
             except json.JSONDecodeError as e:
                 raise Refused(f"{name} is not valid JSON any more (line {e.lineno}): nothing was written") from e
             data = data if isinstance(data, dict) else {"prompts": data}
@@ -126,7 +135,10 @@ def write_back(body):
             data["prompts"] = entries + unread
             shutil.copy2(path, path + ".bak")  # one step back: the library as it was before this save
         data["format"], data["version"] = FORMAT, 1
-        write_library(path, data)
+        try:
+            write_library(path, data)
+        except ValueError as e:  # a number that is not finite, from a client that is not the window
+            raise Refused(f"nothing was written: {e}") from e
         return {"library": name, "stamp": stamp(path), "editable": True, "count": len(entries)}
 
 
@@ -135,9 +147,11 @@ async def answer(work):
         return web.json_response(work())
     except Refused as e:
         return web.json_response({"error": str(e), "reason": e.reason}, status=e.status)
+    except FileNotFoundError:  # deleted between looking for it and reading it
+        return web.json_response({"error": MISSING, "reason": "missing"}, status=404)
     except OSError as e:
         logger.warning("HaDeS MOSS Prompt Library: %s", e)
-        return web.json_response({"error": f"the file could not be read or written: {e.strerror or e}", "reason": "error"}, status=500)
+        return web.json_response({"error": f"the file could not be read or written: {e.strerror or type(e).__name__}", "reason": "error"}, status=500)
 
 
 async def get_prompts(request):
@@ -148,7 +162,7 @@ async def post_prompts(request):
     if request.content_type != "application/json":  # a page of another site cannot send JSON without the browser asking first
         return web.json_response({"error": "JSON expected", "reason": "error"}, status=415)
     try:
-        body = await request.json()
+        body = await request.json(loads=read_json)
     except ValueError:
         return web.json_response({"error": "JSON expected", "reason": "error"}, status=400)
     return await answer(lambda: write_back(body))

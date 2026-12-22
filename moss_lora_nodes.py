@@ -13,7 +13,7 @@ import comfy.model_management
 import comfy.utils
 import comfy.weight_adapter
 
-from .moss_common import (file_sig, reserve_path, reserved, write_atomic, check_compatible, format_info, format_model_info, is_quantized, key_patches, key_patches_weight, key_slot, model_weights,
+from .moss_common import (layer_count, file_sig, reserve_path, reserved, write_atomic, check_compatible, format_info, format_model_info, is_quantized, key_patches, key_patches_weight, key_slot, model_weights,
                           rescale_for, residual_scale)
 from .moss_merger_nodes import GROUPS, layer_group
 
@@ -243,7 +243,7 @@ def add_lora_by_group(m, model, lora_name, strength, groups, other_layers=1.0):
     """Adds `lora_name` to the clone `m` at `strength` times the weight of each group of 6 layers (missing groups 1.0) and
     other_layers outside them. Returns the number of LoRA weights applied per group: a weight whose group is at 0 adds no patch
     and is not counted (audit 0.9.6 F12: a LoRA with every group at 0 was still listed as used)."""
-    n_layers = len(model.model.diffusion_model.layers)
+    n_layers = layer_count(model)
     by_strength = {}
     counts = dict.fromkeys(GROUPS + ["other_layers"], 0)
     for k, patch in load_lora_patches(lora_name, model).items():

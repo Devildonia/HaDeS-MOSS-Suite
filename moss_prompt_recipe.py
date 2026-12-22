@@ -21,6 +21,12 @@ CHOICES = {"sampler_name": (lambda: comfy.samplers.KSampler.SAMPLERS, "er_sde"),
 OUTPUTS = ("seed", "width", "height", "steps", "cfg", "sampler_name", "scheduler", "denoise", "flow_shift")
 
 
+def listed(recipe, key):
+    """recipe[key] when it is a list, else an empty one: a library can be written by hand."""
+    v = recipe.get(key)
+    return v if isinstance(v, list) else []
+
+
 def number(key, value):
     """The value as this field's type, or ValueError. Integers keep all 64 bits (a seed can be past what a float holds)."""
     kind, low, high, _ = NUMBERS[key]
@@ -45,17 +51,22 @@ def number(key, value):
 def check_recipe(raw):
     """A recipe edited in the browser, its settings as the right types (ValueError names the wrong one); empty settings are left out,
     the other fields kept. None for no recipe."""
-    if not isinstance(raw, dict):
+    if raw is None:
         return None
+    if not isinstance(raw, dict):
+        raise ValueError("the recipe is not a list of settings")
+    for key in ("files", "notes"):
+        if raw.get(key) is not None and not isinstance(raw[key], list):
+            raise ValueError(f"the recipe's {key} is not a list")
     out = {k: v for k, v in raw.items() if k not in OUTPUTS}
     for key in OUTPUTS:
         v = raw.get(key)
-        if v is None or v == "":
+        if v is None or (isinstance(v, str) and not v.strip()):
             continue
         if key in NUMBERS:
             out[key] = number(key, v)
         elif isinstance(v, str):
-            out[key] = v
+            out[key] = v.strip()
         else:
             raise ValueError(f"{key} is not a name")
     return out or None
@@ -84,7 +95,7 @@ def recipe_values(recipe):
 def file_line(f):
     name = os.path.splitext(str(f.get("file", "")).replace("\\", "/").rsplit("/", 1)[-1])[0]
     strength = f.get("strength")
-    return (f"{f.get('type', 'file')} {name}" + (f" x {strength:g}" if isinstance(strength, (int, float)) else "")
+    return (f"{f.get('type', 'file')} {name}" + (f" x {strength:g}" if isinstance(strength, (int, float)) and not isinstance(strength, bool) else "")
             + (" (strengths per layer group)" if f.get("groups") else "") + (f" [{f['hash']}]" if f.get("hash") else ""))
 
 
@@ -95,10 +106,10 @@ def recipe_text(recipe):
     v = dict(zip(OUTPUTS, recipe_values(recipe)[0]))
     lines = [f"recipe: seed {v['seed']} | {v['width']}x{v['height']} | {v['steps']} steps | CFG {v['cfg']:g} | {v['sampler_name']} / "
              f"{v['scheduler']} | denoise {v['denoise']:g} | shift {v['flow_shift']:g}"]
-    files = [f for f in recipe.get("files") or [] if isinstance(f, dict)]
+    files = [f for f in listed(recipe, "files") if isinstance(f, dict)]
     if files:
         lines.append("made with (load these yourself): " + ", ".join(file_line(f) for f in files))
-    lines += [f"note: {n}" for n in recipe.get("notes") or [] if isinstance(n, str)]
+    lines += [f"note: {n}" for n in listed(recipe, "notes") if isinstance(n, str)]
     return "\n".join(lines)
 
 

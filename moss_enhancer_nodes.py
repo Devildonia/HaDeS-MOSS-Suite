@@ -211,8 +211,8 @@ def first_json(text):
 
 def parse_caption(text):
     obj = first_json(text)
-    if obj and isinstance(obj.get("caption"), str):
-        return obj["caption"].strip()  # may be empty: the caller rejects it
+    if obj and "caption" in obj:  # may be empty, or null / a list: the caller rejects it (audit a3f2d25 M8)
+        return obj["caption"].strip() if isinstance(obj["caption"], str) else ""
     # no JSON: the answer itself, without a think block, code fences, a leading "Caption:" label or quotes (audit ed91888 M30)
     plain = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.DOTALL)
     plain = re.sub(r"```[a-zA-Z]*", "", plain)

@@ -64,6 +64,12 @@ export function namedIn(workflowText, file) {
     return Boolean(base) && workflowText.includes(base);
 }
 
+// the name offered for the copy of a read-only library; a read-only .json is the Suite's sample, whose name a copy cannot take
+export function newName(library) {
+    const base = String(library).replace(/^.*[\\/]/, "");
+    return (/\.json$/i.test(base) ? "my " : "") + base.replace(/\.(json|txt)$/i, "");
+}
+
 // ---- the server ----
 async function request(path, options) {
     const res = await api.fetchApi(path, options);
@@ -115,11 +121,13 @@ export function installPromptLibrary(node) {
         serialize: false,
         tooltip: "OPEN: read, choose, edit, add, move and delete the prompts of this library.",
         _button: null,
+        _bounds: null,
         computeSize(width) { return [width, 28]; },
         draw(ctx, n, width, y) {
             const x = 12, w = width - 24, h = 24, bw = 52;
             ctx.save();
             drawRowSurface(ctx, x, y + 2, w, h);
+            this._bounds = { x, y: y + 2, w, h };  // where the tooltip shows
             const b = this._button = { x: x + w - bw - 4, y: y + 6, w: bw, h: 16 };
             ctx.beginPath();
             ctx.rect(x + 9, y + 2, b.x - x - 15, h);
@@ -180,6 +188,7 @@ export function installPromptLibrary(node) {
     const origRemoved = node.onRemoved;
     node.onRemoved = function () {
         listeners.delete(repaint);
+        if (opening?.node === node) opening = null;  // its library is still being read: no window for a node that is gone
         if (dialog?.node === node) dialog.close(true);
         return origRemoved?.apply(this, arguments);
     };
@@ -191,6 +200,7 @@ api.addEventListener?.("execution_success", libraryChanged);
 
 // ---- the window ----
 let dialog = null;
+let opening = null; // the click on OPEN whose library is being read; an older or a removed node's answer opens nothing
 
 function h(tag, style = {}, props = {}, ...children) {
     const el = document.createElement(tag);
@@ -210,19 +220,39 @@ const button = (text, onclick, title = "", strong = false) => h("button", {
 }, { textContent: text, onclick, title, type: "button" });
 const enable = (b, on) => { b.disabled = !on; b.style.opacity = on ? "1" : "0.4"; b.style.cursor = on ? "pointer" : "default"; };
 
-function workflowText() {
-    const parts = [];
+// every node of the workflow, those inside subgraphs too
+function workflowNodes() {
+    const out = [];
     const seen = new Set();
     const walk = (graph) => {
         if (!graph || seen.has(graph)) return;
         seen.add(graph);
         for (const n of graph._nodes ?? graph.nodes ?? []) {
-            for (const w of n.widgets ?? []) if (typeof w.value === "string") parts.push(w.value);
+            out.push(n);
             walk(n.subgraph);
         }
     };
     walk(app.graph?.rootGraph ?? app.graph);
-    return parts.join("\n");
+    return out;
+}
+
+function workflowText() {
+    return workflowNodes().flatMap((n) => n.widgets ?? []).map((w) => w.value).filter((v) => typeof v === "string").join("\n");
+}
+
+// While the window is open its keys are its own, wherever the focus is: a click on a prompt leaves it on the page, where ComfyUI's
+// shortcuts (m: Model Library, Ctrl+S: save the workflow, paste) used to run behind the window (audit a3f2d25 A1). Listens on
+// window in the capture phase, before ComfyUI's own listeners; typing in a field is not affected. Returns the function that stops it.
+export function holdKeys(target, { onEscape, onSave }) {
+    const onKey = (e) => {
+        e.stopPropagation();
+        if (e.type !== "keydown") return;
+        if (e.key === "Escape") { e.preventDefault(); onEscape(); }
+        else if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === "s") { e.preventDefault(); onSave(); }
+    };
+    const events = ["keydown", "keyup", "keypress", "paste", "copy", "cut"];
+    for (const ev of events) target.addEventListener(ev, onKey, { capture: true });
+    return () => { for (const ev of events) target.removeEventListener(ev, onKey, { capture: true }); };
 }
 
 async function openLibrary(node) {
@@ -230,12 +260,16 @@ async function openLibrary(node) {
     const libWidget = widget(node, "library");
     let library = libWidget.value;
     let data;
+    const mine = opening = { node };
     try {
         data = await request(`${ROUTE}?library=${encodeURIComponent(library)}`);
+        if (opening !== mine) return;
     } catch (e) {
+        if (opening !== mine) return;
         app.extensionManager?.toast?.add?.({ severity: "error", summary: "MOSS Prompt Library", detail: e.message, life: 8000 });
         return;
     }
+    opening = null;
     let entries = data.entries;
     const linkedEntry = () => ["select", "index"].some((n) => node.inputs?.find((i) => i.widget?.name === n)?.link != null);
     const loaded = pickedIndex(entries.map((e) => e.name), widget(node, "select")?.value, widget(node, "index")?.value, widget(node, "name")?.value);
@@ -245,12 +279,16 @@ async function openLibrary(node) {
     let current = entries[loaded ?? 0] ?? null;
     let dirty = false;
     let busy = false;
+    let closed = false;
 
     const overlay = h("div", { position: "fixed", inset: "0", zIndex: 9999, background: "#000a", display: "flex", alignItems: "center", justifyContent: "center" });
     const box = h("div", { width: "min(1180px, 94vw)", height: "min(800px, 90vh)", display: "flex", flexDirection: "column", background: T.bgNode,
         border: `1px solid ${T.borderActive}`, borderRadius: "8px", boxShadow: "0 12px 40px #000c", color: T.textPrimary, font: FIELD.font, overflow: "hidden" });
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "MOSS Prompt Library");
+    box.setAttribute("aria-modal", "true");
+    box.style.outline = "none";
+    box.tabIndex = -1;  // a click on its empty parts keeps the focus inside
     overlay.append(box);
 
     const title = h("div", { font: "600 13px Inter, system-ui, 'Segoe UI', sans-serif", flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" });
@@ -314,7 +352,7 @@ async function openLibrary(node) {
 
     const message = h("div", { flex: "1", minWidth: "0", font: "12px Inter, system-ui, 'Segoe UI', sans-serif", color: T.textSecondary });
     message.setAttribute("role", "status");
-    const saveAs = h("input", { ...FIELD, width: "220px", display: "none" }, { type: "text", value: String(library).replace(/^.*[\\/]/, "").replace(/\.(json|txt)$/i, "") });
+    const saveAs = h("input", { ...FIELD, width: "220px", display: "none" }, { type: "text", value: newName(library) });
     saveAs.setAttribute("aria-label", "name of the new library");
     const save = button("SAVE", () => store(), "Ctrl+S");
     const use = button("USE THIS PROMPT", () => choose(), "The node loads this entry", true);
@@ -364,6 +402,8 @@ async function openLibrary(node) {
                 ondblclick: () => { if (!dirty) choose(); },
             }, h("div", { ...clip, fontWeight: "600", fontSize: "12.5px" }), h("div", { ...clip, color: T.textMuted, fontSize: "11.5px" }));
             row.setAttribute("role", "option");
+            row.tabIndex = -1;
+            row.style.outline = "none";
             rows.set(e, row);
             paintRow(e);
             return row;
@@ -442,11 +482,12 @@ async function openLibrary(node) {
             const done = await request(ROUTE, { method: "POST", headers: { "Content-Type": "application/json" }, body: sent });
             // typed while the file was being written: still to save
             dirty = JSON.stringify({ library, stamp: data.stamp, entries, force, save_as: saveAs.value }) !== sent;
+            if (closed) return false;  // its node was removed meanwhile: the file is saved, there is nothing to point at it
             data = { ...data, stamp: done.stamp, editable: true };
             const at = followed ? entries.indexOf(followed) : -1;
             if (done.library !== library) {
                 library = done.library;
-                for (const n of (node.graph?._nodes ?? [node])) {
+                for (const n of new Set([node, ...workflowNodes()])) {
                     const values = n.type === node.type ? widget(n, "library")?.options?.values : null;
                     if (Array.isArray(values) && !values.includes(library)) values.push(library);
                 }
@@ -458,6 +499,7 @@ async function openLibrary(node) {
             libraryChanged();
             return !dirty;
         } catch (e) {
+            if (closed) return false;
             if (e.reason === "changed") {
                 say(`Not saved: ${e.message}.`, T.warn,
                     button("RELOAD", () => { dirty = false; close(true); openLibrary(node); }, "Your changes in this window are lost"),
@@ -469,7 +511,8 @@ async function openLibrary(node) {
             return false;
         } finally {
             busy = false;
-            paintHead();
+            if (closed) libraryChanged();
+            else paintHead();
         }
     }
     async function choose() {
@@ -485,24 +528,23 @@ async function openLibrary(node) {
         close(true);
     }
     function close(force = false) {
+        if (busy && !force) return false;  // the file is being written: a moment
         if (dirty && !force) {
             say("Close without saving your changes?", T.warn, button("DISCARD", () => close(true)), button("KEEP EDITING", hint));
             return false;
         }
+        closed = true;
+        releaseKeys();
         overlay.remove();
         dialog = null;
         return true;
     }
-    // ComfyUI's own shortcuts, paste and canvas do not see what happens in the window
-    overlay.addEventListener("keydown", (e) => {
-        e.stopPropagation();
-        if (e.key === "Escape") { e.preventDefault(); close(); }
-        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); store(); }
-    });
-    for (const ev of ["keyup", "keypress", "paste", "copy", "cut", "wheel", "pointerdown", "contextmenu"]) overlay.addEventListener(ev, (e) => e.stopPropagation());
+    // nor does the canvas see the pointer
+    for (const ev of ["wheel", "pointerdown", "contextmenu"]) overlay.addEventListener(ev, (e) => e.stopPropagation());
 
     dialog?.close(true);  // two quick clicks on OPEN
     dialog = { node, close };
+    const releaseKeys = holdKeys(window, { onEscape: () => close(), onSave: () => store() });
     document.body.append(overlay);
     show();
     hint();

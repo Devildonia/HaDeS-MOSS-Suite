@@ -508,4 +508,60 @@ test("a row whose input is linked stays drawn and says so (frontend 1.59 drew it
     row.draw(ctx, node, 380, 0, 28);
     assert.equal(own.length, 1);
     assert.deepEqual(texts, ["STEPS", "from the linked input"]);
+    // audit a3f2d25: no click on a linked row (M5), nothing drawn when its advanced row is folded (A2)
+    let clicks = 0, height = 28;
+    const other = { name: "hades_slider_cfg", _hadesBackingWidget: backing, computeSize: () => [200, height], draw() { own.push(2); }, mouse() { clicks++; return true; } };
+    node.addCustomWidget(other);
+    assert.equal(other.mouse({ type: "pointerdown" }, [50, 10], node), false);
+    height = -4;
+    other.draw(ctx, node, 380, 0, 28);
+    assert.equal(texts.length, 2);
+    assert.equal(own.at(-1), 2);
+    link = null;
+    assert.equal(other.mouse({ type: "pointerdown" }, [50, 10], node), true);
+    assert.equal(clicks, 1);
+});
+
+test("prompt library: the window keeps its keys wherever the focus is (audit a3f2d25 A1)", () => {
+    const c = promptLibrary();
+    const page = new EventTarget();
+    const seen = [], done = [];
+    const release = c.holdKeys(page, { onEscape: () => done.push("close"), onSave: () => done.push("save") });
+    page.addEventListener("keydown", (e) => seen.push(e.key)); // ComfyUI's shortcuts
+    const press = (key, more = {}) => {
+        const e = Object.assign(new Event("keydown", { cancelable: true }), { key, ...more });
+        let stopped = false;
+        e.stopPropagation = () => { stopped = true; };
+        page.dispatchEvent(e);
+        return [stopped, e.defaultPrevented];
+    };
+    assert.deepEqual(press("m"), [true, false]);
+    assert.deepEqual(press("Escape"), [true, true]);
+    assert.deepEqual(press("s", { ctrlKey: true }), [true, true]);
+    assert.deepEqual(done, ["close", "save"]);
+    release();
+    assert.deepEqual(press("m"), [false, false]);
+    assert.equal(c.newName("HaDeS MOSS sample recipes.json"), "my HaDeS MOSS sample recipes");
+    assert.equal(c.newName("sub/list.txt"), "list");
+});
+
+test("prompt library: an older or a removed node's answer opens no window (audit a3f2d25 M6)", async () => {
+    const c = promptLibrary();
+    const answers = [];
+    c.api.fetchApi = (path) => (path.includes("names=1") ? new Promise(() => {}) : new Promise((ok) => answers.push(() => ok({ ok: true, json: async () => ({ entries: [] }) }))));
+    let built = 0;
+    c.window = {};
+    c.document = { createElement() { built++; throw new Error("window built"); } };
+    const lib = { name: "library", value: "a.json", options: {} };
+    const node = { widgets: [lib], size: [400, 200], setDirtyCanvas() {}, addCustomWidget(w) { this.widgets.push(w); return w; },
+        addWidget(type, name, value, callback, options) { const w = { type, name, value, callback, options }; this.widgets.push(w); return w; } };
+    c.installPromptLibrary(node);
+    const open = node.widgets.at(-1).callback;
+    const settle = () => new Promise((r) => setTimeout(r, 5));
+    open(); open();
+    answers[0](); await settle();
+    assert.equal(built, 0); // the first click's answer: a later click took its place
+    node.onRemoved();
+    answers[1](); await settle();
+    assert.equal(built, 0); // the node is gone
 });

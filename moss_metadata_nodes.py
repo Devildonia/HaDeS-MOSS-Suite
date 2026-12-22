@@ -220,7 +220,7 @@ def quant_text(s, meta=None):
 def _weights(text):
     try:
         a, b = (float(x) for x in str(text).split(","))
-        return a, b
+        return (a, b) if math.isfinite(a) and math.isfinite(b) else None
     except ValueError:
         return None
 
@@ -542,7 +542,9 @@ class HaDeSMossMetadataReader:
         for folder, name in (("loras", lora_name), ("diffusion_models", model_name)):
             if name == NONE:
                 continue
-            visit(recipe(name) if folder == "loras" else model_recipe(name))
+            node = safe_recipe(recipe if folder == "loras" else model_recipe, name)
+            # a malformed recipe cannot be followed: the file itself is still watched (audit a3f2d25 A4)
+            visit(node if "malformed" not in node else {"lora" if folder == "loras" else "model": name})
         return json.dumps([out, sha256])
 
     def read(self, lora_name, model_name, sha256=False):

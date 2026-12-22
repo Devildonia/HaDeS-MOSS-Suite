@@ -212,7 +212,7 @@ class HaDeSMossImageCompare:
             stats["image"] = i
             if rgba:
                 # the alpha channel is not in the figures: compared here, an absent one counts as opaque (audit 1.0.6 M4)
-                alpha = lambda t: t[..., 3] if t.shape[-1] > 3 else torch.ones(t.shape[:-1])
+                alpha = lambda t: t[..., 3].clamp(0.0, 1.0) if t.shape[-1] > 3 else torch.ones(t.shape[:-1])
                 ad = (alpha(a_full) - alpha(b_full)).abs()
                 stats["alpha"] = {"identical": bool(torch.equal(alpha(a_full), alpha(b_full))),
                                   "max_diff": int(round(float(ad.max()) * 255.0)),

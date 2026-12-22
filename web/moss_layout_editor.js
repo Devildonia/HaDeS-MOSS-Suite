@@ -766,8 +766,8 @@ export function createLayoutEditorWidget(node, backing) {
                     }, "Exact pixels, not snapped · Ctrl+Enter applies");
                     return true;
                 case "summary":
-                    d.summary = d.summary || {};
-                    edit("Whole image", d.summary.caption, (v) => { d.summary.caption = v.trim(); }, "Medium, setting, lighting, palette of the whole image · Ctrl+Enter applies");
+                    // d may be another draft by the time it applies, one without a summary
+                    edit("Whole image", d.summary?.caption, (v) => { d.summary = { ...(d.summary ?? {}), caption: v.trim() }; }, "Medium, setting, lighting, palette of the whole image · Ctrl+Enter applies");
                     return true;
                 case "canvas": {
                     const { f, boxes } = hit;

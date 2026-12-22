@@ -5,7 +5,7 @@ import torch
 import comfy.weight_adapter
 from comfy.quant_ops import QuantizedTensor
 
-from .moss_common import (PARTS, apply_block_merge, check_compatible, format_model_info, is_quantized, key_patches, key_patches_weight, logger,
+from .moss_common import (layer_count, PARTS, apply_block_merge, check_compatible, format_model_info, is_quantized, key_patches, key_patches_weight, logger,
                           model_weights, rescale_for, residual_scale, same_weight)
 
 N_GROUPS = 7  # groups of 6 layers on the 42-layer model; other depths are split proportionally
@@ -93,7 +93,7 @@ class HaDeSMossModelBlockMerger:
     DESCRIPTION = "Merges two MOSS-Image models per layer group, lazily: no merged copy in RAM, the merge is computed when the model loads."
 
     def merge(self, model1, model2, text_embedder, time_modulation, io, recipe_override="", prompt=None, unique_id=None, **groups):
-        n_layers = len(model1.model.diffusion_model.layers)
+        n_layers = layer_count(model1)
         if recipe_override.strip():
             layer_ratios, part_ratios = parse_recipe(recipe_override, n_layers)
             mode = "recipe"

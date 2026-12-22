@@ -66,12 +66,14 @@ export function fewStepCfg(name) {
 
 // ---- searchable LoRA picker (DOM) ----
 let pickerEl = null;
+let pickerNode = null; // the node it was opened from
 
 function closePicker() {
     if (!pickerEl) return;
     pickerEl._cleanup?.();
     pickerEl.remove();
     pickerEl = null;
+    pickerNode = null;
 }
 
 async function fetchLoraNames() {
@@ -86,12 +88,14 @@ async function fetchLoraNames() {
 }
 
 let pickerRequest = 0;
-async function openLoraPicker(event, current, onPick) {
+async function openLoraPicker(node, event, current, onPick) {
     closePicker();
+    pickerNode = node;
     const request = ++pickerRequest;
     const names = await fetchLoraNames();
-    if (request !== pickerRequest) return;  // a later click is opening its own picker (audit ed91888 A11)
+    if (request !== pickerRequest) return;  // a later click is opening its own picker (audit ed91888 A11), or the node is gone
     closePicker();
+    pickerNode = node;
     const T = HADES_THEME;
     const el = document.createElement("div");
     pickerEl = el;
@@ -198,6 +202,11 @@ export function createMultiLoraWidget(node, backing, { groupKeys, groupColors, i
         return m ? `${Number(m[1])}–${Number(m[2])}` : "other";
     };
     const open = new Set(); // rows with the groups panel showing (UI only)
+    const origRemoved = node.onRemoved;
+    node.onRemoved = function () {
+        if (pickerNode === node) { pickerRequest++; closePicker(); pickerNode = null; }  // no picker left over the canvas
+        return origRemoved?.apply(this, arguments);
+    };
 
     const write = (rows) => {
         setWidgetValue(backing, JSON.stringify(rows), node);
@@ -458,7 +467,7 @@ export function createMultiLoraWidget(node, backing, { groupKeys, groupColors, i
 
             switch (hit.kind) {
                 case "add":
-                    openLoraPicker(event, null, (name) => write([...readRows(backing), { name, on: true, strength: 1.0 }]));
+                    openLoraPicker(node, event, null, (name) => write([...readRows(backing), { name, on: true, strength: 1.0 }]));
                     return true;
                 case "toggle":
                     row.on = row.on === false;
@@ -482,7 +491,7 @@ export function createMultiLoraWidget(node, backing, { groupKeys, groupColors, i
                     }
                     return true;
                 case "name":
-                    openLoraPicker(event, row.name, (name) => {
+                    openLoraPicker(node, event, row.name, (name) => {
                         const r = readRows(backing);
                         if (r[hit.i]) { r[hit.i].name = name; write(r); }
                     });
