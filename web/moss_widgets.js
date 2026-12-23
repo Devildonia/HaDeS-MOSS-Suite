@@ -179,7 +179,7 @@ function wrapVueWidgetDraw(widget) {
     widget.draw = function (ctx, node, width, y, height) {
         const el = ctx.canvas;
         if (LiteGraph.vueNodesMode && el !== app.canvas?.canvas) {
-            el._hadesWidget = this;
+            el._hadesMossWidget = this;  // a name of our own: HaDeS Anima Suite reads _hadesWidget and showed its tooltip here too
             markVueDropTarget(el, node, this._hadesBackingWidget);
             if (el.clientWidth && Math.abs(el.clientWidth - width) > 1) {
                 const ratio = el.width / width;
@@ -243,7 +243,7 @@ if (typeof window !== "undefined" && !window._hadesMossTooltipGlobalInit) {
             let widgets, localX, localY;
             if (LiteGraph.vueNodesMode) {
                 // Each widget has its own canvas there, drawn at y = 0, so bounds are canvas-local.
-                const vueWidget = e.target?._hadesWidget;
+                const vueWidget = e.target?._hadesMossWidget;
                 if (!vueWidget) {
                     hideHadesTooltip();
                     return;
@@ -259,7 +259,8 @@ if (typeof window !== "undefined" && !window._hadesMossTooltipGlobalInit) {
                 }
                 const node = canvas.node_over;
                 const graphMouse = canvas.graph_mouse;
-                if (!node?.widgets || !graphMouse) {
+                // only our nodes: other packs' widgets (HaDeS Anima Suite) have the same fields and got a second tooltip
+                if (!node?.widgets || !graphMouse || !node.type?.startsWith("HaDeSMoss")) {
                     hideHadesTooltip();
                     return;
                 }

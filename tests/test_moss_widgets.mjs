@@ -565,3 +565,40 @@ test("prompt library: an older or a removed node's answer opens no window (audit
     answers[1](); await settle();
     assert.equal(built, 0); // the node is gone
 });
+
+test("MOSS tooltips show only on MOSS nodes, in both views (2026-12-23)", () => {
+    const source = readFileSync(new URL("../web/moss_widgets.js", import.meta.url), "utf8")
+        .replace('import { app } from "../../scripts/app.js";', "")
+        .replace(/^export /gm, "")
+        .replace('new URL("./icon.png", import.meta.url).href', '"icon.png"');
+    const bounds = { x: 0, y: 0, w: 200, h: 22 };
+    const shown = (type, vueNodesMode, field, widget) => {
+        const moves = [], made = [], canvas = {};
+        const app = { canvas: { canvas, node_over: { type, pos: [0, 0], widgets: [widget] }, graph_mouse: [50, 10] } };
+        const window = { addEventListener: (event, fn) => { if (event === "pointermove") moves.push(fn); } };
+        const document = { body: { appendChild() {} }, createElement: () => { const el = { style: {} }; made.push(el); return el; } };
+        vm.runInContext(source, vm.createContext({ app, window, document, LiteGraph: { vueNodesMode }, Image: class {}, setTimeout,
+            requestAnimationFrame: (fn) => fn() }));
+        assert.equal(moves.length, 1);
+        moves[0]({ target: vueNodesMode ? { [field]: widget } : canvas, offsetX: 50, offsetY: 10, clientX: 50, clientY: 10 });
+        return made.some((el) => el.style.display === "block");
+    };
+    for (const widget of [{ tooltip: "row", _bounds: bounds }, { _btnBounds: [{ ...bounds, tooltip: "button" }] }]) {
+        assert.equal(shown("HaDeSMossKSampler", false, "", widget), true);
+        assert.equal(shown("HaDeSAnimaKSampler", false, "", widget), false);
+        assert.equal(shown("HaDeSMossKSampler", true, "_hadesMossWidget", widget), true);
+        assert.equal(shown("HaDeSAnimaKSampler", true, "_hadesWidget", widget), false);
+    }
+});
+
+test("in Nodes 2.0 a MOSS row marks its canvas with a name Anima does not read (2026-12-23)", () => {
+    const { context } = setup();
+    context.LiteGraph = { vueNodesMode: true };
+    context.app.canvas = { canvas: {} };
+    context.markVueDropTarget = () => {};
+    const widget = { draw() {} }, el = {};
+    context.wrapVueWidgetDraw(widget);
+    widget.draw({ canvas: el }, {}, 200, 0, 22);
+    assert.equal(el._hadesMossWidget, widget);
+    assert.equal(el._hadesWidget, undefined);
+});

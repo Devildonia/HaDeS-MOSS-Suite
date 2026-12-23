@@ -7,6 +7,11 @@ The project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **A second tooltip on HaDeS Anima Suite nodes:** with both packs installed, the MOSS tooltip also showed on Anima's rows and
+  buttons, and in Nodes 2.0 Anima's could show on the MOSS banner buttons. MOSS tooltips now show only on MOSS nodes.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added
